@@ -34,3 +34,9 @@ Left to the receiver's own state, so not in the vectors: certification chains (5
 cd conformance/go
 go test -run '^$' -fuzz '^FuzzCanonical$' -fuzztime 60s
 ```
+
+## Differential fuzz
+
+`cmd/jektdiff` is a small helper that answers, for each input on standard input, what this implementation makes of it. [crates/jekt-core/fuzz](../../crates/jekt-core/fuzz) feeds the same bytes to jekt-core and to this helper and fails on a difference in outcome.
+
+The first run found one: `-0`. jekt-core refuses it (it has no integer form of its own); this implementation first read it as `0`. It now refuses it too (`negative_zero`) until the draft says which is right.
