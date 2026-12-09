@@ -147,7 +147,8 @@ fn a_sender_nobody_pinned_is_stored_as_self_declared() {
 }
 
 #[test]
-fn a_pinned_install_whose_certificate_is_missing_or_for_another_agent_is_unverified() {
+fn a_pinned_install_whose_certificate_is_missing_is_unverified_and_one_for_another_agent_is_malformed(
+) {
     let (a, b) = (
         install("alpha", &["builder", "other"]),
         install("bravo", &["reviewer"]),
@@ -163,7 +164,7 @@ fn a_pinned_install_whose_certificate_is_missing_or_for_another_agent_is_unverif
         Chain::Unverified
     );
 
-    // Another agent's certificate under this agent's name: it does not certify this key.
+    // Another agent's certificate under this agent's name: no honest sender attaches it (part 2, section 2.2).
     let other = send(
         &a.home,
         "other",
@@ -176,11 +177,90 @@ fn a_pinned_install_whose_certificate_is_missing_or_for_another_agent_is_unverif
     let mut swapped_wire: Value = serde_json::from_str(&swapped.wire).unwrap();
     swapped_wire["cert"] = other_wire["cert"].clone();
     assert_eq!(
-        receive(&b.home, swapped_wire.to_string().as_bytes(), NOW + 2)
+        receive(&b.home, swapped_wire.to_string().as_bytes(), NOW + 2).unwrap_err(),
+        Refusal::Malformed
+    );
+    // Only the message without a certificate was stored.
+    assert_eq!(Mailbox::of(&b.home).list().unwrap().len(), 1);
+}
+
+#[test]
+fn a_certificate_that_does_not_name_the_sender_is_malformed_and_one_that_names_it_but_does_not_check_is_unverified(
+) {
+    let (a, b) = (
+        install("alpha", &["builder"]),
+        install("bravo", &["reviewer"]),
+    );
+    pair(&a, &b);
+    let sent = send(&a.home, "builder", &draft("reviewer", "base"), NOW).unwrap();
+    let wire: Value = serde_json::from_str(&sent.wire).unwrap();
+    for (member, value) in [
+        ("agent", "someone-else"),
+        ("instance", "aaaaaaaaaaaaaaaaaaaaaaaaaa"),
+        ("key", "not-the-key"),
+    ] {
+        let mut changed = wire.clone();
+        changed["cert"][member] = Value::from(value);
+        assert_eq!(
+            receive(&b.home, changed.to_string().as_bytes(), NOW).unwrap_err(),
+            Refusal::Malformed,
+            "{member}"
+        );
+    }
+    let mut missing = wire.clone();
+    missing["cert"].as_object_mut().unwrap().remove("agent");
+    assert_eq!(
+        receive(&b.home, missing.to_string().as_bytes(), NOW).unwrap_err(),
+        Refusal::Malformed
+    );
+    // The names are right but the signature is not the install's: unproven, not malformed.
+    let mut unsigned = wire.clone();
+    unsigned["cert"]["sig"] = Value::from("A".repeat(86));
+    assert_eq!(
+        receive(&b.home, unsigned.to_string().as_bytes(), NOW)
             .unwrap()
             .chain,
         Chain::Unverified
     );
+    assert_eq!(Mailbox::of(&b.home).list().unwrap().len(), 1);
+}
+
+#[test]
+fn the_wire_object_is_on_one_line_right_after_the_prefix() {
+    let (a, b) = (
+        install("alpha", &["builder"]),
+        install("bravo", &["reviewer"]),
+    );
+    pair(&a, &b);
+    let sent = send(&a.home, "builder", &draft("reviewer", "one line"), NOW).unwrap();
+    let wire: Value = serde_json::from_str(&sent.wire).unwrap();
+    let pretty = serde_json::to_string_pretty(&wire).unwrap();
+    for refused in [
+        format!("amx-jekt-v2: {}", sent.wire),
+        format!("amx-jekt-v2:\t{}", sent.wire),
+        format!("amx-jekt-v2:\n{}", sent.wire),
+        format!("amx-jekt-v2:{pretty}"),
+        format!("amx-jekt-v2:{}\n{}", &sent.wire[..10], &sent.wire[10..]),
+        format!("amx-jekt-v2:{}\r\n", sent.wire),
+        format!(" {}", sent.wire),
+        pretty.clone(),
+        "amx-jekt-v2:".to_string(),
+        String::new(),
+    ] {
+        assert_eq!(
+            receive(&b.home, refused.as_bytes(), NOW).unwrap_err(),
+            Refusal::Malformed,
+            "{refused:?}"
+        );
+    }
+    assert!(Mailbox::of(&b.home).list().unwrap().is_empty());
+    // The same message, on one line, with a single line feed after it, is taken.
+    receive(
+        &b.home,
+        format!("amx-jekt-v2:{}\n", sent.wire).as_bytes(),
+        NOW,
+    )
+    .unwrap();
 }
 
 #[test]

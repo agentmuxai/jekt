@@ -256,6 +256,13 @@ fn receive_checked(home: &Home, input: &[u8], now: i64) -> Result<Received, Refu
         .strip_prefix(CARRIAGE_PREFIX.as_bytes())
         .unwrap_or(input);
     let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    // The wire object is on one line, right after the prefix (part 2, section 1): no space before it, and no line
+    // break inside it.
+    if bytes.first().is_none_or(u8::is_ascii_whitespace)
+        || bytes.iter().any(|b| matches!(b, b'\n' | b'\r'))
+    {
+        return Err(Refusal::Malformed);
+    }
     if bytes.len() > jekt_core::MAX_WIRE_BYTES {
         return Err(Refusal::Malformed);
     }
@@ -283,6 +290,7 @@ fn receive_checked(home: &Home, input: &[u8], now: i64) -> Result<Received, Refu
     {
         return Err(Refusal::UnknownRecipient);
     }
+    check_cert_names(&wire, &envelope)?;
     let chain = classify(home, &wire)?;
     // Replay is per sender: the same id from another install or agent is another message. The inbox refuses a repeat of
     // an id from one sender while the message is in it; the mark in `receipts/seen/` is what remembers it after the
@@ -318,6 +326,24 @@ fn receive_checked(home: &Home, input: &[u8], now: i64) -> Result<Received, Refu
         created: envelope.created,
         chain,
     })
+}
+
+/// A certificate that comes with a message must be the sender's own: its agent, instance and key are the ones the
+/// envelope names in `from`. A certificate for someone else, or one that does not say, is a malformed message (not
+/// merely an unproven one): no honest sender attaches it.
+fn check_cert_names(wire: &Value, envelope: &Envelope) -> Result<(), Refusal> {
+    let Some(cert) = wire.get("cert") else {
+        return Ok(());
+    };
+    let member = |name: &str| cert.get(name).and_then(Value::as_str);
+    if member("agent") == Some(envelope.from.agent.as_str())
+        && member("instance") == Some(envelope.from.instance.as_str())
+        && member("key") == Some(envelope.from.key.as_str())
+    {
+        Ok(())
+    } else {
+        Err(Refusal::Malformed)
+    }
 }
 
 /// The token that tells one sender from another in the inbox: eight hex digits of the SHA-256 of its install id and
