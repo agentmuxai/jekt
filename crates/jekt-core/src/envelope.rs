@@ -464,8 +464,9 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
     let envelope_members = envelope_value.as_object().ok_or(Refusal::Malformed)?;
     match envelope_members.get("v") {
         Some(v) if v.as_u64() == Some(ENVELOPE_VERSION) => {}
-        // Any other integer, a negative one included, is a version this build does not implement.
-        Some(v) if v.is_u64() || v.is_i64() => return Err(Refusal::UnsupportedVersion),
+        // Any other integer in range (the range envelopes are written in), a negative one included, is a version this build
+        // does not implement; one beyond it is not an integer this protocol has.
+        Some(v) if in_safe_range(v) => return Err(Refusal::UnsupportedVersion),
         _ => return Err(Refusal::Malformed),
     }
     let wire_sig: WireSignature =
@@ -509,6 +510,12 @@ fn check_body_form(envelope: &Map<String, Value>) -> Result<(), Refusal> {
     } else {
         Err(Refusal::UnsupportedBody)
     }
+}
+
+/// Whether `v` is an integer within +/- (2^53 - 1), the range envelopes are written in.
+fn in_safe_range(v: &Value) -> bool {
+    let max = canonical::MAX_SAFE_INTEGER;
+    v.as_i64().is_some_and(|n| n.unsigned_abs() <= max) || v.as_u64().is_some_and(|n| n <= max)
 }
 
 /// Parse a message from the wire, refusing one that is too large, is not JSON, or repeats a member name (a repeated name
@@ -794,7 +801,13 @@ mod tests {
                 "{other}"
             );
         }
-        for not_an_integer in [json!("2"), json!(2.5), json!(null)] {
+        for not_an_integer in [
+            json!("2"),
+            json!(2.5),
+            json!(null),
+            json!(9_007_199_254_740_993_u64),
+            json!(-9_007_199_254_740_993_i64),
+        ] {
             let mut wire = signed(&envelope(NOW));
             wire["envelope"]["v"] = not_an_integer.clone();
             assert_eq!(
