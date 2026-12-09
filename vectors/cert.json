@@ -336,6 +336,78 @@
       }
     },
     {
+      "name": "issued_beyond_2_53",
+      "description": "an issued beyond the integers JSON carries (2^53-1): refused, never a crash while the signed bytes are made",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 17900000178996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "issued_2_53",
+      "description": "an issued beyond the integers JSON carries (2^53-1): refused, never a crash while the signed bytes are made",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 9007199254740992,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "issued_i64_max",
+      "description": "an issued beyond the integers JSON carries (2^53-1): refused, never a crash while the signed bytes are made",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 9223372036854775807,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "issued_i64_min",
+      "description": "an issued beyond the integers JSON carries (2^53-1): refused, never a crash while the signed bytes are made",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": -9223372036854775808,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
       "name": "signature_truncated",
       "description": "a signature that is not 64 bytes",
       "instance_key": "sender_instance",

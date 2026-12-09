@@ -622,6 +622,15 @@ def cert_document():
     float_issued = copy.deepcopy(good)
     float_issued["issued"] = 1.5
     check("issued_not_an_integer", "issued that is not an integer", float_issued, False)
+    for name, value in [
+        ("issued_beyond_2_53", 17900000178996400),
+        ("issued_2_53", 2**53),
+        ("issued_i64_max", 2**63 - 1),
+        ("issued_i64_min", -(2**63)),
+    ]:
+        out_of_range = copy.deepcopy(good)
+        out_of_range["issued"] = value
+        check(name, "an issued beyond the integers JSON carries (2^53-1): refused, never a crash while the signed bytes are made", out_of_range, False)
     truncated = copy.deepcopy(good)
     truncated["sig"] = truncated["sig"][:-4]
     check("signature_truncated", "a signature that is not 64 bytes", truncated, False)
