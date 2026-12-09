@@ -36,7 +36,8 @@ pub const BEFORE_AGENT: Event = Event {
     block: "deny",
 };
 
-/// The event Claude Code and Codex use.
+/// The event Claude Code and Codex use, for the tests below.
+#[cfg(test)]
 const EVENT: &str = USER_PROMPT_SUBMIT.name;
 
 #[derive(Deserialize)]
