@@ -1,5 +1,6 @@
 //! The certificate an install makes for one of its agents' keys (part 2 of the v2 draft, section 2): who the agent is,
-//! which key is its own, and that the install vouches for it. It rides beside a message and is checked on its own
+//! which key is its own (the key id, and the public key itself, which a receiver needs to check a signature), and that
+//! the install vouches for it. It rides beside a message and is checked on its own
 //! against the install key a person pinned; no envelope signature covers it.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
@@ -16,26 +17,29 @@ pub struct Cert {
     pub instance: String,
     pub agent: String,
     pub key: String,
+    /// The agent's 32-byte public key, unpadded base64url; `key` is its id.
+    pub public: String,
     pub issued: i64,
     /// Unpadded base64url of the instance key's signature.
     pub sig: String,
 }
 
 impl Cert {
-    /// The certificate as the JSON object of the draft: `instance`, `agent`, `key`, `issued` and `sig`.
+    /// The certificate as a JSON object: `instance`, `agent`, `key`, `public`, `issued` and `sig`.
     pub fn to_value(&self) -> Value {
         json!({
             "instance": self.instance,
             "agent": self.agent,
             "key": self.key,
+            "public": self.public,
             "issued": self.issued,
             "sig": self.sig,
         })
     }
 }
 
-fn signed_bytes(instance: &str, agent: &str, key: &str, issued: i64) -> Vec<u8> {
-    let body = json!({ "instance": instance, "agent": agent, "key": key, "issued": issued });
+fn signed_bytes(instance: &str, agent: &str, key: &str, public: &str, issued: i64) -> Vec<u8> {
+    let body = json!({ "instance": instance, "agent": agent, "key": key, "public": public, "issued": issued });
     let canonical =
         canonicalize(&body).expect("a certificate body is plain strings and one integer");
     let mut bytes = Vec::with_capacity(CERT_DOMAIN.len() + 1 + canonical.len());
@@ -54,18 +58,21 @@ pub fn make_cert(
 ) -> Cert {
     let instance = instance_id(&instance_key.verifying_key().to_bytes());
     let key = key_id(agent_public);
-    let signature = instance_key.sign(&signed_bytes(&instance, agent, &key, issued));
+    let public = b64url(agent_public);
+    let signature = instance_key.sign(&signed_bytes(&instance, agent, &key, &public, issued));
     Cert {
         instance,
         agent: agent.to_string(),
         key,
+        public,
         issued,
         sig: b64url(&signature.to_bytes()),
     }
 }
 
-/// Check a certificate received as JSON: exactly its five members, made by `instance_public` (its `instance` must be
-/// the id of that key), for `agent` and for the key whose id is `agent_key_id`. Gives the certificate, or `None`.
+/// Check a certificate received as JSON: exactly its six members, made by `instance_public` (its `instance` must be
+/// the id of that key), for `agent` and for the key whose id is `agent_key_id`, with a `public` that is a 32-byte key
+/// whose id is `key`. Gives the certificate, or `None`.
 pub fn check_cert(
     value: &Value,
     instance_public: &VerifyingKey,
@@ -73,7 +80,7 @@ pub fn check_cert(
     agent_key_id: &str,
 ) -> Option<Cert> {
     let members = value.as_object()?;
-    if members.len() != 5 {
+    if members.len() != 6 {
         return None;
     }
     let text = |name: &str| members.get(name)?.as_str().map(str::to_string);
@@ -81,6 +88,7 @@ pub fn check_cert(
         instance: text("instance")?,
         agent: text("agent")?,
         key: text("key")?,
+        public: text("public")?,
         issued: members.get("issued")?.as_i64()?,
         sig: text("sig")?,
     };
@@ -90,8 +98,18 @@ pub fn check_cert(
     {
         return None;
     }
+    let public: [u8; 32] = b64url_decode(&cert.public)?.try_into().ok()?;
+    if key_id(&public) != cert.key {
+        return None;
+    }
     let sig_bytes: [u8; 64] = b64url_decode(&cert.sig)?.try_into().ok()?;
-    let bytes = signed_bytes(&cert.instance, &cert.agent, &cert.key, cert.issued);
+    let bytes = signed_bytes(
+        &cert.instance,
+        &cert.agent,
+        &cert.key,
+        &cert.public,
+        cert.issued,
+    );
     instance_public
         .verify_strict(&bytes, &Signature::from_bytes(&sig_bytes))
         .ok()?;
@@ -149,6 +167,13 @@ mod tests {
         let mut extra = value.clone();
         extra["note"] = json!("x");
         assert_eq!(check_cert(&extra, &public, "builder", &agent_key), None);
+        let mut other_public = value.clone();
+        other_public["public"] = json!(b64url(&key(9).verifying_key().to_bytes()));
+        assert_eq!(
+            check_cert(&other_public, &public, "builder", &agent_key),
+            None,
+            "a public key whose id is not `key`"
+        );
         let mut flipped = value.clone();
         let mut sig = b64url_decode(flipped["sig"].as_str().unwrap()).unwrap();
         sig[0] ^= 1;
@@ -166,7 +191,7 @@ mod tests {
         let instance = key(1);
         let agent_public = key(2).verifying_key().to_bytes();
         let cert = make_cert(&instance, "builder", &agent_public, 100);
-        let body = json!({ "instance": cert.instance, "agent": "builder", "key": cert.key, "issued": 100 });
+        let body = json!({ "instance": cert.instance, "agent": "builder", "key": cert.key, "public": cert.public, "issued": 100 });
         let bare = canonicalize(&body).unwrap();
         let sig: [u8; 64] = b64url_decode(&cert.sig).unwrap().try_into().unwrap();
         assert!(instance

@@ -131,6 +131,7 @@ pub fn load_agent(home: &Home, name: &str) -> Result<AgentIdentity, Error> {
             instance: text("instance")?,
             agent: text("agent")?,
             key: text("key")?,
+            public: text("public")?,
             issued: cert_value.get("issued")?.as_i64()?,
             sig: text("sig")?,
         })
