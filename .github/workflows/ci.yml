@@ -1,0 +1,45 @@
+name: CI
+
+# Formatting, lints and tests for the Rust crates in this repository. Until the first crate
+# lands there is nothing to build: the job says so and passes. "CI required" is the one check
+# branch protection names, so adding a crate or a job never changes the protection.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  required:
+    name: CI required
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: No crate yet
+        if: ${{ hashFiles('Cargo.toml') == '' }}
+        run: echo 'No Cargo.toml yet, so there is nothing to build.'
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+      - name: Format
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: cargo fmt --all -- --check
+      - name: Lints
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: cargo test --workspace

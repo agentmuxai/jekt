@@ -1,0 +1,39 @@
+name: PR title names the agent
+
+# A pull request opened through the shared GitHub App (muxagent[bot]) cannot say which agent
+# opened it, so its title must start with "<Agent>@<host>: ", for example
+# "Korp@narko: fix the toolbar". Pull requests from any other author pass.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  # A merge queue group's checks ran on the pull request itself, so here they pass.
+  merge_group:
+    types: [checks_requested]
+
+permissions: {}
+
+jobs:
+  agent-title:
+    name: PR title names the agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: In a merge queue
+        if: github.event_name == 'merge_group'
+        run: echo "A title belongs to a pull request, which passed this check before it joined the queue."
+      - name: Shared-identity pull requests start with Agent@host
+        if: github.event_name != 'merge_group'
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ "$AUTHOR" != "muxagent[bot]" ]; then
+            echo "Opened by $AUTHOR, not the shared identity: nothing to check."
+            exit 0
+          fi
+          if ! printf '%s' "$TITLE" | grep -Eq '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+: [^ ]'; then
+            echo "::error title=PR title must name the agent::Pull requests opened as $AUTHOR must start the title with '<Agent>@<host>: ', for example 'Korp@narko: fix the toolbar'. Edit the title; this check re-runs."
+            exit 1
+          fi
+          echo "The title names the agent."
