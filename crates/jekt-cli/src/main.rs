@@ -1,10 +1,11 @@
-//! `jekt`: the standalone Jekt command. This build has `keygen`, `card` and `peer`; sending, reading and the inbox follow.
+//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send` and `receive`; reading and the inbox follow.
 //!
 //! Every command works on the profile directory `~/.agents/jekt`, or the one `JEKT_HOME` names. Errors go to standard
 //! error with a non-zero exit status; what a command reports goes to standard output, one fact per line.
 
 mod keygen;
 mod pair;
+mod post;
 
 use std::process::ExitCode;
 
@@ -35,6 +36,13 @@ enum Command {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Make and sign a message from one of this install's agents. The text a carrier moves is printed on standard output.
+    Send(Box<post::SendArgs>),
+    /// Check a message that arrived (carriage text or a wire file; standard input by default) and store it in the inbox.
+    Receive {
+        /// The file to read (`-`, or nothing, is standard input).
+        file: Option<String>,
+    },
     /// The peers (other installs) this install trusts.
     Peer {
         #[command(subcommand)]
@@ -64,6 +72,18 @@ fn main() -> ExitCode {
             Command::Keygen { agent } => {
                 keygen::run(&home, agent.as_deref(), &mut std::io::stdout())
             }
+            Command::Send(args) => post::send(
+                &home,
+                *args,
+                &mut std::io::stdin().lock(),
+                &mut std::io::stdout(),
+            ),
+            Command::Receive { file } => post::receive(
+                &home,
+                file.as_deref(),
+                &mut std::io::stdin().lock(),
+                &mut std::io::stdout(),
+            ),
             Command::Card { name } => pair::card(&home, name.as_deref(), &mut std::io::stdout()),
             Command::Peer {
                 command: PeerCommand::Add { card, fingerprint },

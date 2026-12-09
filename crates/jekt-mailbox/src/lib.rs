@@ -15,6 +15,7 @@ mod error;
 mod home;
 mod identity;
 mod mailbox;
+mod message;
 mod peer;
 mod random;
 mod secret;
@@ -27,6 +28,9 @@ pub use identity::{
     AgentIdentity, InstanceIdentity,
 };
 pub use mailbox::{Mailbox, Stored};
+pub use message::{
+    classify, receive, send, Chain, Draft, Received, SendError, Sent, CARRIAGE_PREFIX,
+};
 pub use peer::{list_peers, pin_peer, same_fingerprint, Card, Peer};
 pub use random::random_bytes;
 pub use secret::{create_secret, read_secret, write_secret};

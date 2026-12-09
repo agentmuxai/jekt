@@ -1,0 +1,393 @@
+//! Sending and receiving (part 2 of the v2 draft, sections 1 and 2): build and sign a message, carry it as text, and
+//! check one that arrives before it is stored.
+//!
+//! A message is carried as the text `amx-jekt-v2:` and the wire object on one line (the carriage rule), so any carrier can
+//! move it. The wire object is `{envelope, sig}` and, from the mailbox profile, a `cert` member beside them: the
+//! certificate of the sending agent's key, checked on its own against the key of the install a person pinned.
+
+use std::fs;
+
+use ed25519_dalek::VerifyingKey;
+use jekt_core::envelope::{
+    self, Envelope, Kind, Priority, Recipient, Reply, Sender, SignedMessage, Tier, VerifyOptions,
+};
+use jekt_core::keys::{b64url_decode, sha256_b64url};
+use jekt_core::{Refusal, MAX_EXPIRY_SECS};
+use serde_json::Value;
+
+use crate::cert::check_cert;
+use crate::error::Error;
+use crate::identity::{load_agent, load_instance, valid_agent_name};
+use crate::peer::list_peers;
+use crate::random::random_bytes;
+use crate::secret::create_secret;
+use crate::{Home, Mailbox, MAX_MESSAGE_BYTES};
+
+/// The text every carried v2 message begins with.
+pub const CARRIAGE_PREFIX: &str = "amx-jekt-v2:";
+
+/// What a sender says about a message; the rest (the id, the time, the signature) it makes itself.
+#[derive(Clone, Debug)]
+pub struct Draft {
+    /// The agent that receives it, and its install when known.
+    pub to_agent: String,
+    pub to_instance: Option<String>,
+    pub kind: Kind,
+    /// `None` takes the default of the kind.
+    pub reply: Option<Reply>,
+    pub priority: Priority,
+    pub tier: Tier,
+    pub task: Option<String>,
+    pub thread: Option<String>,
+    pub in_reply_to: Option<String>,
+    /// Seconds from now after which it must not be delivered (at most seven days).
+    pub expires_in: Option<i64>,
+    pub body: String,
+}
+
+impl Draft {
+    /// A message of `kind` to `to_agent` with the defaults of the draft.
+    pub fn new(to_agent: &str, kind: Kind, body: &str) -> Draft {
+        Draft {
+            to_agent: to_agent.to_string(),
+            to_instance: None,
+            kind,
+            reply: None,
+            priority: Priority::Normal,
+            tier: Tier::Info,
+            task: None,
+            thread: None,
+            in_reply_to: None,
+            expires_in: None,
+            body: body.to_string(),
+        }
+    }
+}
+
+/// A message made and signed by this install.
+#[derive(Clone, Debug)]
+pub struct Sent {
+    pub id: String,
+    pub created: i64,
+    /// The wire object on one line.
+    pub wire: String,
+}
+
+impl Sent {
+    /// The text a carrier moves: [`CARRIAGE_PREFIX`] and the wire object.
+    pub fn carriage_text(&self) -> String {
+        format!("{CARRIAGE_PREFIX}{}", self.wire)
+    }
+}
+
+/// Why a message could not be made.
+#[derive(Debug)]
+pub enum SendError {
+    /// A file or key problem.
+    Store(Error),
+    /// The envelope breaks a bound of the draft (the code says which).
+    Refused(Refusal),
+    /// Signing failed (the key and the envelope disagree).
+    Sign(String),
+}
+
+impl std::fmt::Display for SendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SendError::Store(e) => write!(f, "{e}"),
+            SendError::Refused(r) => write!(
+                f,
+                "the message breaks a bound of the protocol ({})",
+                r.code()
+            ),
+            SendError::Sign(e) => write!(f, "could not sign: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for SendError {}
+
+impl From<Error> for SendError {
+    fn from(e: Error) -> SendError {
+        SendError::Store(e)
+    }
+}
+
+/// Make a message from `from_agent` of this install: sign it with the agent's key, add the agent's certificate, and
+/// write it to `outbox/<created>-<id>.json`. `now` is the clock.
+pub fn send(home: &Home, from_agent: &str, draft: &Draft, now: i64) -> Result<Sent, SendError> {
+    if !valid_agent_name(from_agent) {
+        return Err(Error::BadName.into());
+    }
+    let instance = load_instance(home)?;
+    let agent = load_agent(home, from_agent)?;
+    let id = format!("j{}", hex(&random_bytes::<12>()?));
+    let mut envelope = Envelope::new(
+        &id,
+        Sender {
+            agent: agent.name.clone(),
+            key: agent.key_id.clone(),
+            instance: instance.instance_id.clone(),
+        },
+        Recipient {
+            agent: draft.to_agent.clone(),
+            instance: draft.to_instance.clone(),
+        },
+        now,
+        draft.kind,
+        &draft.body,
+    );
+    if let Some(reply) = draft.reply {
+        envelope.reply = reply;
+    }
+    envelope.priority = draft.priority;
+    envelope.tier = draft.tier;
+    envelope.task.clone_from(&draft.task);
+    envelope.thread.clone_from(&draft.thread);
+    envelope.in_reply_to.clone_from(&draft.in_reply_to);
+    envelope.expires = draft
+        .expires_in
+        .map(|secs| now.saturating_add(secs.clamp(1, MAX_EXPIRY_SECS)));
+    let mut signed = envelope::sign(&envelope, &agent.signing).map_err(|e| match e {
+        envelope::SignError::Invalid(refusal) => SendError::Refused(refusal),
+        other => SendError::Sign(other.to_string()),
+    })?;
+    signed.cert = Some(agent.cert.to_value());
+    let wire = signed.to_value().to_string();
+    if wire.len() > MAX_MESSAGE_BYTES - CARRIAGE_PREFIX.len() {
+        return Err(Error::TooLarge.into());
+    }
+    let path = home.outbox_dir().join(format!("{now}-{id}.json"));
+    create_secret(&path, wire.as_bytes())?;
+    Ok(Sent {
+        id,
+        created: now,
+        wire,
+    })
+}
+
+/// How far a received message got along the chain of section 2.2.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Chain {
+    /// The sender's install is pinned here (or is this install), its key certified the agent key, and the agent key
+    /// signed the envelope. `by` names the install.
+    PeerVerified { by: String },
+    /// A pinned install is named, but its certificate is missing or does not check: nothing is proven.
+    Unverified,
+    /// No pinned install is named: nothing could be checked.
+    SelfDeclared,
+}
+
+/// A message that was stored.
+#[derive(Clone, Debug)]
+pub struct Received {
+    pub id: String,
+    pub from_agent: String,
+    pub from_instance: String,
+    pub created: i64,
+    pub chain: Chain,
+}
+
+/// The chain of a wire object (section 2.2), without the clock: it can be asked again when the message is read.
+/// A certificate that checks against a pinned install, with a signature that then fails, is a refusal.
+pub fn classify(home: &Home, wire: &Value) -> Result<Chain, Refusal> {
+    let envelope_value = wire.get("envelope").ok_or(Refusal::Malformed)?;
+    let from = envelope_value.get("from").ok_or(Refusal::Malformed)?;
+    let text = |name: &str| from.get(name).and_then(Value::as_str).map(str::to_string);
+    let (agent, key, instance_id) = (text("agent"), text("key"), text("instance"));
+    let (Some(agent), Some(key), Some(instance_id)) = (agent, key, instance_id) else {
+        return Err(Refusal::Malformed);
+    };
+    let Some((install_key, by)) = install_key_for(home, &instance_id) else {
+        return Ok(Chain::SelfDeclared);
+    };
+    let Some(cert) = wire
+        .get("cert")
+        .and_then(|c| check_cert(c, &install_key, &agent, &key))
+    else {
+        return Ok(Chain::Unverified);
+    };
+    let public: [u8; 32] = b64url_decode(&cert.public)
+        .and_then(|b| b.try_into().ok())
+        .ok_or(Refusal::Malformed)?;
+    let agent_key = VerifyingKey::from_bytes(&public).map_err(|_| Refusal::SignatureInvalid)?;
+    // The clock is the message's own `created`: the time rules were applied when it arrived, not now.
+    let created = envelope_value
+        .get("created")
+        .and_then(Value::as_i64)
+        .ok_or(Refusal::Malformed)?;
+    envelope::verify(wire, &agent_key, &VerifyOptions::new(created))?;
+    Ok(Chain::PeerVerified { by })
+}
+
+/// The key of the install named `instance_id` that a person pinned here, or this install's own key, and a name for it.
+fn install_key_for(home: &Home, instance_id: &str) -> Option<(VerifyingKey, String)> {
+    if let Ok(own) = load_instance(home) {
+        if own.instance_id == instance_id {
+            return Some((own.signing.verifying_key(), "this install".to_string()));
+        }
+    }
+    let peer = list_peers(home)
+        .ok()?
+        .into_iter()
+        .find(|p| p.card.instance == instance_id)?;
+    let public: [u8; 32] = b64url_decode(&peer.card.key)?.try_into().ok()?;
+    Some((VerifyingKey::from_bytes(&public).ok()?, peer.card.name))
+}
+
+/// Check a message that arrived (the carriage text or the wire object) and store it in the inbox.
+///
+/// In this order: the size and the shape; the time rules; that the recipient is an agent of this install; the chain
+/// (a certificate that checks followed by a bad signature is refused; a chain that cannot be checked is stored and
+/// said to be `Unverified` or `SelfDeclared`); that the id was not delivered before from this sender. A refusal is
+/// logged in `log/refusals.log` with its code, never with the body.
+pub fn receive(home: &Home, input: &[u8], now: i64) -> Result<Received, Refusal> {
+    let result = receive_checked(home, input, now);
+    if let Err(refusal) = &result {
+        log_refusal(home, refusal, input, now);
+    }
+    result
+}
+
+fn receive_checked(home: &Home, input: &[u8], now: i64) -> Result<Received, Refusal> {
+    let bytes = input
+        .strip_prefix(CARRIAGE_PREFIX.as_bytes())
+        .unwrap_or(input);
+    let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    if bytes.len() > jekt_core::MAX_WIRE_BYTES {
+        return Err(Refusal::Malformed);
+    }
+    let wire = envelope::parse_wire(bytes)?;
+    let message: SignedMessage =
+        serde_json::from_value(wire.clone()).map_err(|_| Refusal::Malformed)?;
+    check_body_form(&message.envelope)?;
+    let envelope: Envelope =
+        serde_json::from_value(message.envelope.clone()).map_err(|_| Refusal::Malformed)?;
+    envelope.validate_syntax()?;
+    envelope.check_time(&VerifyOptions::new(now))?;
+    envelope::signed_bytes(&message.envelope).map_err(|_| Refusal::Malformed)?;
+    let own = load_instance(home).map_err(|_| Refusal::UnknownRecipient)?;
+    let recipient_here = valid_agent_name(&envelope.to.agent)
+        && home
+            .agents_dir()
+            .join(format!("{}.key", envelope.to.agent))
+            .is_file();
+    if !recipient_here
+        || envelope
+            .to
+            .instance
+            .as_deref()
+            .is_some_and(|i| i != own.instance_id)
+    {
+        return Err(Refusal::UnknownRecipient);
+    }
+    let chain = classify(home, &wire)?;
+    // The id is marked seen before it is stored, by an exclusive create, so two copies arriving together give one winner.
+    let seen = home.receipts_dir().join("seen");
+    make_seen_dir(&seen)?;
+    let mark = seen.join(sha256_b64url(
+        format!(
+            "{}\n{}\n{}",
+            envelope.from.instance, envelope.from.agent, envelope.id
+        )
+        .as_bytes(),
+    ));
+    match create_secret(&mark, envelope.created.to_string().as_bytes()) {
+        Ok(()) => {}
+        Err(Error::Exists { .. }) => return Err(Refusal::Replayed),
+        Err(_) => return Err(Refusal::Malformed),
+    }
+    let stored = Mailbox::of(home).deliver(envelope.created, &envelope.id, bytes);
+    if let Err(e) = stored {
+        let _ = fs::remove_file(&mark);
+        return Err(match e {
+            Error::Duplicate => Refusal::Replayed,
+            _ => Refusal::Malformed,
+        });
+    }
+    Ok(Received {
+        id: envelope.id,
+        from_agent: envelope.from.agent,
+        from_instance: envelope.from.instance,
+        created: envelope.created,
+        chain,
+    })
+}
+
+/// The body must be `{ "text": <string> }`: another form is one this build does not implement.
+fn check_body_form(envelope: &Value) -> Result<(), Refusal> {
+    let body = envelope
+        .get("body")
+        .and_then(Value::as_object)
+        .ok_or(Refusal::Malformed)?;
+    if body.len() == 1 && body.get("text").is_some_and(Value::is_string) {
+        Ok(())
+    } else {
+        Err(Refusal::UnsupportedBody)
+    }
+}
+
+fn make_seen_dir(dir: &std::path::Path) -> Result<(), Refusal> {
+    use std::os::unix::fs::DirBuilderExt;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)
+        .map_err(|_| Refusal::Malformed)
+}
+
+/// One line per refusal: the time, the code, and who the message said it was from, with every character that is not
+/// plain text replaced so a message cannot write a line of its own into the log.
+fn log_refusal(home: &Home, refusal: &Refusal, input: &[u8], now: i64) {
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    let dir = home.root().join("log");
+    if fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)
+        .is_err()
+    {
+        return;
+    }
+    let who = sender_of(input).unwrap_or_else(|| "unknown".to_string());
+    let line = format!("{now} {} from={who}\n", refusal.code());
+    if let Ok(mut file) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .mode(0o600)
+        .open(dir.join("refusals.log"))
+    {
+        let _ = file.write_all(line.as_bytes());
+    }
+}
+
+fn sender_of(input: &[u8]) -> Option<String> {
+    let bytes = input
+        .strip_prefix(CARRIAGE_PREFIX.as_bytes())
+        .unwrap_or(input);
+    let value: Value = serde_json::from_slice(bytes).ok()?;
+    let from = value.get("envelope")?.get("from")?;
+    let part = |name: &str| from.get(name).and_then(Value::as_str).unwrap_or("?");
+    let clean = |s: &str| -> String {
+        s.chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                    c
+                } else {
+                    '?'
+                }
+            })
+            .take(64)
+            .collect()
+    };
+    Some(format!(
+        "{}/{}",
+        clean(part("instance")),
+        clean(part("agent"))
+    ))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
