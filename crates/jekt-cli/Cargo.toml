@@ -1,0 +1,20 @@
+[package]
+name = "jekt-cli"
+version = "0.0.0"
+description = "The standalone `jekt` command: keys, pairing, sending, reading, and the inbox."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "jekt"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+jekt-core = { path = "../jekt-core" }
+jekt-mailbox = { path = "../jekt-mailbox" }
+
+[dev-dependencies]
+tempfile = "3"
