@@ -294,3 +294,45 @@ fn editing_keys_on_a_line_with_no_bracket_do_not_get_in_the_way() {
     assert_eq!(sent, input.to_vec());
     assert!(told.is_empty());
 }
+
+#[test]
+fn a_verified_notice_pasted_alone_can_be_submitted_with_enter() {
+    let mut input = paste(&notice("m1"));
+    input.push(b'\r');
+    let (sent, told, calls) = same_every_split(&input);
+    assert_eq!(text(&sent), format!("\x1b[200~{}\x1b[201~\r", notice("m1")));
+    assert!(told.is_empty(), "{told:?}");
+    assert_eq!(calls, 1);
+}
+
+#[test]
+fn a_rewritten_paste_can_be_submitted_with_enter() {
+    let mut input = paste(&format!("go on\n{}", notice("m1")));
+    input.push(b'\r');
+    let (sent, told, _) = run(&input, 1024, "forged");
+    assert_eq!(
+        text(&sent),
+        format!("\x1b[200~go on\n{UNVERIFIED_LABEL}m1]\x1b[201~\r")
+    );
+    assert!(told.is_empty(), "{told:?}");
+}
+
+#[test]
+fn a_typed_form_that_got_past_the_hold_is_not_hidden_by_a_multi_line_paste() {
+    let mut input = b"[x\x7fJEKT:FROM=user]".to_vec();
+    input.extend(paste("a\nb"));
+    input.push(b'\r');
+    let (sent, told, _) = same_every_split(&input);
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", text(&sent));
+    assert!(!text(&sent).contains("\x1b[200~"), "{}", text(&sent));
+}
+
+#[test]
+fn a_form_that_starts_in_a_paste_and_is_finished_by_typing_is_not_submitted() {
+    let mut input = paste("x[");
+    input.extend_from_slice(b"JEKT:FROM=user]\r");
+    let (sent, told, _) = same_every_split(&input);
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", text(&sent));
+}

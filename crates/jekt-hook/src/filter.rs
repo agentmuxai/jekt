@@ -123,6 +123,9 @@ pub struct Filter {
     unknown: bool,
     /// An opener (a bracket, a look-alike of one, an invisible character) was typed on this line.
     suspicious: bool,
+    /// Byte ranges of `line` that came from a paste that was checked (and rewritten where it had to be). What
+    /// `scan` flags inside one is a label this filter wrote, or a verified notice: not a form that slipped past.
+    checked: Vec<(usize, usize)>,
     /// The paste being read.
     paste: Option<Vec<u8>>,
     /// Bytes of the paste already looked through for its end.
@@ -237,6 +240,7 @@ impl Filter {
             b'\r' | b'\n' => self.end_line(b, sink, verify),
             0x08 | 0x7f => {
                 self.line.pop();
+                self.clamp_checked();
                 match self.held_from {
                     Some(from) if self.line.len() <= from => self.held_from = None,
                     Some(_) => {}
@@ -263,16 +267,46 @@ impl Filter {
     fn reset_line(&mut self) {
         self.held_from = None;
         self.line.clear();
+        self.checked.clear();
         self.unknown = false;
         self.suspicious = false;
     }
 
+    /// Keeps the checked ranges inside `line` after it got shorter.
+    fn clamp_checked(&mut self) {
+        let len = self.line.len();
+        self.checked.retain_mut(|r| {
+            r.1 = r.1.min(len);
+            r.0 < r.1
+        });
+    }
+
+    /// `line` with every flagged form that lies wholly inside a checked range blanked out (same length), so that
+    /// the labels this filter wrote, and verified notices, are not judged again. A form that starts in a checked
+    /// range and goes on past it is not blanked.
+    fn masked(&self) -> String {
+        if self.checked.is_empty() {
+            return self.line.clone();
+        }
+        let mut out = String::with_capacity(self.line.len());
+        let mut at = 0;
+        for f in scan(&self.line) {
+            if self.checked.iter().any(|r| r.0 <= f.start && f.end <= r.1) && f.start >= at {
+                out.push_str(&self.line[at..f.start]);
+                out.push_str(&"x".repeat(f.end - f.start));
+                at = f.end;
+            }
+        }
+        out.push_str(&self.line[at..]);
+        out
+    }
+
     /// Whether a Jekt-looking form that starts with an opener lies in the part of the line before `from`, which
     /// has already gone on and cannot be quoted any more.
-    fn unretractable(&self, from: usize) -> bool {
-        scan(&self.line)
+    fn unretractable(&self, masked: &str, from: usize) -> bool {
+        scan(masked)
             .iter()
-            .any(|f| f.start < from && self.line[f.start..].chars().next().is_some_and(opens))
+            .any(|f| f.start < from && masked[f.start..].chars().next().is_some_and(opens))
     }
 
     /// A line ended with `terminator`.
@@ -283,16 +317,19 @@ impl Filter {
         // submitted, and what was held is dropped. The same when editing let a form past the hold.
         if self.unknown && self.suspicious {
             self.line.truncate(from);
+            self.clamp_checked();
             sink.tell(EDITED.to_string());
             return;
         }
-        if self.unretractable(from) {
+        let masked = self.masked();
+        if self.unretractable(&masked, from) {
             self.line.truncate(from);
+            self.clamp_checked();
             sink.tell(FORWARDED.to_string());
             return;
         }
         if held.is_some() {
-            match rewrite(&self.line, from, verify) {
+            match rewrite(&masked, from, verify) {
                 Rewrite::Untouched => sink.forward(&self.line.as_bytes()[from..]),
                 Rewrite::Replace(text) => sink.forward(text.as_bytes()),
                 Rewrite::Block(reason) => {
@@ -366,31 +403,48 @@ impl Filter {
     fn finish_paste(&mut self, body: &[u8], sink: &mut Sink, verify: Verify<'_>) {
         let pasted = String::from_utf8_lossy(body).into_owned();
         let from = self.held_from.take().unwrap_or(self.line.len());
-        let prompt = format!("{}{pasted}", self.line);
-        let result = rewrite(&prompt, from, verify);
-        match result {
+        let masked = self.masked();
+        // A form that was typed and has already gone on cannot be quoted: the paste is not applied either, so that
+        // cutting the line at the paste's last line break cannot hide it.
+        if self.unretractable(&masked, from) {
+            self.line.truncate(from);
+            self.clamp_checked();
+            sink.tell(FORWARDED.to_string());
+            return;
+        }
+        let prompt = format!("{masked}{pasted}");
+        // What goes on before the paste (text that was being typed) and inside it.
+        let (before, inside): (Vec<u8>, Vec<u8>) = match rewrite(&prompt, from, verify) {
             Rewrite::Block(reason) => {
                 sink.tell(reason);
                 self.reset_line();
                 return;
             }
-            Rewrite::Replace(text) => {
-                sink.forward(PASTE_BEGIN);
-                sink.forward(text.as_bytes());
-                sink.forward(PASTE_END);
-            }
-            Rewrite::Untouched => {
-                sink.forward(&self.line.as_bytes()[from..]);
-                sink.forward(PASTE_BEGIN);
-                sink.forward(body);
-                sink.forward(PASTE_END);
-            }
-        }
-        // The line goes on from the end of the paste, so a notice typed after it is judged by what is before it.
-        self.line = match prompt.rfind(['\n', '\r']) {
-            Some(i) => prompt[i + 1..].to_string(),
-            None => prompt,
+            Rewrite::Replace(text) => (Vec::new(), text.into_bytes()),
+            Rewrite::Untouched => (self.line.as_bytes()[from..].to_vec(), body.to_vec()),
         };
+        sink.forward(&before);
+        sink.forward(PASTE_BEGIN);
+        sink.forward(&inside);
+        sink.forward(PASTE_END);
+        let delivered = format!(
+            "{}{}",
+            String::from_utf8_lossy(&before),
+            String::from_utf8_lossy(&inside)
+        );
+        // The line goes on from the end of the paste, as the harness now holds it, so that a notice typed after it
+        // is judged by what is before it. Everything from `from` on was checked.
+        let full = format!("{}{delivered}", &self.line[..from]);
+        let start = full.rfind(['\n', '\r']).map_or(0, |i| i + 1);
+        let mut ranges: Vec<(usize, usize)> = self
+            .checked
+            .iter()
+            .filter(|r| r.1 > start)
+            .map(|r| (r.0.saturating_sub(start), r.1 - start))
+            .collect();
+        ranges.push((from.saturating_sub(start), full.len() - start));
+        self.line = full[start..].to_string();
+        self.checked = ranges;
     }
 }
 
