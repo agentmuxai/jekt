@@ -133,7 +133,7 @@ impl Mailbox {
         // Looked up and read under one lock: a `mark_read` in between would move the file away from the path found.
         let _lock = self.lock()?;
         let stored = self.one(id, sender)?.ok_or(Error::NotFound)?;
-        fs::read(&stored.path).map_err(io("reading", &stored.path))
+        read_message_file(&stored.path)
     }
 
     /// Move the message a reference names from `new` to `cur`. A message already in `cur` stays there.
@@ -265,4 +265,34 @@ fn sync_dir(dir: &Path) {
     if let Ok(file) = File::open(dir) {
         let _ = file.sync_all();
     }
+}
+
+/// Read a message file: a regular file (not a link, a pipe or a device, which could point anywhere or block the reader
+/// while it holds the inbox lock) of at most [`MAX_MESSAGE_BYTES`].
+fn read_message_file(path: &Path) -> Result<Vec<u8>, Error> {
+    use std::io::Read;
+    let meta = fs::symlink_metadata(path).map_err(io("reading", path))?;
+    if !meta.file_type().is_file() {
+        return Err(Error::BadPath {
+            path: path.to_path_buf(),
+        });
+    }
+    if meta.len() > MAX_MESSAGE_BYTES as u64 {
+        return Err(Error::TooLarge);
+    }
+    // `O_NOFOLLOW` and `O_NONBLOCK` so that a file swapped for a link or a pipe after the check is still not followed
+    // or waited for.
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(io("reading", path))?;
+    let mut bytes = Vec::new();
+    file.take(MAX_MESSAGE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(io("reading", path))?;
+    if bytes.len() > MAX_MESSAGE_BYTES {
+        return Err(Error::TooLarge);
+    }
+    Ok(bytes)
 }
