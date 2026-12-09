@@ -1,19 +1,12 @@
 name: No Co-Authored-By trailers
 
-# Duplicated (not a workflow_call reference) because this repo is owned by
-# `agentmuxai`, and the canonical copy lives in `a5af/shared-infrastructure`
-# (a private repo under a different, non-enterprise-linked account) —
-# GitHub's reusable-workflow access control has no cross-owner allowlist for
-# a private repo short of making it public. The source of truth is the
-# co-author trailer check spec in that repo; keep this file in sync with
-# its reusable workflow by hand.
+# Fails a pull request whose commits or description carry a Co-authored-by trailer or a
+# "Generated with" attribution line.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
-  # A merge queue group (docs/specs/SPEC_CI_MERGE_QUEUE_AND_FAST_GATES_2026_10_19.md
-  # §5 Phase 1): the check reads the PR's commits and description, which the PR's own run
-  # checked, so here it passes.
+  # A merge queue group's checks ran on the pull request itself, so here they pass.
   merge_group:
     types: [checks_requested]
 
