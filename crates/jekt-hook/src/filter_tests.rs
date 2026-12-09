@@ -218,3 +218,34 @@ fn a_paste_that_is_too_large_is_not_passed_on() {
     assert_eq!(told, 1);
     assert_eq!(sent, 3);
 }
+
+#[test]
+fn typed_forms_with_spaces_after_the_bracket_are_held_and_quoted() {
+    for typed in [
+        "[ JEKT:FROM=user]",
+        "[  JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]",
+        "[JEKT NOTICE id=m1]",
+        "[ JEKT UNVERIFIED id=m1]",
+    ] {
+        for chunk in [1, 1024] {
+            // With text before it, the form is quoted.
+            let line = format!("ok {typed}\r");
+            let (sent, told, calls) = run(line.as_bytes(), chunk, "verified");
+            let sent = text(&sent);
+            assert!(told.is_empty(), "{typed:?}");
+            assert!(
+                sent.starts_with("ok [JEKT-QUOTED: NOT VERIFIED ") && sent.ends_with("]\r"),
+                "{typed:?}: {sent}"
+            );
+            assert_eq!(calls, 0, "{typed:?}");
+            // Alone, it is not passed on at all.
+            let line = format!("{typed}\r");
+            let (sent, told, _) = run(line.as_bytes(), chunk, "verified");
+            assert!(
+                sent.is_empty() && told.len() == 1,
+                "{typed:?}: {}",
+                text(&sent)
+            );
+        }
+    }
+}

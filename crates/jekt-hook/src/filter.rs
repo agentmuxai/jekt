@@ -192,7 +192,7 @@ impl Filter {
     /// Passes on the held part as it was typed and stops holding.
     fn release(&mut self, sink: &mut Sink) {
         if let Some(from) = self.held_from.take() {
-            sink.forward(self.line[from..].as_bytes());
+            sink.forward(&self.line.as_bytes()[from..]);
         }
     }
 
@@ -242,7 +242,7 @@ impl Filter {
     fn end_line(&mut self, terminator: u8, sink: &mut Sink, verify: Verify<'_>) {
         if let Some(from) = self.held_from.take() {
             match rewrite(&self.line, from, verify) {
-                Rewrite::Untouched => sink.forward(self.line[from..].as_bytes()),
+                Rewrite::Untouched => sink.forward(&self.line.as_bytes()[from..]),
                 Rewrite::Replace(text) => sink.forward(text.as_bytes()),
                 Rewrite::Block(reason) => {
                     sink.tell(reason);
@@ -330,7 +330,7 @@ impl Filter {
                 sink.forward(PASTE_END);
             }
             Rewrite::Untouched => {
-                sink.forward(self.line[from..].as_bytes());
+                sink.forward(&self.line.as_bytes()[from..]);
                 sink.forward(PASTE_BEGIN);
                 sink.forward(body);
                 sink.forward(PASTE_END);
