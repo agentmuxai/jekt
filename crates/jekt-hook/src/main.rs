@@ -18,9 +18,12 @@ use jekt_hook::{claude, codex, guard};
 /// The most of the harness's input that is read.
 const MAX_INPUT: u64 = 8 * 1024 * 1024;
 
+/// A harness's answer to its input: `None` when it has nothing to say.
+type Respond = fn(&[u8], &dyn Fn(&str) -> Result<Answer, Failure>) -> Option<String>;
+
 /// One harness: how it answers a prompt, and what it says when it cannot.
 struct Harness {
-    respond: fn(&[u8], &dyn Fn(&str) -> Result<Answer, Failure>) -> Option<String>,
+    respond: Respond,
     fail_closed: fn(&str) -> String,
 }
 
