@@ -9,8 +9,10 @@ use crate::{Home, MAX_MESSAGE_BYTES};
 /// A message in the inbox.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stored {
-    /// The message id.
+    /// The message id, which is the sender's own and unique only per sender.
     pub id: String,
+    /// A short token for the sender (see [`Mailbox::deliver`]); the same id from another sender is another message.
+    pub sender: String,
     /// When the sender made it, as the file name records it.
     pub created: i64,
     /// Where it is now: `new` (not read yet) or `cur` (read).
@@ -20,7 +22,11 @@ pub struct Stored {
 
 /// The inbox: `inbox/tmp`, `inbox/new` and `inbox/cur`. A message is written under `tmp` and moved by rename into
 /// `new`, so a reader never sees half a file; `read` moves it to `cur`. A lock file serialises the steps that look
-/// before they move, so two writers of one id cannot both win.
+/// before they move, so two writers of one id and sender cannot both win.
+///
+/// A message is named by its **reference**: `<id>` when only one message has that id, else `<id>@<sender>`. Ids are
+/// unique per sender (the draft), so two senders may use one id; a reference that fits two messages is
+/// [`Error::Ambiguous`] and the caller adds the sender.
 #[derive(Debug, Clone)]
 pub struct Mailbox {
     dir: PathBuf,
@@ -34,19 +40,27 @@ impl Mailbox {
         }
     }
 
-    /// Store `wire` (the bytes of one message) as `<created>-<id>.json` in `new`. A repeat of an id that is in `new` or
-    /// in `cur` is [`Error::Duplicate`] and changes nothing.
-    pub fn deliver(&self, created: i64, id: &str, wire: &[u8]) -> Result<Stored, Error> {
+    /// Store `wire` (the bytes of one message) as `<created>-<id>@<sender>.json` in `new`. `sender` is a token the caller
+    /// makes for the sender (1 to 16 characters of `a-z 0-9`). A repeat of an id from the same sender that is in `new`
+    /// or in `cur` is [`Error::Duplicate`] and changes nothing; the same id from another sender is another message.
+    pub fn deliver(
+        &self,
+        created: i64,
+        id: &str,
+        sender: &str,
+        wire: &[u8],
+    ) -> Result<Stored, Error> {
         check_id(id)?;
+        check_sender(sender)?;
         if created < 0 {
             return Err(Error::BadTime);
         }
         if wire.len() > MAX_MESSAGE_BYTES {
             return Err(Error::TooLarge);
         }
-        let name = file_name(created, id);
+        let name = file_name(created, id, sender);
         let _lock = self.lock()?;
-        if self.find_path(id)?.is_some() {
+        if !self.matches(id, Some(sender))?.is_empty() {
             return Err(Error::Duplicate);
         }
         let tmp = self
@@ -72,13 +86,14 @@ impl Mailbox {
         sync_dir(&self.dir.join("new"));
         Ok(Stored {
             id: id.to_string(),
+            sender: sender.to_string(),
             created,
             read: false,
             path: new,
         })
     }
 
-    /// Every message, oldest first (by the time in the file name, then by id); `new` and `cur` together.
+    /// Every message, oldest first (by the time in the file name, then by id and sender); `new` and `cur` together.
     pub fn list(&self) -> Result<Vec<Stored>, Error> {
         // Under the lock, so a message being marked read is seen once, in `new` or in `cur`, never in both.
         let _lock = self.lock()?;
@@ -90,9 +105,10 @@ impl Mailbox {
                 let Some(name) = entry.file_name().to_str().map(str::to_string) else {
                     continue;
                 };
-                if let Some((created, id)) = parse_name(&name) {
+                if let Some((created, id, sender)) = parse_name(&name) {
                     all.push(Stored {
                         id,
+                        sender,
                         created,
                         read,
                         path: entry.path(),
@@ -100,67 +116,77 @@ impl Mailbox {
                 }
             }
         }
-        all.sort_by(|a, b| (a.created, &a.id).cmp(&(b.created, &b.id)));
+        all.sort_by(|a, b| (a.created, &a.id, &a.sender).cmp(&(b.created, &b.id, &b.sender)));
         Ok(all)
     }
 
-    /// The message `id`, if the inbox has it.
-    pub fn find(&self, id: &str) -> Result<Option<Stored>, Error> {
-        check_id(id)?;
+    /// The message a reference names (`<id>` or `<id>@<sender>`), if the inbox has it.
+    pub fn find(&self, reference: &str) -> Result<Option<Stored>, Error> {
+        let (id, sender) = split_ref(reference)?;
         let _lock = self.lock()?;
-        Ok(self.find_path(id)?.map(|(path, read)| {
-            let created = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .and_then(parse_name)
-                .map_or(0, |(c, _)| c);
-            Stored {
-                id: id.to_string(),
-                created,
-                read,
-                path,
-            }
-        }))
+        self.one(id, sender)
     }
 
-    /// The bytes of message `id`. It stays where it is.
-    pub fn bytes(&self, id: &str) -> Result<Vec<u8>, Error> {
-        check_id(id)?;
+    /// The bytes of the message a reference names. It stays where it is.
+    pub fn bytes(&self, reference: &str) -> Result<Vec<u8>, Error> {
+        let (id, sender) = split_ref(reference)?;
         // Looked up and read under one lock: a `mark_read` in between would move the file away from the path found.
         let _lock = self.lock()?;
-        let (path, _) = self.find_path(id)?.ok_or(Error::NotFound)?;
-        fs::read(&path).map_err(io("reading", &path))
+        let stored = self.one(id, sender)?.ok_or(Error::NotFound)?;
+        fs::read(&stored.path).map_err(io("reading", &stored.path))
     }
 
-    /// Move message `id` from `new` to `cur`. A message already in `cur` stays there.
-    pub fn mark_read(&self, id: &str) -> Result<(), Error> {
-        check_id(id)?;
+    /// Move the message a reference names from `new` to `cur`. A message already in `cur` stays there.
+    pub fn mark_read(&self, reference: &str) -> Result<(), Error> {
+        let (id, sender) = split_ref(reference)?;
         let _lock = self.lock()?;
-        let (path, read) = self.find_path(id)?.ok_or(Error::NotFound)?;
-        if read {
+        let stored = self.one(id, sender)?.ok_or(Error::NotFound)?;
+        if stored.read {
             return Ok(());
         }
-        let name = path
+        let name = stored
+            .path
             .file_name()
             .expect("a stored message has a file name")
             .to_owned();
         let to = self.dir.join("cur").join(name);
-        fs::rename(&path, &to).map_err(io("renaming to", &to))
+        fs::rename(&stored.path, &to).map_err(io("renaming to", &to))
     }
 
-    fn find_path(&self, id: &str) -> Result<Option<(PathBuf, bool)>, Error> {
+    /// The one message that has `id` (and `sender`, when given); two or more is [`Error::Ambiguous`]. Called with the lock held.
+    fn one(&self, id: &str, sender: Option<&str>) -> Result<Option<Stored>, Error> {
+        let mut found = self.matches(id, sender)?;
+        match found.len() {
+            0 => Ok(None),
+            1 => Ok(found.pop()),
+            _ => Err(Error::Ambiguous),
+        }
+    }
+
+    /// Every message with `id` (and `sender`, when given). Called with the lock held.
+    fn matches(&self, id: &str, sender: Option<&str>) -> Result<Vec<Stored>, Error> {
+        let mut found = Vec::new();
         for (sub, read) in [("new", false), ("cur", true)] {
             let dir = self.dir.join(sub);
             for entry in fs::read_dir(&dir).map_err(io("listing", &dir))? {
                 let entry = entry.map_err(io("listing", &dir))?;
-                if let Some((_, found)) = entry.file_name().to_str().and_then(parse_name) {
-                    if found == id {
-                        return Ok(Some((entry.path(), read)));
-                    }
+                let Some((created, found_id, found_sender)) =
+                    entry.file_name().to_str().and_then(parse_name)
+                else {
+                    continue;
+                };
+                if found_id == id && sender.is_none_or(|s| s == found_sender) {
+                    found.push(Stored {
+                        id: found_id,
+                        sender: found_sender,
+                        created,
+                        read,
+                        path: entry.path(),
+                    });
                 }
             }
         }
-        Ok(None)
+        Ok(found)
     }
 
     fn lock(&self) -> Result<File, Error> {
@@ -193,17 +219,45 @@ fn check_id(id: &str) -> Result<(), Error> {
     }
 }
 
-fn file_name(created: i64, id: &str) -> String {
-    format!("{created}-{id}.json")
+/// A sender token names part of a file, so: 1 to 16 characters of `a-z 0-9`.
+fn check_sender(sender: &str) -> Result<(), Error> {
+    let ok = (1..=16).contains(&sender.len())
+        && sender
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::BadId)
+    }
 }
 
-/// `<created>-<id>.json` back into its parts; `None` for any other name (a stray file is not a message).
-fn parse_name(name: &str) -> Option<(i64, String)> {
+/// A reference, `<id>` or `<id>@<sender>`, into its parts, checked before it names a file.
+fn split_ref(reference: &str) -> Result<(&str, Option<&str>), Error> {
+    let (id, sender) = match reference.split_once('@') {
+        Some((id, sender)) => (id, Some(sender)),
+        None => (reference, None),
+    };
+    check_id(id)?;
+    if let Some(sender) = sender {
+        check_sender(sender)?;
+    }
+    Ok((id, sender))
+}
+
+fn file_name(created: i64, id: &str, sender: &str) -> String {
+    format!("{created}-{id}@{sender}.json")
+}
+
+/// `<created>-<id>@<sender>.json` back into its parts; `None` for any other name (a stray file is not a message).
+fn parse_name(name: &str) -> Option<(i64, String, String)> {
     let stem = name.strip_suffix(".json")?;
-    let (created, id) = stem.split_once('-')?;
+    let (created, rest) = stem.split_once('-')?;
+    let (id, sender) = rest.rsplit_once('@')?;
     let created: i64 = created.parse().ok()?;
     check_id(id).ok()?;
-    Some((created, id.to_string()))
+    check_sender(sender).ok()?;
+    Some((created, id.to_string(), sender.to_string()))
 }
 
 /// Make the rename durable. Best effort: a directory that cannot be opened for sync is not a failed delivery.

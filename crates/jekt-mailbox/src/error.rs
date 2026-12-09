@@ -26,6 +26,8 @@ pub enum Error {
     BadKey { path: PathBuf },
     /// A message with this id is already in the inbox.
     Duplicate,
+    /// More than one message has this id (from different senders); name the sender: `<id>@<sender>`.
+    Ambiguous,
     /// No message with this id.
     NotFound,
     /// A message larger than [`crate::MAX_MESSAGE_BYTES`].
@@ -51,6 +53,7 @@ impl fmt::Display for Error {
             Error::BadName => write!(f, "an agent name is 1 to 64 characters of A-Z a-z 0-9 . _ -, and does not start with a dot"),
             Error::BadKey { path } => write!(f, "{} is not a valid key file", path.display()),
             Error::Duplicate => write!(f, "a message with this id is already in the inbox"),
+            Error::Ambiguous => write!(f, "more than one message has this id; add the sender, as id@sender (see `jekt inbox`)"),
             Error::NotFound => write!(f, "no message with this id"),
             Error::TooLarge => write!(f, "the message is larger than {} bytes", crate::MAX_MESSAGE_BYTES),
             Error::NoHome => write!(f, "neither JEKT_HOME nor HOME is set"),

@@ -103,13 +103,18 @@ fn a_delivered_message_is_in_new_whole_and_nothing_is_left_in_tmp() {
     let (_guard, home) = made_home();
     let inbox = Mailbox::of(&home);
     let stored = inbox
-        .deliver(1_790_000_000, "msg-0001.a", b"{\"envelope\":{}}")
+        .deliver(
+            1_790_000_000,
+            "msg-0001.a",
+            "abcd1234",
+            b"{\"envelope\":{}}",
+        )
         .unwrap();
     assert_eq!(
         stored.path,
         home.inbox_dir()
             .join("new")
-            .join("1790000000-msg-0001.a.json")
+            .join("1790000000-msg-0001.a@abcd1234.json")
     );
     assert_eq!(mode(&stored.path), 0o600);
     assert_eq!(inbox.bytes("msg-0001.a").unwrap(), b"{\"envelope\":{}}");
@@ -123,15 +128,17 @@ fn a_delivered_message_is_in_new_whole_and_nothing_is_left_in_tmp() {
 fn a_repeated_id_is_a_duplicate_in_new_and_after_it_is_read() {
     let (_guard, home) = made_home();
     let inbox = Mailbox::of(&home);
-    inbox.deliver(10, "dup-message-1", b"first").unwrap();
+    inbox
+        .deliver(10, "dup-message-1", "abcd1234", b"first")
+        .unwrap();
     assert!(matches!(
-        inbox.deliver(11, "dup-message-1", b"second"),
+        inbox.deliver(11, "dup-message-1", "abcd1234", b"second"),
         Err(Error::Duplicate)
     ));
     inbox.mark_read("dup-message-1").unwrap();
     assert!(
         matches!(
-            inbox.deliver(12, "dup-message-1", b"third"),
+            inbox.deliver(12, "dup-message-1", "abcd1234", b"third"),
             Err(Error::Duplicate)
         ),
         "also once it is in cur"
@@ -147,9 +154,15 @@ fn a_repeated_id_is_a_duplicate_in_new_and_after_it_is_read() {
 fn reading_moves_a_message_from_new_to_cur_and_listing_is_oldest_first() {
     let (_guard, home) = made_home();
     let inbox = Mailbox::of(&home);
-    inbox.deliver(30, "third-message", b"c").unwrap();
-    inbox.deliver(10, "first-message", b"a").unwrap();
-    inbox.deliver(20, "second-message", b"b").unwrap();
+    inbox
+        .deliver(30, "third-message", "abcd1234", b"c")
+        .unwrap();
+    inbox
+        .deliver(10, "first-message", "abcd1234", b"a")
+        .unwrap();
+    inbox
+        .deliver(20, "second-message", "abcd1234", b"b")
+        .unwrap();
     inbox.mark_read("second-message").unwrap();
     inbox.mark_read("second-message").unwrap();
     let listed = inbox.list().unwrap();
@@ -183,7 +196,7 @@ fn an_id_that_could_name_another_path_is_refused_before_any_file_is_made() {
         &"x".repeat(65),
     ] {
         assert!(
-            matches!(inbox.deliver(1, bad, b"x"), Err(Error::BadId)),
+            matches!(inbox.deliver(1, bad, "abcd1234", b"x"), Err(Error::BadId)),
             "{bad:?}"
         );
         assert!(matches!(inbox.find(bad), Err(Error::BadId)), "{bad:?}");
@@ -200,11 +213,13 @@ fn a_message_over_the_bound_is_refused() {
     let inbox = Mailbox::of(&home);
     let big = vec![b'x'; jekt_mailbox::MAX_MESSAGE_BYTES + 1];
     assert!(matches!(
-        inbox.deliver(1, "big-message-1", &big),
+        inbox.deliver(1, "big-message-1", "abcd1234", &big),
         Err(Error::TooLarge)
     ));
     let edge = vec![b'x'; jekt_mailbox::MAX_MESSAGE_BYTES];
-    inbox.deliver(1, "edge-message-1", &edge).unwrap();
+    inbox
+        .deliver(1, "edge-message-1", "abcd1234", &edge)
+        .unwrap();
 }
 
 #[test]
@@ -215,7 +230,12 @@ fn many_writers_of_one_id_give_exactly_one_winner() {
         .map(|n| {
             let inbox = Arc::clone(&inbox);
             std::thread::spawn(move || {
-                inbox.deliver(100 + n, "race-message-1", format!("copy {n}").as_bytes())
+                inbox.deliver(
+                    100 + n,
+                    "race-message-1",
+                    "abcd1234",
+                    format!("copy {n}").as_bytes(),
+                )
             })
         })
         .collect();
@@ -247,7 +267,7 @@ fn a_time_before_1970_is_refused_and_leaves_no_file_that_cannot_be_found() {
     let (_guard, home) = made_home();
     let inbox = Mailbox::of(&home);
     assert!(matches!(
-        inbox.deliver(-5, "early-message", b"x"),
+        inbox.deliver(-5, "early-message", "abcd1234", b"x"),
         Err(Error::BadTime)
     ));
     assert_eq!(
@@ -258,7 +278,7 @@ fn a_time_before_1970_is_refused_and_leaves_no_file_that_cannot_be_found() {
         fs::read_dir(home.inbox_dir().join("tmp")).unwrap().count(),
         0
     );
-    inbox.deliver(0, "epoch-message", b"x").unwrap();
+    inbox.deliver(0, "epoch-message", "abcd1234", b"x").unwrap();
     assert_eq!(
         inbox.list().unwrap().len(),
         1,
@@ -272,7 +292,9 @@ fn reading_while_another_process_marks_read_never_fails_or_shows_a_message_twice
     let inbox = Arc::new(Mailbox::of(&home));
     let ids: Vec<String> = (0..40).map(|n| format!("busy-message-{n:03}")).collect();
     for (n, id) in ids.iter().enumerate() {
-        inbox.deliver(n as i64, id, id.as_bytes()).unwrap();
+        inbox
+            .deliver(n as i64, id, "abcd1234", id.as_bytes())
+            .unwrap();
     }
     let marker = {
         let inbox = Arc::clone(&inbox);
@@ -309,4 +331,54 @@ fn a_secret_path_with_no_parent_is_refused_with_its_own_error() {
         Err(Error::BadPath { path }) => assert_eq!(path, std::path::Path::new("/")),
         other => panic!("expected BadPath, got {other:?}"),
     }
+}
+
+#[test]
+fn the_same_id_from_two_senders_is_two_messages_and_a_bare_id_is_then_ambiguous() {
+    let (_guard, home) = made_home();
+    let inbox = Mailbox::of(&home);
+    inbox
+        .deliver(10, "counter-id-1", "aaaa1111", b"from a")
+        .unwrap();
+    inbox
+        .deliver(11, "counter-id-1", "bbbb2222", b"from b")
+        .unwrap();
+    assert!(matches!(
+        inbox.deliver(12, "counter-id-1", "aaaa1111", b"a again"),
+        Err(Error::Duplicate)
+    ));
+    assert!(matches!(inbox.find("counter-id-1"), Err(Error::Ambiguous)));
+    assert!(matches!(inbox.bytes("counter-id-1"), Err(Error::Ambiguous)));
+    assert!(matches!(
+        inbox.mark_read("counter-id-1"),
+        Err(Error::Ambiguous)
+    ));
+    assert_eq!(inbox.bytes("counter-id-1@aaaa1111").unwrap(), b"from a");
+    assert_eq!(inbox.bytes("counter-id-1@bbbb2222").unwrap(), b"from b");
+    inbox.mark_read("counter-id-1@bbbb2222").unwrap();
+    let listed = inbox.list().unwrap();
+    let state: Vec<(&str, bool)> = listed.iter().map(|s| (s.sender.as_str(), s.read)).collect();
+    assert_eq!(state, [("aaaa1111", false), ("bbbb2222", true)]);
+    assert_eq!(inbox.find("counter-id-1@cccc3333").unwrap(), None);
+}
+
+#[test]
+fn a_bare_id_names_a_message_when_only_one_has_it_and_a_bad_sender_token_is_refused() {
+    let (_guard, home) = made_home();
+    let inbox = Mailbox::of(&home);
+    inbox.deliver(10, "only-one-id", "aaaa1111", b"x").unwrap();
+    assert_eq!(
+        inbox.find("only-one-id").unwrap().unwrap().sender,
+        "aaaa1111"
+    );
+    for bad in ["", "UPPER", "has-dash", "a/b", "../x", "0123456789abcdefg"] {
+        assert!(
+            matches!(
+                inbox.deliver(1, "some-message", bad, b"x"),
+                Err(Error::BadId)
+            ),
+            "{bad:?}"
+        );
+    }
+    assert!(matches!(inbox.find("only-one-id@UP"), Err(Error::BadId)));
 }
