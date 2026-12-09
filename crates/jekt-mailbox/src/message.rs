@@ -352,6 +352,9 @@ fn make_seen_dir(dir: &std::path::Path) -> Result<(), Refusal> {
 
 /// One line per refusal: the time, the code, and who the message said it was from, with every character that is not
 /// plain text replaced so a message cannot write a line of its own into the log.
+/// The most bytes `log/refusals.log` holds before it is rotated.
+const MAX_LOG_BYTES: u64 = 1024 * 1024;
+
 fn log_refusal(home: &Home, refusal: &Refusal, input: &[u8], now: i64) {
     use std::io::Write;
     use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -364,13 +367,19 @@ fn log_refusal(home: &Home, refusal: &Refusal, input: &[u8], now: i64) {
     {
         return;
     }
+    // A sender that keeps being refused cannot fill the disk: past the bound the log is kept as `refusals.log.1`
+    // (replacing the one before) and a new one is started.
+    let path = dir.join("refusals.log");
+    if fs::metadata(&path).is_ok_and(|m| m.len() >= MAX_LOG_BYTES) {
+        let _ = fs::rename(&path, dir.join("refusals.log.1"));
+    }
     let who = sender_of(input).unwrap_or_else(|| "unknown".to_string());
     let line = format!("{now} {} from={who}\n", refusal.code());
     if let Ok(mut file) = fs::OpenOptions::new()
         .create(true)
         .append(true)
         .mode(0o600)
-        .open(dir.join("refusals.log"))
+        .open(&path)
     {
         let _ = file.write_all(line.as_bytes());
     }
