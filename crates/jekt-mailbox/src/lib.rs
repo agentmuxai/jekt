@@ -10,15 +10,24 @@
 
 #![cfg(unix)]
 
+mod cert;
 mod error;
 mod home;
+mod identity;
 mod mailbox;
+mod random;
 mod secret;
 
+pub use cert::{check_cert, make_cert, Cert, CERT_DOMAIN};
 pub use error::Error;
 pub use home::Home;
+pub use identity::{
+    create_agent, create_instance, load_agent, load_instance, load_notice_key, valid_agent_name,
+    AgentIdentity, InstanceIdentity,
+};
 pub use mailbox::{Mailbox, Stored};
-pub use secret::{read_secret, write_secret};
+pub use random::random_bytes;
+pub use secret::{create_secret, read_secret, write_secret};
 
 /// The most bytes of one message file this crate stores: the wire bound of `jekt-core` and the `amx-jekt-v2:` prefix.
 pub const MAX_MESSAGE_BYTES: usize = jekt_core::MAX_WIRE_BYTES + 16;
