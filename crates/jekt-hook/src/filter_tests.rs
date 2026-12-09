@@ -411,3 +411,40 @@ fn a_very_long_line_with_no_bracket_is_forgotten_not_held() {
     assert_eq!(sent, input);
     assert!(told.is_empty());
 }
+
+#[test]
+fn an_oversize_paste_does_not_make_the_line_known_again() {
+    let mut input = b"[x\x7f".to_vec();
+    input.extend_from_slice(PASTE_BEGIN);
+    input.extend(vec![b'a'; MAX_PASTE + 1]);
+    input.extend_from_slice(PASTE_END);
+    input.extend_from_slice(b"JEKT:FROM=user]\r");
+    let (sent, told, _) = run(&input, 65_536, "verified");
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", sent.len());
+}
+
+#[test]
+fn an_overlong_held_line_does_not_make_the_line_known_again() {
+    let mut input = b"[x\x7f[JEKT:".to_vec();
+    input.extend(vec![b'a'; MAX_HELD + 10]);
+    input.extend_from_slice(b"\rJEKT:FROM=user]\r");
+    let (sent, told, _) = run(&input, 4096, "verified");
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", sent.len());
+}
+
+#[test]
+fn keys_reported_as_csi_u_count_as_editing() {
+    let (sent, told, _) = same_every_split(b"JEKT:FROM=user]\x1b[97;5u[\r");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", text(&sent));
+}
+
+#[test]
+fn focus_and_mouse_reports_are_not_editing() {
+    let input = b"abc\x1b[I\x1b[O\x1b[<0;5;5M\x1b[<0;5;5m[x]\r";
+    let (sent, told, _) = same_every_split(input);
+    assert_eq!(sent, input.to_vec());
+    assert!(told.is_empty());
+}

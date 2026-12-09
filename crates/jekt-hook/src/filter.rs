@@ -318,6 +318,15 @@ impl Filter {
         self.unknown = unknown;
     }
 
+    /// Something was not passed on (a blocked line, a paste, a line that was too long): what had already gone on
+    /// stays in the harness's line, so `line` keeps it, and so do `unknown` and `suspicious`.
+    fn drop_unsent(&mut self, from: usize) {
+        self.held_from = None;
+        self.overflow = false;
+        self.line.truncate(from);
+        self.clamp_checked();
+    }
+
     /// Keeps the checked ranges inside `line` after it got shorter.
     fn clamp_checked(&mut self) {
         let len = self.line.len();
@@ -359,7 +368,7 @@ impl Filter {
     fn end_line(&mut self, terminator: u8, sink: &mut Sink, verify: Verify<'_>) {
         if self.overflow {
             sink.tell(TOO_LONG.to_string());
-            self.abandon_line();
+            self.drop_unsent(self.line.len());
             return;
         }
         let held = self.held_from.take();
@@ -385,7 +394,7 @@ impl Filter {
                 Rewrite::Replace(text) => sink.forward(text.as_bytes()),
                 Rewrite::Block(reason) => {
                     sink.tell(reason);
-                    self.abandon_line();
+                    self.drop_unsent(from);
                     return;
                 }
             }
@@ -409,7 +418,8 @@ impl Filter {
                     let used = (i + PASTE_END.len()).saturating_sub(before);
                     self.paste = None;
                     self.paste_over = false;
-                    self.abandon_line();
+                    let from = self.held_from.take().unwrap_or(self.line.len());
+                    self.drop_unsent(from);
                     sink.tell(
                         "Jekt: a paste was too large to check, so it was not sent to the agent."
                             .to_string(),
@@ -477,7 +487,7 @@ impl Filter {
         let (before, inside): (Vec<u8>, Vec<u8>) = match rewrite(&prompt, from, verify) {
             Rewrite::Block(reason) => {
                 sink.tell(reason);
-                self.abandon_line();
+                self.drop_unsent(from);
                 return;
             }
             Rewrite::Replace(text) => (Vec::new(), text.into_bytes()),
@@ -508,13 +518,14 @@ impl Filter {
     }
 }
 
-/// Whether the escape sequence `seq` moves the cursor or changes the line (arrow keys, Home, End, Delete, an Alt
-/// key); focus and mouse reports and the like do not.
+/// Whether the escape sequence `seq` may move the cursor or change the line: every key report (arrow keys, Home,
+/// End, Delete, a Ctrl or Alt key in any of the terminal's encodings, such as `ESC [ 97 ; 5 u`) except the few that
+/// are known to report something else (focus, a mouse event, a cursor position, device attributes).
 fn moves_cursor(seq: &[u8]) -> bool {
     match seq.get(1).copied() {
-        Some(b'[' | b'O') => matches!(
+        Some(b'[') => !matches!(
             seq.last().copied(),
-            Some(b'A' | b'B' | b'C' | b'D' | b'H' | b'F' | b'~')
+            Some(b'I' | b'O' | b'M' | b'm' | b'R' | b'c')
         ),
         Some(_) => true,
         None => false,
