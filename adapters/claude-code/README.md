@@ -13,7 +13,7 @@ Build `jekt-hook` and put it, and the `jekt` command, on your `PATH`. Then regis
 | nothing that looks like a Jekt notice | nothing; `jekt verify` is not run |
 | an exact notice line that `jekt verify` says is verified | adds the verified marker as context |
 | a notice that is not verified, and other text | adds context that names it as NOT VERIFIED; the prompt goes on |
-| only notices, none verified | blocks the prompt and tells the person why |
+| only notices (or things that look like them), and at least one is not verified | blocks the prompt and tells the person why (part 2, section 4.2) |
 | text that could be read as a notice but is not the exact form (a notice in the middle of a line, full-width brackets, a look-alike letter, an invisible character, a cut-short paste, a typed `[JEKT:` marker) | treats it as not verified, whatever `jekt verify` says |
 
 Only an exact notice line at the start of a line is ever sent to `jekt verify`, and only a `verified` answer for that notice, in order, makes it verified. The same notice twice in one prompt is verified once.

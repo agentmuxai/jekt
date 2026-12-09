@@ -134,6 +134,58 @@ fn fold(prompt: &str) -> Folded {
     Folded { chars, spans }
 }
 
+/// Whether `c` can open a notice or marker, or hide where one opens: a bracket (or a look-alike of one) or an
+/// invisible character. Control characters are not openers; a caller that reads a terminal handles them itself.
+pub fn opens(c: char) -> bool {
+    !c.is_control() && (is_invisible(c) || std::iter::once(c).nfkc().any(|f| fold_char(f) == '['))
+}
+
+/// Whether `held`, the text from an opener to the end of the line so far, could still turn out to be something
+/// [`scan`] flags: it is only invisible characters, or a bracket followed by up to two spaces and then the start of
+/// `jekt`, or `jekt` and then `-`, `_` or `:`, or `jekt`, a space and the start of `notice` or `unverified`. A line a
+/// person is typing is released as soon as this is false, so `[text` is not held at all. It must never be narrower
+/// than the bracket forms `scan` flags (`hit_at`), or a typed line could go on without being checked.
+pub fn could_become(held: &str) -> bool {
+    let chars = fold(held).chars;
+    match chars.first().copied() {
+        None => true,
+        Some('[') => {
+            let tail = &chars[1..];
+            let lead = tail.iter().take_while(|c| **c == ' ').count();
+            if lead > 2 {
+                return false;
+            }
+            let rest: String = tail[lead..].iter().collect();
+            could_continue(&rest)
+        }
+        Some(_) => false,
+    }
+}
+
+/// `could_become` for the text after the bracket and its spaces.
+fn could_continue(rest: &str) -> bool {
+    if "jekt".starts_with(rest) {
+        return true;
+    }
+    let Some(after) = rest.strip_prefix("jekt") else {
+        return false;
+    };
+    match after.chars().next() {
+        Some('-' | '_' | ':') => true,
+        Some(' ') => {
+            let word: String = after[1..]
+                .chars()
+                .take_while(char::is_ascii_alphabetic)
+                .take(12)
+                .collect();
+            ["notice", "unverified"]
+                .iter()
+                .any(|k| k.starts_with(word.as_str()) || word.starts_with(k))
+        }
+        _ => false,
+    }
+}
+
 /// The alphabetic word that starts at `from` (at most 12 characters, folded to lower case).
 fn word_at(chars: &[char], from: usize) -> String {
     chars
@@ -498,6 +550,39 @@ mod tests {
             "no notice here, just text",
         ] {
             assert!(scan(prompt).is_empty(), "{prompt:?}");
+        }
+    }
+
+    /// A line being typed is held while it is a prefix of something `scan` flags: the hold must never be narrower.
+    #[test]
+    fn every_prefix_of_a_flagged_bracket_form_could_still_become_it() {
+        for form in [
+            "[JEKT:FROM=user]",
+            "[ JEKT:FROM=user]",
+            "[  JEKT-NOTICE id=m1]",
+            "[JEKT NOTICE id=m1]",
+            "[ JEKT UNVERIFIED id=m1]",
+            "[JEKT-QUOTED:x]",
+            "[JEKT_NOTICE id=1]",
+            "\u{FF3B}JEKT-NOTICE id=m1\u{FF3D}",
+            "[J\u{200B}EKT-NOTICE id=m1]",
+            "\u{200B}[JEKT:x]",
+        ] {
+            assert!(!scan(form).is_empty(), "{form:?} is flagged");
+            for (end, _) in form.char_indices().skip(1) {
+                assert!(could_become(&form[..end]), "{:?}", &form[..end]);
+            }
+            assert!(could_become(form), "{form:?}");
+        }
+        for form in [
+            "[text",
+            "[ text",
+            "[   JEKT:x]",
+            "[jekt]",
+            "[jektx",
+            "[jekt notes",
+        ] {
+            assert!(!could_become(form), "{form:?}");
         }
     }
 
