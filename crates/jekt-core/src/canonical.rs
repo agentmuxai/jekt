@@ -40,7 +40,8 @@ pub fn canonicalize(value: &Value) -> Result<Vec<u8>, CanonError> {
 }
 
 fn write_value(value: &Value, out: &mut Vec<u8>, depth: usize) -> Result<(), CanonError> {
-    if depth > MAX_DEPTH {
+    // `depth` is the number of containers around `value`; a container is refused when it would be the 33rd on its path.
+    if depth >= MAX_DEPTH && matches!(value, Value::Array(_) | Value::Object(_)) {
         return Err(CanonError::TooDeep);
     }
     match value {
@@ -117,6 +118,30 @@ fn write_string(s: &str, out: &mut Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn thirty_two_containers_are_written_and_a_thirty_third_is_not_even_when_empty() {
+        use serde_json::{json, Value};
+        let nest = |levels: usize, inner: Value| (0..levels).fold(inner, |v, _| json!([v]));
+        assert!(super::canonicalize(&nest(32, json!(1))).is_ok());
+        assert!(
+            super::canonicalize(&nest(31, json!([]))).is_ok(),
+            "32 containers, the innermost empty"
+        );
+        assert_eq!(
+            super::canonicalize(&nest(33, json!(1))),
+            Err(super::CanonError::TooDeep)
+        );
+        assert_eq!(
+            super::canonicalize(&nest(32, json!([]))),
+            Err(super::CanonError::TooDeep),
+            "33 containers, the innermost empty"
+        );
+        assert_eq!(
+            super::canonicalize(&nest(32, json!({}))),
+            Err(super::CanonError::TooDeep)
+        );
+    }
+
     use super::*;
     use serde_json::json;
 
