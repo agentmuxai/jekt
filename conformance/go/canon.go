@@ -328,23 +328,30 @@ func (p *parser) number() (Value, error) {
 			p.i++
 		}
 	}
+	intEnd := p.i
 	if p.i < len(p.b) && (p.b[p.i] == '.' || p.b[p.i] == 'e' || p.b[p.i] == 'E') {
-		return nil, fail("not_an_integer")
+		if !p.loose {
+			return nil, fail("not_an_integer")
+		}
+		if err := p.skipFractionAndExponent(); err != nil {
+			return nil, err
+		}
+		return badNumber{Code: "not_an_integer"}, nil
 	}
-	digits := p.b[start:p.i]
+	digits := p.b[start:intEnd]
 	if neg {
 		digits = digits[1:]
 	}
 	if neg && len(digits) == 1 && digits[0] == '0' {
-		// "-0" is a minus sign on zero, which has no integer of its own: refused until the draft says otherwise.
-		return nil, fail("negative_zero")
+		// "-0" is a minus sign on zero: integers are written 0 or -?[1-9][0-9]*, so it is not one (spec 5.1).
+		return p.badNumber("not_an_integer")
 	}
 	if len(digits) > 16 {
-		return nil, fail("integer_out_of_range")
+		return p.badNumber("integer_out_of_range")
 	}
 	n, err := strconv.ParseInt(string(digits), 10, 64)
 	if err != nil || n > MaxSafeInt {
-		return nil, fail("integer_out_of_range")
+		return p.badNumber("integer_out_of_range")
 	}
 	if neg {
 		n = -n
@@ -352,9 +359,43 @@ func (p *parser) number() (Value, error) {
 	return n, nil
 }
 
+// badNumber refuses a number the draft cannot write, or keeps it as a value Canonical refuses when parsing a wire message.
+func (p *parser) badNumber(code string) (Value, error) {
+	if p.loose {
+		return badNumber{Code: code}, nil
+	}
+	return nil, fail(code)
+}
+
+// skipFractionAndExponent reads what follows the integer part of a number that is not an integer.
+func (p *parser) skipFractionAndExponent() error {
+	if p.i < len(p.b) && p.b[p.i] == '.' {
+		p.i++
+		if p.i >= len(p.b) || !isDigit(p.b[p.i]) {
+			return fail("syntax")
+		}
+		for p.i < len(p.b) && isDigit(p.b[p.i]) {
+			p.i++
+		}
+	}
+	if p.i < len(p.b) && (p.b[p.i] == 'e' || p.b[p.i] == 'E') {
+		p.i++
+		if p.i < len(p.b) && (p.b[p.i] == '+' || p.b[p.i] == '-') {
+			p.i++
+		}
+		if p.i >= len(p.b) || !isDigit(p.b[p.i]) {
+			return fail("syntax")
+		}
+		for p.i < len(p.b) && isDigit(p.b[p.i]) {
+			p.i++
+		}
+	}
+	return nil
+}
+
 // Canonical returns the RFC 8785 canonical bytes of v for the draft's subset.
 func Canonical(v Value) ([]byte, error) {
-	return appendCanonical(nil, v)
+	return appendCanonical(nil, v, 0)
 }
 
 // CanonicalJSON parses b and returns its canonical bytes.
@@ -366,8 +407,10 @@ func CanonicalJSON(b []byte) ([]byte, error) {
 	return Canonical(v)
 }
 
-func appendCanonical(out []byte, v Value) ([]byte, error) {
+func appendCanonical(out []byte, v Value, depth int) ([]byte, error) {
 	switch x := v.(type) {
+	case badNumber:
+		return nil, fail(x.Code)
 	case nil:
 		return append(out, "null"...), nil
 	case bool:
@@ -380,18 +423,24 @@ func appendCanonical(out []byte, v Value) ([]byte, error) {
 	case string:
 		return appendString(out, x), nil
 	case []Value:
+		if depth+1 > MaxDepth {
+			return nil, fail("too_deep")
+		}
 		out = append(out, '[')
 		for i, e := range x {
 			if i > 0 {
 				out = append(out, ',')
 			}
 			var err error
-			if out, err = appendCanonical(out, e); err != nil {
+			if out, err = appendCanonical(out, e, depth+1); err != nil {
 				return nil, err
 			}
 		}
 		return append(out, ']'), nil
 	case *Object:
+		if depth+1 > MaxDepth {
+			return nil, fail("too_deep")
+		}
 		names := make([]string, 0, len(x.M))
 		for k := range x.M {
 			names = append(names, k)
@@ -405,7 +454,7 @@ func appendCanonical(out []byte, v Value) ([]byte, error) {
 			out = appendString(out, k)
 			out = append(out, ':')
 			var err error
-			if out, err = appendCanonical(out, x.M[k]); err != nil {
+			if out, err = appendCanonical(out, x.M[k], depth+1); err != nil {
 				return nil, err
 			}
 		}

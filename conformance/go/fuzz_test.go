@@ -55,7 +55,11 @@ func FuzzCanonical(f *testing.F) {
 		}
 		first, err := Canonical(v)
 		if err != nil {
-			t.Fatalf("a parsed value that cannot be canonicalised: %v", err)
+			// A value nested deeper than the draft allows parses (up to the parser's own bound) and is refused here.
+			if CodeOf(err) != "too_deep" {
+				t.Fatalf("a parsed value that cannot be canonicalised: %v", err)
+			}
+			return
 		}
 		again, err := ParseJSON(first)
 		if err != nil {
