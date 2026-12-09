@@ -5,7 +5,7 @@
 // reach the deep checks instead of finding the shape of a message by chance. Run it from this directory:
 //
 //   node seed_corpus.mjs
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const vectors = (name) => JSON.parse(readFileSync(join("..", "..", "..", "vectors", name), "utf8"));
@@ -38,5 +38,10 @@ for (const [target, seeds] of Object.entries(targets)) {
   const dir = join("corpus", target);
   mkdirSync(dir, { recursive: true });
   seeds.forEach((seed, i) => writeFileSync(join(dir, `seed-${String(i).padStart(3, "0")}`), seed));
+  // Inputs that crashed a target once stay as seeds in seeds/<target>/, so a fix cannot come undone unseen.
+  const kept = join("seeds", target);
+  if (existsSync(kept)) {
+    for (const name of readdirSync(kept)) writeFileSync(join(dir, `kept-${name}`), readFileSync(join(kept, name)));
+  }
   console.log(`${target}: ${seeds.length} seeds`);
 }

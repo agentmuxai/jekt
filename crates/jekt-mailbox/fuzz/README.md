@@ -21,3 +21,5 @@ cargo +nightly fuzz run parse_notice -- -max_total_time=60 -max_len=4096
 ```
 
 `receive` and `verify_prompt` make a profile directory of their own in the temporary directory, and `receive` empties its inbox every 500 runs.
+
+`seeds/<target>/` keeps the inputs that crashed a target once (`check_cert`: a certificate whose `issued` is beyond 2^53-1 made `jekt-mailbox` panic, fixed in #48); `seed_corpus.mjs` copies them into the corpus.
