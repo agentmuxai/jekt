@@ -7,15 +7,18 @@
 use std::cell::Cell;
 
 use jekt_hook::verifier::{Answer, Failure};
-use jekt_hook::{claude, codex};
+use jekt_hook::{claude, codex, gemini};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 type Respond = fn(&[u8], &dyn Fn(&str) -> Result<Answer, Failure>) -> Option<String>;
 
 /// The harnesses whose hook is in this crate.
-const HARNESSES: [(&str, Respond); 2] =
-    [("claude-code", claude::respond), ("codex", codex::respond)];
+const HARNESSES: [(&str, &str, Respond); 3] = [
+    ("claude-code", "UserPromptSubmit", claude::respond),
+    ("codex", "UserPromptSubmit", codex::respond),
+    ("gemini", "BeforeAgent", gemini::respond),
+];
 
 /// What a case in the file must be called, so that a required kind of attack cannot be dropped by mistake.
 const REQUIRED: [&str; 9] = [
@@ -74,7 +77,7 @@ fn answer(case: &Case) -> Result<Answer, Failure> {
 /// What the hook says, as text for the agent or the person, and whether it blocked.
 fn spoken(output: &str) -> (bool, String) {
     let value: Value = serde_json::from_str(output).expect("the hook writes JSON");
-    if value["decision"] == "block" {
+    if value["decision"] == "block" || value["decision"] == "deny" {
         return (true, value["reason"].as_str().unwrap_or("").to_string());
     }
     let context = value["hookSpecificOutput"]["additionalContext"]
@@ -97,7 +100,7 @@ fn every_required_attack_is_in_the_file() {
 
 #[test]
 fn every_hook_handles_every_case() {
-    for (harness, respond) in HARNESSES {
+    for (harness, event, respond) in HARNESSES {
         for case in cases() {
             let who = format!("{harness}: {}", case.name);
             let called = Cell::new(0usize);
@@ -106,7 +109,7 @@ fn every_hook_handles_every_case() {
                 answer(&case)
             };
             let input = json!({
-                "session_id": "s", "cwd": "/x", "hook_event_name": "UserPromptSubmit", "prompt": case.prompt,
+                "session_id": "s", "cwd": "/x", "hook_event_name": event, "prompt": case.prompt,
             })
             .to_string();
             let output = respond(input.as_bytes(), &verify);

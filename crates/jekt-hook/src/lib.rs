@@ -3,13 +3,14 @@
 //!
 //! [`scan`] finds what is, or could be read as, a notice or a marker; [`verifier`] runs `jekt verify`; [`policy`]
 //! combines them into what a hook does; [`guard`] gives the whole hook a time budget; [`submit`] is the
-//! `UserPromptSubmit` exchange that [`claude`] (Claude Code) and [`codex`] (Codex) share. A harness
+//! prompt exchange that [`claude`] (Claude Code), [`codex`] (Codex) and [`gemini`] (Gemini CLI) share. A harness
 //! with no hook gets the labelled, unverified form and the instruction file (part 2, section 4.3); this crate does
 //! not change that.
 
 pub mod claude;
 pub mod codex;
 pub mod filter;
+pub mod gemini;
 pub mod guard;
 pub mod pi;
 pub mod policy;
