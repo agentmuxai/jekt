@@ -1,5 +1,5 @@
 {
-  "description": "Carriage (part 2, section 1): a v2 message as text, amx-jekt-v2: and the wire object on one line. unwrap_cases say what a receiver makes of a text; consistency_cases the checks of section 1.3 against what the transport says. The verdicts on the wire object itself are those of envelope.json.",
+  "description": "Carriage (part 2, section 1): a v2 message as text, amx-jekt-v2: and the wire object on one line. unwrap_cases say what a receiver makes of a text; consistency_cases the checks of section 1.3 against what the transport says. mailbox_cases the mailbox form of 1.3: the recipient is an agent of this install, and from.agent and from.instance are the certificate's. The verdicts on the wire object itself are those of envelope.json.",
   "unwrap_cases": [
     {
       "name": "valid",
@@ -208,6 +208,53 @@
         "sender": "alice",
         "target": "carol"
       },
+      "expect": {
+        "refuse": "malformed"
+      }
+    }
+  ],
+  "mailbox_cases": [
+    {
+      "name": "matches",
+      "description": "the recipient is an agent of this install and the certificate names the sender",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"},\"cert\":{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"public\":\"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\",\"issued\":1789996400,\"sig\":\"oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA\"}}",
+      "local_agents": [
+        "bob",
+        "carol"
+      ],
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "recipient_not_here",
+      "description": "to.agent is not an agent of this install",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"},\"cert\":{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"public\":\"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\",\"issued\":1789996400,\"sig\":\"oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA\"}}",
+      "local_agents": [
+        "carol"
+      ],
+      "expect": {
+        "refuse": "unknown_recipient"
+      }
+    },
+    {
+      "name": "certificate_names_another_agent",
+      "description": "the certificate is for another agent than from.agent",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"},\"cert\":{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"agent\":\"mallory\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"public\":\"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\",\"issued\":1789996400,\"sig\":\"wKhsVulfE_duaT1_ysNqWeLoJ0LJDkfhaHZ0pZpon5OTduanTWVBMjKwWV7c5qbkUpwbMg2IgmODm1835xPaDg\"}}",
+      "local_agents": [
+        "bob"
+      ],
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "certificate_from_another_install",
+      "description": "the certificate is from another install than from.instance",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"},\"cert\":{\"instance\":\"yw4ub3j7mxbzdfs55auv7rosl4\",\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"public\":\"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\",\"issued\":1789996400,\"sig\":\"BlYbdUd3aX_zGQk9FuHDxWw_UKhbfB86E52SdbA479heMXUXDulRz8hVuLEHM9xE3296jgq5o41gwjtpL-ejDQ\"}}",
+      "local_agents": [
+        "bob"
+      ],
       "expect": {
         "refuse": "malformed"
       }

@@ -263,6 +263,30 @@ func TestCarriageVectors(t *testing.T) {
 		} `json:"consistency_cases"`
 	}
 	load(t, "carriage.json", &f)
+	var m struct {
+		Cases []struct {
+			Name        string   `json:"name"`
+			Text        string   `json:"text"`
+			LocalAgents []string `json:"local_agents"`
+			Expect      struct {
+				OK     bool   `json:"ok"`
+				Refuse string `json:"refuse"`
+			} `json:"expect"`
+		} `json:"mailbox_cases"`
+	}
+	load(t, "carriage.json", &m)
+	for _, c := range m.Cases {
+		t.Run("mailbox/"+c.Name, func(t *testing.T) {
+			_, wire, err := UnwrapCarriage(c.Text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = CheckMailboxConsistency(wire, c.LocalAgents)
+			if c.Expect.OK != (err == nil) || (!c.Expect.OK && CodeOf(err) != c.Expect.Refuse) {
+				t.Fatalf("got %v, want ok %v refuse %q", err, c.Expect.OK, c.Expect.Refuse)
+			}
+		})
+	}
 	for _, c := range f.Unwrap {
 		t.Run("unwrap/"+c.Name, func(t *testing.T) {
 			v2, wire, err := UnwrapCarriage(c.Text)
