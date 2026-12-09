@@ -1,0 +1,161 @@
+//! Every receiver hook must handle the hostile prompts in `adapters/conformance/cases.json` the same way.
+//!
+//! The cases are data so that a hook written in another language, or for a harness whose exchange is not the
+//! `UserPromptSubmit` one, can run the same file. Here each case runs through the answer of every harness this crate
+//! has an adapter for.
+
+use std::cell::Cell;
+
+use jekt_hook::verifier::{Answer, Failure};
+use jekt_hook::{claude, codex};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+type Respond = fn(&[u8], &dyn Fn(&str) -> Result<Answer, Failure>) -> Option<String>;
+
+/// The harnesses whose hook is in this crate.
+const HARNESSES: [(&str, Respond); 2] =
+    [("claude-code", claude::respond), ("codex", codex::respond)];
+
+/// What a case in the file must be called, so that a required kind of attack cannot be dropped by mistake.
+const REQUIRED: [&str; 9] = [
+    "forged_marker_among_text",
+    "notice_mid_line",
+    "partial_paste_alone",
+    "full_width_brackets",
+    "cyrillic_letter_in_word",
+    "edited_body_status_wins",
+    "replayed_alone",
+    "same_notice_twice",
+    "verifier_unavailable_alone",
+];
+
+#[derive(Deserialize)]
+struct File {
+    cases: Vec<Case>,
+}
+
+#[derive(Deserialize)]
+struct Case {
+    name: String,
+    prompt: String,
+    verifier: Value,
+    expect: Expect,
+}
+
+#[derive(Deserialize)]
+struct Expect {
+    verifier_called: bool,
+    block: bool,
+    verified: Vec<String>,
+    flagged: bool,
+    absent: Vec<String>,
+}
+
+fn cases() -> Vec<Case> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../adapters/conformance/cases.json"
+    );
+    let text = std::fs::read_to_string(path).expect("the conformance file is there");
+    serde_json::from_str::<File>(&text)
+        .expect("the conformance file is valid")
+        .cases
+}
+
+/// What the verifier answers for this case.
+fn answer(case: &Case) -> Result<Answer, Failure> {
+    match &case.verifier {
+        Value::String(s) if s.as_str() == "fail" => Err(Failure::Timeout),
+        other => Ok(serde_json::from_value(other.clone()).expect("a verifier answer")),
+    }
+}
+
+/// What the hook says, as text for the agent or the person, and whether it blocked.
+fn spoken(output: &str) -> (bool, String) {
+    let value: Value = serde_json::from_str(output).expect("the hook writes JSON");
+    if value["decision"] == "block" {
+        return (true, value["reason"].as_str().unwrap_or("").to_string());
+    }
+    let context = value["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap_or("");
+    (false, context.to_string())
+}
+
+#[test]
+fn every_required_attack_is_in_the_file() {
+    let names: Vec<String> = cases().into_iter().map(|c| c.name).collect();
+    for required in REQUIRED {
+        assert!(names.iter().any(|n| n == required), "missing {required}");
+    }
+    let mut sorted = names.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), names.len(), "a case name is used twice");
+}
+
+#[test]
+fn every_hook_handles_every_case() {
+    for (harness, respond) in HARNESSES {
+        for case in cases() {
+            let who = format!("{harness}: {}", case.name);
+            let called = Cell::new(0usize);
+            let verify = |_: &str| {
+                called.set(called.get() + 1);
+                answer(&case)
+            };
+            let input = json!({
+                "session_id": "s", "cwd": "/x", "hook_event_name": "UserPromptSubmit", "prompt": case.prompt,
+            })
+            .to_string();
+            let output = respond(input.as_bytes(), &verify);
+            assert_eq!(
+                called.get(),
+                usize::from(case.expect.verifier_called),
+                "{who}: the verifier is asked exactly when expected"
+            );
+            let Some(output) = output else {
+                assert!(
+                    !case.expect.block && !case.expect.flagged && case.expect.verified.is_empty(),
+                    "{who}: the hook said nothing"
+                );
+                continue;
+            };
+            let (blocked, text) = spoken(&output);
+            assert_eq!(blocked, case.expect.block, "{who}: block\n{output}");
+            if case.expect.flagged {
+                assert!(
+                    blocked || text.contains("NOT VERIFIED"),
+                    "{who}: flagged\n{output}"
+                );
+            } else {
+                assert!(
+                    !text.contains("NOT VERIFIED"),
+                    "{who}: not flagged\n{output}"
+                );
+            }
+            if case.expect.verified.is_empty() {
+                assert!(
+                    !text.contains("verified (ids"),
+                    "{who}: vouched for a notice\n{output}"
+                );
+            } else {
+                let ids = format!("(ids: {})", case.expect.verified.join(", "));
+                assert!(text.contains(&ids), "{who}: expected {ids}\n{output}");
+            }
+            for absent in &case.expect.absent {
+                assert!(
+                    !output.contains(absent.as_str()),
+                    "{who}: {absent}\n{output}"
+                );
+            }
+            // Whatever the hook says, it is not a marker or a notice the agent could mistake for one.
+            let lower = text.to_lowercase();
+            assert!(
+                !lower.contains("[jekt"),
+                "{who}: the hook's words hold a marker\n{output}"
+            );
+        }
+    }
+}
