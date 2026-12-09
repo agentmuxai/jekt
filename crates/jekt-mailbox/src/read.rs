@@ -125,11 +125,12 @@ pub fn render(home: &Home, id: &str) -> Result<Rendered, ReadError> {
     })
 }
 
+/// The tier this install shows: `sensitive` when the envelope declares it, and `coord` otherwise. Nothing else is
+/// taken from the sender's tier.
 fn tier_name(tier: Tier) -> &'static str {
     match tier {
-        Tier::Info => "info",
-        Tier::Coord => "coord",
         Tier::Sensitive => "sensitive",
+        Tier::Info | Tier::Coord => "coord",
     }
 }
 

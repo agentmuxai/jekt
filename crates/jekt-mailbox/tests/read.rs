@@ -68,7 +68,7 @@ fn a_verified_message_has_the_marker_in_the_order_of_the_draft() {
     assert_eq!(
         shown.marker,
         format!(
-            "[JEKT:V=2 FROM=builder@alpha TO=reviewer TIER=info DELIVERY=mailbox TRUST=peer-verified KIND=question REPLY=required MSGID={id} PRIORITY=normal TS={NOW}]"
+            "[JEKT:V=2 FROM=builder@alpha TO=reviewer TIER=coord DELIVERY=mailbox TRUST=peer-verified KIND=question REPLY=required MSGID={id} PRIORITY=normal TS={NOW}]"
         )
     );
     assert_eq!(shown.chain, Chain::PeerVerified { by: "alpha".into() });
@@ -283,4 +283,28 @@ fn a_message_that_is_not_there_or_has_been_damaged_is_an_error() {
     let stored = Mailbox::of(&b.home).find(&id).unwrap().unwrap();
     fs::write(&stored.path, "{ not a message").unwrap();
     assert!(matches!(render(&b.home, &id), Err(ReadError::Damaged(_))));
+}
+
+#[test]
+fn the_tier_is_coord_unless_the_envelope_declares_sensitive() {
+    let (a, b) = (
+        install("alpha", &["builder"]),
+        install("bravo", &["reviewer"]),
+    );
+    pair(&a, &b);
+    for (tier, shown) in [
+        (Tier::Info, "coord"),
+        (Tier::Coord, "coord"),
+        (Tier::Sensitive, "sensitive"),
+    ] {
+        let mut d = plain_draft("tier test");
+        d.tier = tier;
+        let id = deliver(&a, &b, &d);
+        let marker = render(&b.home, &id).unwrap().marker;
+        assert!(
+            marker.contains(&format!(" TIER={shown} ")),
+            "{tier:?}: {marker}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
 }
