@@ -1,0 +1,14 @@
+[package]
+name = "jekt-mailbox"
+version = "0.0.0"
+description = "The Jekt mailbox profile: the directory tree under ~/.agents/jekt, secret files with tight modes, and a Maildir-style inbox written by atomic rename."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+jekt-core = { path = "../jekt-core" }
+
+[dev-dependencies]
+tempfile = "3"
