@@ -70,7 +70,7 @@ pub fn type_line(pane: &Pane, line: &str, submit: bool) -> Result<(), TypeError>
             "the line is not one short line of plain characters".to_string(),
         ));
     }
-    let buffer = format!("jekt-{}", std::process::id());
+    let buffer = format!("jekt-{}", crate::secret::unique());
     let mut load = tmux();
     load.args(["load-buffer", "-b", &buffer, "-"]);
     run(load, Some(line.as_bytes()))?;
