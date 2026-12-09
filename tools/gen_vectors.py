@@ -152,6 +152,15 @@ def canonical_cases():
     nest_32 = "[" * 32 + "0" + "]" * 32
     ok("nesting_32", "a value nested 32 levels deep is the deepest accepted", nest_32, nest_32)
     refuse("nesting_33", "a value nested 33 levels deep is refused", "[" * 33 + "0" + "]" * 33, "too_deep")
+    # A container that would be the 33rd on its path is refused whether or not it holds anything.
+    nest_empty_32 = "[" * 32 + "]" * 32
+    ok("nesting_empty_32", "32 nested arrays with an empty innermost one are accepted", nest_empty_32, nest_empty_32)
+    refuse("nesting_empty_33", "33 nested arrays with an empty innermost one are refused", "[" * 33 + "]" * 33, "too_deep")
+    nest_objects_32 = '{"a":' * 31 + "{}" + "}" * 31
+    ok("nesting_objects_32", "32 nested objects with an empty innermost one are accepted", nest_objects_32, nest_objects_32)
+    refuse("nesting_objects_33", "33 nested objects with an empty innermost one are refused", '{"a":' * 32 + "{}" + "}" * 32, "too_deep")
+    nest_mixed_33 = '[{"a":' * 16 + "[]" + "}]" * 16
+    refuse("nesting_mixed_33", "arrays and objects count alike: 33 levels are refused", nest_mixed_33, "too_deep")
     return {"description": "RFC 8785 canonical bytes for the draft's subset (integers only).", "cases": cases}
 
 
@@ -285,6 +294,9 @@ def envelope_documents():
     version_text["v"] = "2"
     refused("version_not_an_integer", "a version that is not an integer", wire(version_text), "malformed")
     refused("id_with_space_bad_signature", "an id with a character outside the set AND an envelope altered after signing: the signature is checked first", damaged(base_envelope(id="msg 0000001"), created=NOW - 1), "signature_invalid")
+    for label, cert in [("null", None), ("number", 7), ("string", "AAAA"), ("array", [])]:
+        refused(f"cert_{label}", f"a cert member that is a {label}, not an object", dict(wire(good), cert=cert), "malformed")
+    accepted("cert_object", "a cert member that is an object: not covered by the signature, left to the caller", dict(wire(good), cert={}))
     refused("from_key_missing", "no from.key to check the signature against", wire(base_envelope(**{"from": {"agent": "alice", "instance": instance_id(SENDER_INSTANCE)}})), "malformed")
 
     return {
