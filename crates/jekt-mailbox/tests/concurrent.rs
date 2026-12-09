@@ -31,16 +31,20 @@ fn one_message_arriving_many_times_at_once_is_stored_once() {
             let (home, text, start) = (home.clone(), text.clone(), start.clone());
             std::thread::spawn(move || {
                 start.wait();
-                receive(&home, text.as_bytes(), NOW).is_ok()
+                receive(&home, text.as_bytes(), NOW)
             })
         })
         .collect();
-    let stored = threads
-        .into_iter()
-        .map(|t| t.join().unwrap())
-        .filter(|ok| *ok)
-        .count();
+    let results: Vec<_> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+    let stored = results.iter().filter(|r| r.is_ok()).count();
     assert_eq!(stored, 1, "exactly one of the copies is delivered");
+    for refused in results.iter().filter_map(|r| r.as_ref().err()) {
+        assert_eq!(
+            *refused,
+            jekt_core::Refusal::Replayed,
+            "the others are replays"
+        );
+    }
     assert_eq!(Mailbox::of(&home).list().unwrap().len(), 1);
 }
 

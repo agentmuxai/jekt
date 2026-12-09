@@ -66,7 +66,7 @@ impl Mailbox {
         let tmp = self
             .dir
             .join("tmp")
-            .join(format!("{name}.{}", std::process::id()));
+            .join(format!("{name}.{}", crate::secret::unique()));
         let new = self.dir.join("new").join(&name);
         let result = (|| {
             let mut file = OpenOptions::new()
