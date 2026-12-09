@@ -78,7 +78,7 @@ An envelope is one JSON object. All fields are inside the signature. Numbers are
 | `v` | integer | yes | `2` |
 | `id` | string | yes | Message id: 8 to 64 characters of `A-Z a-z 0-9 . _ -`; unique per sender |
 | `from` | object | yes | `{ "agent": name, "key": agent key id, "instance": instance id }` |
-| `to` | object | yes | `{ "agent": name }`, and `"instance"` when known |
+| `to` | object | yes | `{ "agent": name }`, and `"instance"` (an instance id, below) when known; no other member |
 | `created` | integer | yes | Time the sender's machine made it |
 | `expires` | integer | no | Time after which it MUST NOT be delivered (7.1) |
 | `kind` | string | yes | `work`, `info`, `question`, `result` or `status` (7.2) |
@@ -108,6 +108,13 @@ The signature is made with the sender agent's key. `sig.key` MUST equal `envelop
 
 A **domain prefix** separates this signature from every v1 signature and from the receipts and quotes below (each has its own prefix): a signature made for one purpose is never valid for another.
 
+### 5.2.1 Identifiers
+
+- **Key id.** The SHA-256 digest of the 32-byte Ed25519 public key, encoded as unpadded base64url (43 characters). `from.key` and `sig.key` are key ids.
+- **Instance id.** The first 16 bytes of the SHA-256 digest of the instance's 32-byte Ed25519 public key, encoded as lower-case base32 (RFC 4648 alphabet, no padding): 26 characters from `a-z` and `2-7`.
+- **Base64url** in this document is always the unpadded alphabet of RFC 4648 section 5, and a decoder MUST refuse a string that is not the one canonical encoding of its bytes.
+- **The verifying key.** The receiver finds the public key for `sig.key` by key id, among the agent keys whose chain it has checked (step 2 below). A test vector supplies that set as a `keys` object that maps a key id to the base64url public key; a receiver in production takes it from the chain its transport defines.
+
 ### 5.3 What the receiver checks
 
 In this order, refusing at the first failure (section 9 lists the refusal reasons):
@@ -115,7 +122,7 @@ In this order, refusing at the first failure (section 9 lists the refusal reason
 1. `v` is 2, the wire object has exactly the members above, and the envelope is within the size limits of the transport (this draft sets no limit of its own; a receiver MUST bound what it parses).
 2. `sig.key` equals `from.key`, and that key is certified for `from.agent` by `from.instance`'s key, by the same chain v1 checks for the tier the message arrived on. A message whose chain cannot be checked is not refused for v2's sake alone: it is delivered with the `TRUST` value v1 would give it, and `V=2` describes the envelope, not the sender.
 3. The signature verifies over the signed bytes.
-4. `created` is not further in the future than the receiver's clock-skew allowance and not older than the receiver's signature window (the v1 windows apply); `expires`, if present, is in the future.
+4. `created` is at most the skew allowance ahead of the receiver's clock and at most the signature window behind it (both limits are inclusive: `created` equal to `now + skew` or to `now - window` is accepted; the v1 windows apply); `expires`, if present, is strictly later than the receiver's clock (`expires` equal to now is `expired`).
 5. `id` has not been delivered before from this sender (section 10.2).
 6. `kind`, `reply`, `priority` and `tier` are enumerated values; `reply_by` is present only with `reply: required` and is later than `created`; every name in `crit` is understood.
 7. The `to` names an agent on this machine.
