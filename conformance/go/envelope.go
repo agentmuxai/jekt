@@ -165,16 +165,16 @@ func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (st
 	if !ok {
 		return "", fail("malformed")
 	}
-	sg, ok := asObject(wo.M["sig"])
-	if !ok {
-		return "", fail("malformed")
-	}
 	v, ok := integer(env, "v")
 	if !ok {
 		return "", fail("malformed")
 	}
 	if v != 2 {
 		return "", fail("unsupported_version")
+	}
+	sg, ok := asObject(wo.M["sig"])
+	if !ok {
+		return "", fail("malformed")
 	}
 	if !exactMembers(sg, "alg", "key", "sig") {
 		return "", fail("malformed")

@@ -2086,6 +2086,326 @@
       }
     },
     {
+      "name": "version_3_sig_null",
+      "description": "a version this build does not implement AND a sig member that is null, not an object: the version is read first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 3,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": null
+      },
+      "expect": {
+        "refuse": "unsupported_version"
+      }
+    },
+    {
+      "name": "version_3_sig_string",
+      "description": "a version this build does not implement AND a sig member that is string, not an object: the version is read first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 3,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": "x"
+      },
+      "expect": {
+        "refuse": "unsupported_version"
+      }
+    },
+    {
+      "name": "version_3_sig_array",
+      "description": "a version this build does not implement AND a sig member that is array, not an object: the version is read first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 3,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": []
+      },
+      "expect": {
+        "refuse": "unsupported_version"
+      }
+    },
+    {
+      "name": "version_missing_sig_null",
+      "description": "no version AND a sig member that is null",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": null
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "version_3_alg_rsa",
+      "description": "a version this build does not implement AND an algorithm this draft does not define: the version is read first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 3,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "rsa",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        }
+      },
+      "expect": {
+        "refuse": "unsupported_version"
+      }
+    },
+    {
+      "name": "version_3_extra_member",
+      "description": "a version this build does not implement AND a member beside envelope and sig: the wire shape is read first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 3,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        },
+        "more": 1
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "version_3_cert_null",
+      "description": "a version this build does not implement AND a cert that is not an object: the wire shape is read first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 3,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        },
+        "cert": null
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "not_an_envelope_sig_null",
+      "description": "an envelope that is a string AND a sig member that is null",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": "x",
+        "sig": null
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "alg_rsa_bad_signature",
+      "description": "an algorithm this draft does not define AND an envelope altered after signing: the algorithm is checked first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "altered after signing"
+          }
+        },
+        "sig": {
+          "alg": "rsa",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "sig_member_missing_from_key_missing",
+      "description": "a sig object with no sig member AND no from.key: the signature object is read first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
       "name": "id_with_space_bad_signature",
       "description": "an id with a character outside the set AND an envelope altered after signing: the signature is checked first",
       "verifying_key": "agent",

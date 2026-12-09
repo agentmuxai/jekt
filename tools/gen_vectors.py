@@ -299,6 +299,37 @@ def envelope_documents():
         beyond = copy.deepcopy(wire(good))
         beyond["envelope"]["v"] = big
         refused(f"version_{label}_beyond_range", f"a version of {big}, beyond 2^53 - 1: not an integer the protocol has", beyond, "malformed")
+    # Step (a), in order: the wire object's shape, then `v`, then the signature object's shape and algorithm.
+    for label, bad_sig in [("null", None), ("string", "x"), ("array", [])]:
+        versioned = copy.deepcopy(wire(good))
+        versioned["envelope"]["v"] = 3
+        versioned["sig"] = bad_sig
+        refused(f"version_3_sig_{label}", f"a version this build does not implement AND a sig member that is {label}, not an object: the version is read first", versioned, "unsupported_version")
+    versionless = copy.deepcopy(wire(good))
+    del versionless["envelope"]["v"]
+    versionless["sig"] = None
+    refused("version_missing_sig_null", "no version AND a sig member that is null", versionless, "malformed")
+    versioned = copy.deepcopy(wire(good))
+    versioned["envelope"]["v"] = 3
+    versioned["sig"]["alg"] = "rsa"
+    refused("version_3_alg_rsa", "a version this build does not implement AND an algorithm this draft does not define: the version is read first", versioned, "unsupported_version")
+    versioned = copy.deepcopy(wire(good))
+    versioned["envelope"]["v"] = 3
+    versioned["more"] = 1
+    refused("version_3_extra_member", "a version this build does not implement AND a member beside envelope and sig: the wire shape is read first", versioned, "malformed")
+    versioned = copy.deepcopy(wire(good))
+    versioned["envelope"]["v"] = 3
+    versioned["cert"] = None
+    refused("version_3_cert_null", "a version this build does not implement AND a cert that is not an object: the wire shape is read first", versioned, "malformed")
+    refused("not_an_envelope_sig_null", "an envelope that is a string AND a sig member that is null", {"envelope": "x", "sig": None}, "malformed")
+    wrong_alg = copy.deepcopy(wire(good))
+    wrong_alg["sig"]["alg"] = "rsa"
+    wrong_alg["envelope"]["body"]["text"] = "altered after signing"
+    refused("alg_rsa_bad_signature", "an algorithm this draft does not define AND an envelope altered after signing: the algorithm is checked first", wrong_alg, "malformed")
+    short_sig = copy.deepcopy(wire(good))
+    del short_sig["sig"]["sig"]
+    short_sig["envelope"]["from"] = {"agent": "alice", "instance": instance_id(SENDER_INSTANCE)}
+    refused("sig_member_missing_from_key_missing", "a sig object with no sig member AND no from.key: the signature object is read first", short_sig, "malformed")
     refused("id_with_space_bad_signature", "an id with a character outside the set AND an envelope altered after signing: the signature is checked first", damaged(base_envelope(id="msg 0000001"), created=NOW - 1), "signature_invalid")
     for label, cert in [("null", None), ("number", 7), ("string", "AAAA"), ("array", [])]:
         refused(f"cert_{label}", f"a cert member that is a {label}, not an object", dict(wire(good), cert=cert), "malformed")
@@ -373,6 +404,23 @@ def receipt_document():
     case("refusal_without_reason", "a refused receipt that carries none", signed(make("refused", None)), {"error": "malformed"})
     case("refusal_unknown_code", "a refusal code outside the list", signed(make("refused", "because")), {"error": "malformed"})
     case("by_not_the_signer", "by names an instance other than the signing key's", signed(make("delivered", by=instance_id(SENDER_INSTANCE))), {"error": "signature_invalid"})
+    # Bounds on a receipt's fields (a receipt that breaks one is malformed, signature or not), and the order of the checks:
+    # shape, then signature, then the signing instance, then which message it answers.
+    case("env_not_a_hash", "an env that is not a 32-byte hash", signed(make("delivered", env="RDCQ")), {"error": "malformed"})
+    altered = signed(make("delivered", env="RDCQ"))
+    altered["receipt"]["at"] = NOW + 6
+    case("env_not_a_hash_bad_signature", "an env that is not a hash AND a receipt altered after signing: the shape is checked first", altered, {"error": "malformed"})
+    case("msg_too_short", "a msg of fewer than 8 characters", signed(make("delivered", msg="short")), {"error": "malformed"}, msg="short")
+    case("msg_too_long", "a msg of more than 64 characters", signed(make("delivered", msg="m" * 65)), {"error": "malformed"}, msg="m" * 65)
+    case("at_negative", "a time before 1970", signed(make("delivered", at=-1)), {"error": "malformed"})
+    case("state_unknown", "a state outside the four", signed(make("lost")), {"error": "malformed"})
+    altered = signed(make("delivered", "replayed"))
+    altered["receipt"]["at"] = NOW + 6
+    case("reason_without_refusal_bad_signature", "a reason on a delivered receipt AND a receipt altered after signing: the shape is checked first", altered, {"error": "malformed"})
+    altered = signed(make("delivered"))
+    altered["receipt"]["state"] = "accepted"
+    case("state_altered_other_message", "a receipt altered after signing AND answering another message: the signature is checked first", altered, {"error": "signature_invalid"}, msg="msg-0000002")
+    case("by_not_the_signer_other_message", "by names another instance AND the receipt answers another message: the signer is checked first", signed(make("delivered", by=instance_id(SENDER_INSTANCE))), {"error": "signature_invalid"}, msg="msg-0000002")
     return {
         "description": "Receipts (draft 7.4).",
         "keys": KEYS,
