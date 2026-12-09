@@ -1,0 +1,369 @@
+// Copyright 2026, AgentMux Corp.
+// SPDX-License-Identifier: MIT
+
+package jektgo
+
+import (
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"strings"
+	"unicode/utf8"
+)
+
+// Domain prefixes (spec 5.2, 7.4, 8.2): each is followed by one line feed.
+const (
+	DomainEnvelope = "amx-jekt-v2"
+	DomainReceipt  = "amx-jekt-v2-receipt"
+	DomainQuote    = "amx-jekt-v2-quote"
+)
+
+// MaxExpirySecs is the longest lifetime an envelope may ask for (spec 7.1).
+const MaxExpirySecs = 7 * 24 * 3600
+
+var b64 = base64.RawURLEncoding.Strict()
+
+// B64 encodes bytes as unpadded base64url.
+func B64(b []byte) string { return b64.EncodeToString(b) }
+
+// KeyID is the unpadded base64url SHA-256 of a 32-byte public key.
+func KeyID(pub ed25519.PublicKey) string {
+	h := sha256.Sum256(pub)
+	return B64(h[:])
+}
+
+// Params are the receiver's time rules: the clock-skew allowance and the
+// signature window, both in seconds (spec 5.3 step 4).
+type Params struct {
+	Skew   int64
+	Window int64
+}
+
+// SignedBytes returns domain + LF + canonical(v), the bytes a signature covers.
+func SignedBytes(domain string, v Value) ([]byte, error) {
+	c, err := Canonical(v)
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte(domain+"\n"), c...), nil
+}
+
+// HashOf is the unpadded base64url SHA-256 of signed bytes (the receipt's `env`).
+func HashOf(signed []byte) string {
+	h := sha256.Sum256(signed)
+	return B64(h[:])
+}
+
+var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "body", "files", "quote", "crit"}
+
+// Tiers are the values `tier` may take. The draft says only that a receiver
+// takes `sensitive` from the sender; the rest are v1's.
+var Tiers = map[string]bool{"info": true, "coord": true, "sensitive": true}
+
+var (
+	kinds      = map[string]bool{"work": true, "info": true, "question": true, "result": true, "status": true}
+	replies    = map[string]bool{"none": true, "optional": true, "required": true}
+	priorities = map[string]bool{"normal": true, "urgent": true}
+)
+
+// RefusalCodes are the codes of spec section 9.
+var RefusalCodes = map[string]bool{
+	"malformed": true, "unsupported_version": true, "signature_invalid": true, "not_certified": true,
+	"unsupported_critical": true, "too_old": true, "expired": true, "replayed": true,
+	"unknown_recipient": true, "not_permitted": true, "unsupported_body": true,
+}
+
+func asObject(v Value) (*Object, bool) {
+	o, ok := v.(*Object)
+	return o, ok
+}
+
+func str(o *Object, name string) (string, bool) {
+	s, ok := o.M[name].(string)
+	return s, ok
+}
+
+func integer(o *Object, name string) (int64, bool) {
+	n, ok := o.M[name].(int64)
+	return n, ok
+}
+
+func exactMembers(o *Object, names ...string) bool {
+	if len(o.M) != len(names) {
+		return false
+	}
+	for _, n := range names {
+		if _, ok := o.M[n]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func validID(s string) bool {
+	if len(s) < 8 || len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// noControl reports whether s has no control character other than tab and newline.
+func noControl(s string) bool {
+	for _, r := range s {
+		if r < 0x20 && r != '\t' && r != '\n' {
+			return false
+		}
+	}
+	return true
+}
+
+func decodeSig(s string) ([]byte, bool) {
+	b, err := b64.DecodeString(s)
+	if err != nil || len(b) != ed25519.SignatureSize {
+		return nil, false
+	}
+	return b, true
+}
+
+// VerifyEnvelope checks a wire message (the JSON text of {"envelope","sig"})
+// as a receiver does in spec 5.3, with pub the key the receiver holds for the
+// sender. It returns the hash of the signed bytes, or an error carrying a
+// refusal code. It does not check certification chains, the recipient, or
+// replay: those need receiver state the vectors do not carry.
+func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (string, error) {
+	w, err := ParseJSON(wire)
+	if err != nil {
+		return "", fail("malformed")
+	}
+	wo, ok := asObject(w)
+	if !ok || !exactMembers(wo, "envelope", "sig") {
+		return "", fail("malformed")
+	}
+	env, ok := asObject(wo.M["envelope"])
+	if !ok {
+		return "", fail("malformed")
+	}
+	sg, ok := asObject(wo.M["sig"])
+	if !ok || !exactMembers(sg, "alg", "key", "sig") {
+		return "", fail("malformed")
+	}
+
+	// Step 1: the version, then the shape of every field we read.
+	v, ok := integer(env, "v")
+	if !ok {
+		return "", fail("malformed")
+	}
+	if v != 2 {
+		return "", fail("unsupported_version")
+	}
+	if err := checkShape(env); err != nil {
+		return "", err
+	}
+	if alg, _ := str(sg, "alg"); alg != "ed25519" {
+		return "", fail("malformed")
+	}
+	sigKey, ok1 := str(sg, "key")
+	sigText, ok2 := str(sg, "sig")
+	if !ok1 || !ok2 {
+		return "", fail("malformed")
+	}
+
+	// Step 2: sig.key is from.key.
+	from, _ := asObject(env.M["from"])
+	fromKey, _ := str(from, "key")
+	if sigKey != fromKey {
+		return "", fail("signature_invalid")
+	}
+
+	// Step 3: the signature over the signed bytes.
+	signed, err := SignedBytes(DomainEnvelope, env)
+	if err != nil {
+		return "", fail("malformed")
+	}
+	sig, ok := decodeSig(sigText)
+	if !ok || !ed25519.Verify(pub, signed, sig) {
+		return "", fail("signature_invalid")
+	}
+
+	// Step 4: time.
+	created, _ := integer(env, "created")
+	if created > now+p.Skew || created < now-p.Window {
+		return "", fail("too_old")
+	}
+	if exp, has := integer(env, "expires"); has {
+		// The vectors (expires_not_after_created) put the relation between
+		// expires and created before the past-expiry check, though spec 5.3
+		// lists time (step 4) before field rules (step 6).
+		if exp > created+MaxExpirySecs || exp <= created {
+			return "", fail("malformed")
+		}
+		if exp <= now {
+			return "", fail("expired")
+		}
+	}
+
+	// Step 6: enumerations and the rules between fields.
+	if err := checkValues(env); err != nil {
+		return "", err
+	}
+	return HashOf(signed), nil
+}
+
+// checkShape checks that the fields the draft types are present with the right types.
+func checkShape(env *Object) error {
+	id, ok := str(env, "id")
+	if !ok || !validID(id) {
+		return fail("malformed")
+	}
+	for _, name := range []string{"from", "to"} {
+		o, ok := asObject(env.M[name])
+		if !ok {
+			return fail("malformed")
+		}
+		if _, ok := str(o, "agent"); !ok {
+			return fail("malformed")
+		}
+		if name == "from" {
+			if _, ok := str(o, "key"); !ok {
+				return fail("malformed")
+			}
+			if _, ok := str(o, "instance"); !ok {
+				return fail("malformed")
+			}
+		} else if inst, has := o.M["instance"]; has {
+			if _, ok := inst.(string); !ok {
+				return fail("malformed")
+			}
+		}
+	}
+	if _, ok := integer(env, "created"); !ok {
+		return fail("malformed")
+	}
+	for _, name := range []string{"expires", "reply_by"} {
+		if x, has := env.M[name]; has {
+			if _, ok := x.(int64); !ok {
+				return fail("malformed")
+			}
+		}
+	}
+	for _, name := range []string{"kind", "reply", "priority", "tier"} {
+		if _, ok := str(env, name); !ok {
+			return fail("malformed")
+		}
+	}
+	for _, name := range []string{"task", "thread", "in_reply_to"} {
+		if x, has := env.M[name]; has {
+			if _, ok := x.(string); !ok {
+				return fail("malformed")
+			}
+		}
+	}
+	if _, ok := asObject(env.M["body"]); !ok {
+		return fail("malformed")
+	}
+	if x, has := env.M["files"]; has {
+		if _, ok := x.([]Value); !ok {
+			return fail("malformed")
+		}
+	}
+	if x, has := env.M["quote"]; has {
+		if _, ok := asObject(x); !ok {
+			return fail("malformed")
+		}
+	}
+	if x, has := env.M["crit"]; has {
+		list, ok := x.([]Value)
+		if !ok {
+			return fail("malformed")
+		}
+		for _, e := range list {
+			if _, ok := e.(string); !ok {
+				return fail("malformed")
+			}
+		}
+	}
+	return nil
+}
+
+func checkValues(env *Object) error {
+	kind, _ := str(env, "kind")
+	reply, _ := str(env, "reply")
+	prio, _ := str(env, "priority")
+	tier, _ := str(env, "tier")
+	if !kinds[kind] || !replies[reply] || !priorities[prio] || !Tiers[tier] {
+		return fail("malformed")
+	}
+	created, _ := integer(env, "created")
+	if rb, has := integer(env, "reply_by"); has && (reply != "required" || rb <= created) {
+		return fail("malformed")
+	}
+	if task, has := str(env, "task"); has && utf8.RuneCountInString(task) > 64 {
+		return fail("malformed")
+	}
+	if list, has := env.M["crit"].([]Value); has {
+		for _, e := range list {
+			if !understood(e.(string)) {
+				return fail("unsupported_critical")
+			}
+		}
+	}
+	body, _ := asObject(env.M["body"])
+	text, hasText := str(body, "text")
+	if !hasText || len(body.M) != 1 {
+		return fail("unsupported_body")
+	}
+	if !noControl(text) {
+		return fail("malformed")
+	}
+	return nil
+}
+
+// understood says whether this implementation implements the envelope field
+// named in `crit`: every field of the table in spec 5.1 except `crit` itself.
+func understood(name string) bool {
+	if name == "crit" {
+		return false
+	}
+	for _, f := range envelopeFields {
+		if f == name {
+			return true
+		}
+	}
+	return false
+}
+
+// SignEnvelope signs the envelope given as JSON text and returns the signed
+// bytes, their hash and the wire message {"envelope","sig"} (spec 5.2).
+func SignEnvelope(envelope []byte, priv ed25519.PrivateKey) (signed []byte, hash string, wire Value, err error) {
+	v, err := ParseJSON(envelope)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	signed, err = SignedBytes(DomainEnvelope, v)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	pub := priv.Public().(ed25519.PublicKey)
+	sig := ed25519.Sign(priv, signed)
+	wire = &Object{M: map[string]Value{
+		"envelope": v,
+		"sig": &Object{M: map[string]Value{
+			"alg": "ed25519",
+			"key": KeyID(pub),
+			"sig": B64(sig),
+		}},
+	}}
+	return signed, HashOf(signed), wire, nil
+}
+
+// SeedKey makes the vectors' test key: a 32-byte seed of one repeated byte.
+func SeedKey(b byte) ed25519.PrivateKey {
+	return ed25519.NewKeyFromSeed([]byte(strings.Repeat(string([]byte{b}), 32)))
+}
