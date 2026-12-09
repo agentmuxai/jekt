@@ -11,3 +11,5 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 A harness with no hook is not unprotected, only less protected: the command that types a notice into its pane labels it `[JEKT-UNVERIFIED-TRANSPORT`, and the instruction file the command installs tells the agent what that means.
 
 The hook code is the `jekt-hook` crate (`crates/jekt-hook`). It depends on one thing from the rest of Jekt: the `jekt verify` contract (a prompt on standard input, one JSON object on standard output, exit status 0 when it answered).
+
+Every hook must pass the shared hostile-prompt cases in [conformance/](conformance/).
