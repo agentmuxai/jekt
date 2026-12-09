@@ -1,4 +1,5 @@
-//! The exchange between the Pi extension (`adapters/pi/`) and `jekt-hook pi`.
+//! The exchange between the Pi extension (`adapters/pi/`) and `jekt-hook pi`. The OpenCode plugin (`adapters/opencode/`)
+//! asks the same command, since it too has text to check and can rewrite it.
 //!
 //! Pi runs extensions in its own process, and its `input` event lets an extension replace the text of a prompt or
 //! drop it before the agent sees it. The extension is a thin shim: it writes `{"text": "<the input>"}` to this
