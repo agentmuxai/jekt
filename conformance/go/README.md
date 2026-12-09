@@ -40,3 +40,7 @@ go test -run '^$' -fuzz '^FuzzCanonical$' -fuzztime 60s
 ## Differential fuzz
 
 `cmd/jektdiff` is a small helper that answers, for each input on standard input, what this implementation makes of it. [crates/jekt-core/fuzz](../../crates/jekt-core/fuzz) feeds the same bytes to jekt-core and to this helper and fails on a difference in outcome.
+
+## Part 2
+
+`part2.go` covers the approved part-2 text (`spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md`): the identity card and its fingerprint, the certificate, the notice line and its MAC, what `jekt verify` answers, and the carriage text. `part2_test.go` runs `vectors/fingerprint.json`, `cert.json`, `notice.json`, `verify.json` and `carriage.json`. Provenance differs from part 1: the vectors were written from the spec text, and where it is silent (the characters and lengths a notice line's fields keep, what `jekt verify` does with a bad MAC for an unknown id) from reading the jekt-mailbox crate; this implementation is written from the vectors. `crates/jekt-mailbox/tests/vectors.rs` runs the certificate, fingerprint and notice files against the crate.
