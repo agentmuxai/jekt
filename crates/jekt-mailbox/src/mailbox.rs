@@ -38,6 +38,9 @@ impl Mailbox {
     /// in `cur` is [`Error::Duplicate`] and changes nothing.
     pub fn deliver(&self, created: i64, id: &str, wire: &[u8]) -> Result<Stored, Error> {
         check_id(id)?;
+        if created < 0 {
+            return Err(Error::BadTime);
+        }
         if wire.len() > MAX_MESSAGE_BYTES {
             return Err(Error::TooLarge);
         }
@@ -77,6 +80,8 @@ impl Mailbox {
 
     /// Every message, oldest first (by the time in the file name, then by id); `new` and `cur` together.
     pub fn list(&self) -> Result<Vec<Stored>, Error> {
+        // Under the lock, so a message being marked read is seen once, in `new` or in `cur`, never in both.
+        let _lock = self.lock()?;
         let mut all = Vec::new();
         for (sub, read) in [("new", false), ("cur", true)] {
             let dir = self.dir.join(sub);
@@ -102,6 +107,7 @@ impl Mailbox {
     /// The message `id`, if the inbox has it.
     pub fn find(&self, id: &str) -> Result<Option<Stored>, Error> {
         check_id(id)?;
+        let _lock = self.lock()?;
         Ok(self.find_path(id)?.map(|(path, read)| {
             let created = path
                 .file_name()
@@ -119,8 +125,11 @@ impl Mailbox {
 
     /// The bytes of message `id`. It stays where it is.
     pub fn bytes(&self, id: &str) -> Result<Vec<u8>, Error> {
-        let stored = self.find(id)?.ok_or(Error::NotFound)?;
-        fs::read(&stored.path).map_err(io("reading", &stored.path))
+        check_id(id)?;
+        // Looked up and read under one lock: a `mark_read` in between would move the file away from the path found.
+        let _lock = self.lock()?;
+        let (path, _) = self.find_path(id)?.ok_or(Error::NotFound)?;
+        fs::read(&path).map_err(io("reading", &path))
     }
 
     /// Move message `id` from `new` to `cur`. A message already in `cur` stays there.

@@ -14,6 +14,10 @@ pub enum Error {
     InsecureMode { path: PathBuf, mode: u32 },
     /// A message id outside `A-Z a-z 0-9 . _ -` or outside 8 to 64 characters (it names a file, so it is checked first).
     BadId,
+    /// A `created` time before 1970: the file name `<created>-<id>.json` must read back the same way.
+    BadTime,
+    /// A path with no parent directory or no file name that is text.
+    BadPath { path: PathBuf },
     /// A message with this id is already in the inbox.
     Duplicate,
     /// No message with this id.
@@ -35,6 +39,8 @@ impl fmt::Display for Error {
                 mode & 0o777
             ),
             Error::BadId => write!(f, "a message id is 8 to 64 characters of A-Z a-z 0-9 . _ -"),
+            Error::BadTime => write!(f, "a message's created time cannot be before 1970"),
+            Error::BadPath { path } => write!(f, "{} has no parent directory or no file name that is text", path.display()),
             Error::Duplicate => write!(f, "a message with this id is already in the inbox"),
             Error::NotFound => write!(f, "no message with this id"),
             Error::TooLarge => write!(f, "the message is larger than {} bytes", crate::MAX_MESSAGE_BYTES),

@@ -9,11 +9,11 @@ use crate::home::check_mode;
 /// Write a secret (a key seed, the notice key) to `path` so that only its owner can read it, and never half written:
 /// the bytes go to a new file made 0600, are synced, and are renamed over `path`.
 pub fn write_secret(path: &Path, bytes: &[u8]) -> Result<(), Error> {
-    let dir = path.parent().ok_or(Error::BadId)?;
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or(Error::BadId)?;
+    let bad = || Error::BadPath {
+        path: path.to_path_buf(),
+    };
+    let dir = path.parent().ok_or_else(bad)?;
+    let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(bad)?;
     let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
     let result = (|| {
         let mut file = OpenOptions::new()

@@ -241,3 +241,72 @@ fn a_stray_file_in_the_inbox_is_not_a_message() {
     fs::write(home.inbox_dir().join("new").join("abc-short.json"), "x").unwrap();
     assert!(inbox.list().unwrap().is_empty());
 }
+
+#[test]
+fn a_time_before_1970_is_refused_and_leaves_no_file_that_cannot_be_found() {
+    let (_guard, home) = made_home();
+    let inbox = Mailbox::of(&home);
+    assert!(matches!(
+        inbox.deliver(-5, "early-message", b"x"),
+        Err(Error::BadTime)
+    ));
+    assert_eq!(
+        fs::read_dir(home.inbox_dir().join("new")).unwrap().count(),
+        0
+    );
+    assert_eq!(
+        fs::read_dir(home.inbox_dir().join("tmp")).unwrap().count(),
+        0
+    );
+    inbox.deliver(0, "epoch-message", b"x").unwrap();
+    assert_eq!(
+        inbox.list().unwrap().len(),
+        1,
+        "time 0 is a message like any other"
+    );
+}
+
+#[test]
+fn reading_while_another_process_marks_read_never_fails_or_shows_a_message_twice() {
+    let (_guard, home) = made_home();
+    let inbox = Arc::new(Mailbox::of(&home));
+    let ids: Vec<String> = (0..40).map(|n| format!("busy-message-{n:03}")).collect();
+    for (n, id) in ids.iter().enumerate() {
+        inbox.deliver(n as i64, id, id.as_bytes()).unwrap();
+    }
+    let marker = {
+        let inbox = Arc::clone(&inbox);
+        let ids = ids.clone();
+        std::thread::spawn(move || {
+            for id in &ids {
+                inbox.mark_read(id).unwrap();
+            }
+        })
+    };
+    let reader = {
+        let inbox = Arc::clone(&inbox);
+        let ids = ids.clone();
+        std::thread::spawn(move || {
+            for _ in 0..5 {
+                for id in &ids {
+                    assert_eq!(inbox.bytes(id).unwrap(), id.as_bytes());
+                }
+                let listed = inbox.list().unwrap();
+                let mut seen: Vec<&str> = listed.iter().map(|s| s.id.as_str()).collect();
+                seen.sort_unstable();
+                seen.dedup();
+                assert_eq!(seen.len(), listed.len(), "a message is listed once");
+            }
+        })
+    };
+    marker.join().unwrap();
+    reader.join().unwrap();
+}
+
+#[test]
+fn a_secret_path_with_no_parent_is_refused_with_its_own_error() {
+    match write_secret(std::path::Path::new("/"), b"x") {
+        Err(Error::BadPath { path }) => assert_eq!(path, std::path::Path::new("/")),
+        other => panic!("expected BadPath, got {other:?}"),
+    }
+}
