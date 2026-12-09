@@ -1,10 +1,11 @@
-//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send`, `receive`, `read` and `inbox`; the tmux transport and `verify` follow.
+//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send`, `receive`, `read`, `inbox`, `target`, `notice`, `notify` and `verify`.
 //!
 //! Every command works on the profile directory `~/.agents/jekt`, or the one `JEKT_HOME` names. Errors go to standard
 //! error with a non-zero exit status; what a command reports goes to standard output, one fact per line.
 
 mod inbox;
 mod keygen;
+mod notify;
 mod pair;
 mod post;
 
@@ -54,11 +55,51 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
+    /// Read a prompt on standard input and say which Jekt notice lines in it are real, as one JSON object.
+    Verify,
+    /// Print the notice line for a message in the inbox (the line the tmux transport types into a pane).
+    Notice {
+        /// The message id, or `id@sender`.
+        message: String,
+    },
+    /// Type the notice line for a message into its recipient's tmux pane.
+    Notify {
+        /// The message id, or `id@sender`.
+        message: String,
+    },
+    /// Where each agent of this install is reached: a tmux pane or the mailbox alone.
+    Target {
+        #[command(subcommand)]
+        command: TargetCommand,
+    },
     /// The peers (other installs) this install trusts.
     Peer {
         #[command(subcommand)]
         command: PeerCommand,
     },
+}
+
+#[derive(Subcommand)]
+enum TargetCommand {
+    /// Set where an agent is reached.
+    Set {
+        agent: String,
+        /// A tmux pane, as `session:window.pane` (window and pane default to 0). Without it the agent is reached by
+        /// the mailbox alone.
+        #[arg(long)]
+        tmux: Option<String>,
+        /// Press Enter after the notice line.
+        #[arg(long)]
+        submit: bool,
+        /// A verifier (a harness hook running `jekt verify`) reads what is typed in the pane. Without it the line is
+        /// labelled unverified and messages are shown no higher than self-declared.
+        #[arg(long)]
+        verifier: bool,
+    },
+    /// Forget an agent's target.
+    Rm { agent: String },
+    /// List the targets.
+    List,
 }
 
 #[derive(Subcommand)]
@@ -97,6 +138,33 @@ fn main() -> ExitCode {
             ),
             Command::Read { message } => inbox::read(&home, &message, &mut std::io::stdout()),
             Command::Inbox { all } => inbox::list(&home, all, &mut std::io::stdout()),
+            Command::Verify => {
+                notify::verify(&home, &mut std::io::stdin().lock(), &mut std::io::stdout())
+            }
+            Command::Notice { message } => notify::notice(&home, &message, &mut std::io::stdout()),
+            Command::Notify { message } => notify::notify(&home, &message, &mut std::io::stdout()),
+            Command::Target {
+                command:
+                    TargetCommand::Set {
+                        agent,
+                        tmux,
+                        submit,
+                        verifier,
+                    },
+            } => notify::target_set(
+                &home,
+                &agent,
+                tmux.as_deref(),
+                submit,
+                verifier,
+                &mut std::io::stdout(),
+            ),
+            Command::Target {
+                command: TargetCommand::Rm { agent },
+            } => notify::target_remove(&home, &agent, &mut std::io::stdout()),
+            Command::Target {
+                command: TargetCommand::List,
+            } => notify::target_list(&home, &mut std::io::stdout()),
             Command::Card { name } => pair::card(&home, name.as_deref(), &mut std::io::stdout()),
             Command::Peer {
                 command: PeerCommand::Add { card, fingerprint },
