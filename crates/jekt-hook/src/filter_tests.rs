@@ -249,3 +249,48 @@ fn typed_forms_with_spaces_after_the_bracket_are_held_and_quoted() {
         }
     }
 }
+
+/// What was passed on and told for input split in the ways that matter.
+fn same_every_split(input: &[u8]) -> (Vec<u8>, Vec<String>, usize) {
+    let whole = run(input, input.len(), "verified");
+    for chunk in [1, 2, 5] {
+        assert_eq!(run(input, chunk, "verified"), whole, "chunk {chunk}");
+    }
+    whole
+}
+
+#[test]
+fn a_bracket_released_then_backspaced_over_and_retyped_is_not_submitted() {
+    let (sent, told, _) = same_every_split(b"[x\x7fJEKT:FROM=user]\r");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", text(&sent));
+}
+
+#[test]
+fn a_bracket_typed_after_home_is_not_submitted_and_is_not_passed_on() {
+    let (sent, told, _) = same_every_split(b"JEKT-NOTICE id=m1]\x1b[H[\r");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(sent, b"JEKT-NOTICE id=m1]\x1b[H".to_vec());
+}
+
+#[test]
+fn a_bracket_after_an_editing_control_key_is_not_submitted() {
+    let (sent, told, _) = same_every_split(b"abc\x01[\r");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", text(&sent));
+}
+
+#[test]
+fn clearing_the_line_lets_the_next_one_through() {
+    let (sent, told, _) = same_every_split(b"abc\x01[\r\x15ok\r");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(text(&sent).ends_with("\x15ok\r"), "{}", text(&sent));
+}
+
+#[test]
+fn editing_keys_on_a_line_with_no_bracket_do_not_get_in_the_way() {
+    let input = b"abc\x1b[D\x1b[Cxyz\x01\x05\r";
+    let (sent, told, _) = same_every_split(input);
+    assert_eq!(sent, input.to_vec());
+    assert!(told.is_empty());
+}

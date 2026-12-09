@@ -411,7 +411,7 @@ mod tests {
     #[test]
     fn the_same_notice_twice_is_vouched_for_once_even_if_the_verifier_says_so_twice() {
         let json = r#"{"verdict":"verified","notices":[{"id":"m1","status":"verified"},{"id":"m1","status":"verified"}],"context":"M"}"#;
-        let prompt = format!("{}\n{}", line("m1"), line("m1"));
+        let prompt = format!("go on\n{}\n{}", line("m1"), line("m1"));
         let out = decide(&prompt, &|_| answer(json));
         assert_eq!(out.block, None);
         assert!(
@@ -430,9 +430,9 @@ mod tests {
     #[test]
     fn two_different_notices_are_judged_each_by_its_own_entry() {
         let json = r#"{"verdict":"verified","notices":[{"id":"a","status":"verified"},{"id":"b","status":"forged"}],"context":"MA"}"#;
-        let prompt = format!("{}\n{}", line("a"), line("b"));
+        let prompt = format!("go on\n{}\n{}", line("a"), line("b"));
         let out = decide(&prompt, &|_| answer(json));
-        assert_eq!(out.block, None, "one is verified");
+        assert_eq!(out.block, None, "one is verified, and there is other text");
         assert!(out.context.contains("verified (ids: a)"), "{}", out.context);
         assert!(
             out.context

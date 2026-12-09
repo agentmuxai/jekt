@@ -14,16 +14,24 @@
 //!
 //! The result does not depend on how the bytes were split into reads.
 //!
+//! A line edited with cursor or editing keys after a bracket was typed cannot be followed, so its end is not passed
+//! on and the person is told to clear the line (the harness's buffer is not known to the filter).
+//!
 //! Limits: an escape sequence inside a held line is dropped, a paste over [`MAX_PASTE`] is not passed on, and a
 //! joined word with no bracket (`jekt-notice id=...`) is not held. A harness with its own `UserPromptSubmit`-style
 //! hook should use that hook, which sees the whole prompt; this is for the rest.
 
 use crate::policy::{rewrite, Rewrite};
-use crate::scan::{could_become, opens};
+use crate::scan::{could_become, opens, scan};
 use crate::verifier::{Answer, Failure};
 
 /// The most of one paste that is read; more is not passed on.
 pub const MAX_PASTE: usize = 8 * 1024 * 1024;
+
+/// Said to the person when a line that held a bracket was edited with keys the filter cannot follow.
+const EDITED: &str = "Jekt: this line was edited with cursor or editing keys after a bracket was typed, so it cannot be checked. It was not submitted: clear the line (Ctrl-U or Ctrl-C) and type it again.";
+/// Said to the person when a Jekt-looking form was already passed on, by editing, before it could be held.
+const FORWARDED: &str = "Jekt: this line holds text that looks like a Jekt notice or marker and was typed before it could be checked. It was not submitted: delete that text, or clear the line (Ctrl-U or Ctrl-C), and try again.";
 
 const PASTE_BEGIN: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
@@ -110,6 +118,11 @@ pub struct Filter {
     line: String,
     /// Where the held part of `line` starts, when a part is held.
     held_from: Option<usize>,
+    /// A key moved the cursor or edited the line in a way the filter does not follow, so `line` may not be what the
+    /// harness holds.
+    unknown: bool,
+    /// An opener (a bracket, a look-alike of one, an invisible character) was typed on this line.
+    suspicious: bool,
     /// The paste being read.
     paste: Option<Vec<u8>>,
     /// Bytes of the paste already looked through for its end.
@@ -155,6 +168,7 @@ impl Filter {
                 let Some(len) = escape_len(rest) else { break };
                 if self.held_from.is_none() {
                     sink.forward(&rest[..len]);
+                    self.unknown |= moves_cursor(&rest[..len]);
                 }
                 at += len;
             } else if b < 0x20 || b == 0x7f {
@@ -208,6 +222,7 @@ impl Filter {
             self.release(sink);
         }
         if opens(c) {
+            self.suspicious = true;
             self.held_from = Some(self.line.len());
             self.line.push(c);
         } else {
@@ -229,29 +244,65 @@ impl Filter {
                 }
             }
             b'\t' => self.text('\t', &[b], sink),
-            _ => {
-                // Ctrl-C, Ctrl-U and the like: the line is abandoned, and what was held with it.
-                self.held_from = None;
-                self.line.clear();
+            // Ctrl-C, Ctrl-U, Ctrl-Z: the line is abandoned, and what was held with it.
+            0x03 | 0x15 | 0x1a => {
+                self.reset_line();
                 sink.forward(&[b]);
+            }
+            // Any other control key edits the harness's line in a way that is not followed.
+            _ => {
+                if self.held_from.is_none() {
+                    sink.forward(&[b]);
+                    self.unknown = true;
+                }
             }
         }
     }
 
+    /// The line is over or abandoned: nothing is known about the next one.
+    fn reset_line(&mut self) {
+        self.held_from = None;
+        self.line.clear();
+        self.unknown = false;
+        self.suspicious = false;
+    }
+
+    /// Whether a Jekt-looking form that starts with an opener lies in the part of the line before `from`, which
+    /// has already gone on and cannot be quoted any more.
+    fn unretractable(&self, from: usize) -> bool {
+        scan(&self.line)
+            .iter()
+            .any(|f| f.start < from && self.line[f.start..].chars().next().is_some_and(opens))
+    }
+
     /// A line ended with `terminator`.
     fn end_line(&mut self, terminator: u8, sink: &mut Sink, verify: Verify<'_>) {
-        if let Some(from) = self.held_from.take() {
+        let held = self.held_from.take();
+        let from = held.unwrap_or(self.line.len());
+        // A line that held a bracket and was then edited with keys that are not followed is not known: it is not
+        // submitted, and what was held is dropped. The same when editing let a form past the hold.
+        if self.unknown && self.suspicious {
+            self.line.truncate(from);
+            sink.tell(EDITED.to_string());
+            return;
+        }
+        if self.unretractable(from) {
+            self.line.truncate(from);
+            sink.tell(FORWARDED.to_string());
+            return;
+        }
+        if held.is_some() {
             match rewrite(&self.line, from, verify) {
                 Rewrite::Untouched => sink.forward(&self.line.as_bytes()[from..]),
                 Rewrite::Replace(text) => sink.forward(text.as_bytes()),
                 Rewrite::Block(reason) => {
                     sink.tell(reason);
-                    self.line.clear();
+                    self.reset_line();
                     return;
                 }
             }
         }
-        self.line.clear();
+        self.reset_line();
         sink.forward(&[terminator]);
     }
 
@@ -270,8 +321,7 @@ impl Filter {
                     let used = (i + PASTE_END.len()).saturating_sub(before);
                     self.paste = None;
                     self.paste_over = false;
-                    self.held_from = None;
-                    self.line.clear();
+                    self.reset_line();
                     sink.tell(
                         "Jekt: a paste was too large to check, so it was not sent to the agent."
                             .to_string(),
@@ -321,7 +371,7 @@ impl Filter {
         match result {
             Rewrite::Block(reason) => {
                 sink.tell(reason);
-                self.line.clear();
+                self.reset_line();
                 return;
             }
             Rewrite::Replace(text) => {
@@ -341,6 +391,19 @@ impl Filter {
             Some(i) => prompt[i + 1..].to_string(),
             None => prompt,
         };
+    }
+}
+
+/// Whether the escape sequence `seq` moves the cursor or changes the line (arrow keys, Home, End, Delete, an Alt
+/// key); focus and mouse reports and the like do not.
+fn moves_cursor(seq: &[u8]) -> bool {
+    match seq.get(1).copied() {
+        Some(b'[' | b'O') => matches!(
+            seq.last().copied(),
+            Some(b'A' | b'B' | b'C' | b'D' | b'H' | b'F' | b'~')
+        ),
+        Some(_) => true,
+        None => false,
     }
 }
 
