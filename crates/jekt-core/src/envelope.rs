@@ -16,7 +16,7 @@ use crate::keys;
 use crate::{domain_bytes, ENVELOPE_VERSION, MAX_EXPIRY_SECS, MAX_WIRE_BYTES, SIGN_DOMAIN};
 
 /// Fields this implementation understands: a name in `crit` that is not one of these is refused.
-pub const KNOWN_FIELDS: [&str; 18] = [
+pub const KNOWN_FIELDS: [&str; 19] = [
     "v",
     "id",
     "from",
@@ -31,6 +31,7 @@ pub const KNOWN_FIELDS: [&str; 18] = [
     "task",
     "thread",
     "in_reply_to",
+    "receipt",
     "body",
     "files",
     "quote",
@@ -185,6 +186,9 @@ pub struct Envelope {
     pub thread: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_reply_to: Option<String>,
+    /// `true`: the sender's machine takes receipts for this message (draft 7.4), so the receiving machine may send them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<bool>,
     pub body: Body,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files: Option<Vec<FileEntry>>,
@@ -221,6 +225,7 @@ impl Envelope {
             task: None,
             thread: None,
             in_reply_to: None,
+            receipt: None,
             body: Body {
                 text: text.to_string(),
             },
@@ -935,6 +940,40 @@ mod tests {
             verify(&wire, &key(), &opts()),
             Err(Refusal::UnsupportedCritical)
         );
+    }
+
+    #[test]
+    fn a_message_can_say_its_machine_takes_receipts() {
+        let mut env = envelope(NOW);
+        assert_eq!(
+            env.to_value().get("receipt"),
+            None,
+            "left out unless asked for"
+        );
+        env.receipt = Some(true);
+        let signed = sign(&env, &signing_key(1)).unwrap();
+        let wire = signed.to_value();
+        assert_eq!(wire["envelope"]["receipt"], json!(true));
+        assert_eq!(verify(&wire, &key(), &opts()).unwrap().receipt, Some(true));
+        // It is inside the signature: changing it breaks the check.
+        let mut tampered = wire.clone();
+        tampered["envelope"]["receipt"] = json!(false);
+        assert_eq!(
+            verify(&tampered, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        // It may be named in `crit`, and must be a boolean.
+        env.crit = Some(vec!["receipt".to_string()]);
+        assert!(sign(&env, &signing_key(1)).is_ok());
+        let mut value = envelope(NOW).to_value();
+        value["receipt"] = json!("yes");
+        let sig = keys::b64url(
+            &signing_key(1)
+                .sign(&signed_bytes(&value).unwrap())
+                .to_bytes(),
+        );
+        let wire = json!({"envelope": value, "sig": {"alg": "ed25519", "key": envelope(NOW).from.key, "sig": sig}});
+        assert_eq!(verify(&wire, &key(), &opts()), Err(Refusal::Malformed));
     }
 
     #[test]
