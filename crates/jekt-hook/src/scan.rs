@@ -134,6 +134,29 @@ fn fold(prompt: &str) -> Folded {
     Folded { chars, spans }
 }
 
+/// Whether `c` can open a notice or marker, or hide where one opens: a bracket (or a look-alike of one) or an
+/// invisible character. Control characters are not openers; a caller that reads a terminal handles them itself.
+pub fn opens(c: char) -> bool {
+    !c.is_control() && (is_invisible(c) || std::iter::once(c).nfkc().any(|f| fold_char(f) == '['))
+}
+
+/// Whether `held`, the text from an opener to the end of the line so far, could still turn out to be a notice or a
+/// marker: it is only invisible characters, or a bracket followed by the start of `jekt` or by `jekt` and then
+/// `-`, `_` or `:`. A line a person is typing is released as soon as this is false, so `[text` is not held at all.
+pub fn could_become(held: &str) -> bool {
+    let chars = fold(held).chars;
+    match chars.first().copied() {
+        None => true,
+        Some('[') => {
+            let tail: String = chars[1..].iter().collect();
+            "jekt".starts_with(tail.as_str())
+                || (tail.starts_with("jekt")
+                    && matches!(tail.chars().nth(4), Some('-' | '_' | ':')))
+        }
+        Some(_) => false,
+    }
+}
+
 /// The alphabetic word that starts at `from` (at most 12 characters, folded to lower case).
 fn word_at(chars: &[char], from: usize) -> String {
     chars

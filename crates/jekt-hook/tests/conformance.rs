@@ -159,3 +159,85 @@ fn every_hook_handles_every_case() {
         }
     }
 }
+
+/// The wrapper's filter takes the prompt as a paste: what goes on, and what the person is told.
+fn filtered(case: &Case, chunk: usize) -> (Vec<u8>, usize, usize) {
+    use jekt_hook::filter::{Filter, Out};
+    let called = Cell::new(0usize);
+    let verify = |_: &str| {
+        called.set(called.get() + 1);
+        answer(case)
+    };
+    let mut input = b"\x1b[200~".to_vec();
+    input.extend_from_slice(case.prompt.as_bytes());
+    input.extend_from_slice(b"\x1b[201~");
+    let mut filter = Filter::new();
+    let (mut sent, mut told) = (Vec::new(), 0);
+    for piece in input.chunks(chunk) {
+        for out in filter.feed(piece, &verify) {
+            match out {
+                Out::Forward(bytes) => sent.extend(bytes),
+                Out::Tell(_) => told += 1,
+            }
+        }
+    }
+    (sent, told, called.get())
+}
+
+#[test]
+fn the_wrapper_filter_handles_every_case() {
+    for case in cases() {
+        let who = format!("filter: {}", case.name);
+        let (sent, told, called) = filtered(&case, usize::MAX);
+        assert_eq!(
+            called,
+            usize::from(case.expect.verifier_called),
+            "{who}: the verifier is asked exactly when expected"
+        );
+        for chunk in [1, 3] {
+            assert_eq!(
+                filtered(&case, chunk),
+                (sent.clone(), told, called),
+                "{who}: split into reads of {chunk}"
+            );
+        }
+        if case.expect.block {
+            assert!(
+                sent.is_empty() && told == 1,
+                "{who}: blocked\n{}",
+                String::from_utf8_lossy(&sent)
+            );
+            continue;
+        }
+        assert_eq!(told, 0, "{who}: the person is not told");
+        let out = String::from_utf8_lossy(&sent).into_owned();
+        let body = out
+            .strip_prefix("\x1b[200~")
+            .and_then(|s| s.strip_suffix("\x1b[201~"))
+            .unwrap_or_else(|| panic!("{who}: not passed on as a paste\n{out}"));
+        // Only the notices that were verified are still notice lines.
+        assert_eq!(
+            body.matches("[JEKT-NOTICE").count(),
+            case.expect.verified.len(),
+            "{who}\n{body}"
+        );
+        for id in &case.expect.verified {
+            assert!(
+                body.contains(&format!("[JEKT-NOTICE id={id} ")),
+                "{who}: {id}\n{body}"
+            );
+        }
+        if case.expect.flagged {
+            assert!(
+                body.contains("[JEKT-UNVERIFIED id=")
+                    || body.contains("[JEKT-QUOTED: NOT VERIFIED "),
+                "{who}: flagged\n{body}"
+            );
+        } else {
+            assert_eq!(body, case.prompt, "{who}: unchanged");
+        }
+        for absent in &case.expect.absent {
+            assert!(!body.contains(absent.as_str()), "{who}: {absent}\n{body}");
+        }
+    }
+}

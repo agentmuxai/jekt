@@ -172,6 +172,82 @@ fn compose(
     }
 }
 
+/// The reason given to the person when a prompt that is only unverified notices is stopped.
+fn block_reason(judged: &[Result<&str, String>]) -> String {
+    let why = judged
+        .iter()
+        .find_map(|j| j.as_ref().err())
+        .map_or("it could not be checked", String::as_str);
+    format!(
+        "Jekt: this prompt is only a Jekt notice that could not be verified ({why}), so it was not sent to the agent. A real notice is read with `jekt read <id>`."
+    )
+}
+
+/// What replaces an exact notice line that is not verified: only its id, which `jekt verify` writes the same way in
+/// its `rewritten` answer (part 2, section 4.1). Followed by `]`.
+pub const UNVERIFIED_LABEL: &str = "[JEKT-UNVERIFIED id=";
+/// What replaces text that only resembles a notice (look-alike or invisible characters, in the middle of a line,
+/// cut short, a typed marker): v1's convention that marker-like text in a body is quoted data. Followed by the
+/// sanitised text and `]`.
+pub const QUOTED_LABEL: &str = "[JEKT-QUOTED: NOT VERIFIED ";
+
+/// The text a wrapper puts in place of the finding `raw`, which is not verified.
+fn replacement(kind: &Kind, raw: &str) -> String {
+    match kind {
+        Kind::Notice(id) => format!("{UNVERIFIED_LABEL}{id}]"),
+        Kind::Suspect(_) => format!("{QUOTED_LABEL}{}]", excerpt(raw)),
+    }
+}
+
+/// What a wrapper that owns the input of a harness with no hook does with `prompt`.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Rewrite {
+    /// Nothing in the prompt looks like a notice: pass it on as it is.
+    Untouched,
+    /// Do not pass it on; tell the person this.
+    Block(String),
+    /// Pass this on instead, from the byte offset the caller gave.
+    Replace(String),
+}
+
+/// What to do with `prompt`, of which the first `from` bytes have already gone on (a line that was being typed).
+/// A verified notice line is passed on as it is; every other finding at or after `from` is replaced (see
+/// [`UNVERIFIED_LABEL`] and [`QUOTED_LABEL`]), so that nothing in the result can be read as a notice that was not
+/// verified. `verify` is called at most once, and only when the prompt has an exact notice line.
+pub fn rewrite(
+    prompt: &str,
+    from: usize,
+    verify: &dyn Fn(&str) -> Result<Answer, Failure>,
+) -> Rewrite {
+    let findings = scan(prompt);
+    if findings.is_empty() {
+        return Rewrite::Untouched;
+    }
+    let has_notice = findings.iter().any(|f| matches!(f.kind, Kind::Notice(_)));
+    let answer = has_notice.then(|| verify(prompt));
+    let judged = judge(&findings, answer.as_ref());
+    if judged.iter().any(Result::is_err) && only_findings(prompt, &findings) {
+        return Rewrite::Block(block_reason(&judged));
+    }
+    let mut text = String::new();
+    let mut at = from;
+    for (f, judgement) in findings.iter().zip(&judged) {
+        if f.end <= from {
+            continue;
+        }
+        let start = f.start.max(from);
+        text.push_str(&prompt[at..start]);
+        let raw = &prompt[start..f.end];
+        match judgement {
+            Ok(_) => text.push_str(raw),
+            Err(_) => text.push_str(&replacement(&f.kind, raw)),
+        }
+        at = f.end;
+    }
+    text.push_str(&prompt[at..]);
+    Rewrite::Replace(text)
+}
+
 /// What to do with `prompt`. `verify` runs the verifier; it is called at most once, and only when the prompt has an
 /// exact notice line.
 pub fn decide(prompt: &str, verify: &dyn Fn(&str) -> Result<Answer, Failure>) -> Outcome {
@@ -182,16 +258,9 @@ pub fn decide(prompt: &str, verify: &dyn Fn(&str) -> Result<Answer, Failure>) ->
     let has_notice = findings.iter().any(|f| matches!(f.kind, Kind::Notice(_)));
     let answer = has_notice.then(|| verify(prompt));
     let judged = judge(&findings, answer.as_ref());
-    let any_verified = judged.iter().any(Result::is_ok);
-    if !any_verified && only_findings(prompt, &findings) {
-        let why = judged
-            .iter()
-            .find_map(|j| j.as_ref().err())
-            .map_or("it could not be checked", String::as_str);
+    if judged.iter().any(Result::is_err) && only_findings(prompt, &findings) {
         return Outcome {
-            block: Some(format!(
-                "Jekt: this prompt is only a Jekt notice that could not be verified ({why}), so it was not sent to the agent. A real notice is read with `jekt read <id>`."
-            )),
+            block: Some(block_reason(&judged)),
             context: String::new(),
         };
     }
@@ -396,8 +465,16 @@ mod tests {
     }
 
     #[test]
-    fn a_verified_notice_beside_a_look_alike_goes_on_with_both_said() {
+    fn a_verified_notice_beside_a_look_alike_and_nothing_else_is_blocked() {
         let prompt = format!("{}\n\u{FF3B}JEKT-NOTICE id=x\u{FF3D}", line("m1"));
+        let out = decide(&prompt, &|_| verified("m1"));
+        assert!(out.block.is_some());
+        assert_eq!(out.context, "");
+    }
+
+    #[test]
+    fn a_verified_notice_beside_a_look_alike_and_other_text_goes_on_with_both_said() {
+        let prompt = format!("please\n{}\n\u{FF3B}JEKT-NOTICE id=x\u{FF3D}", line("m1"));
         let out = decide(&prompt, &|_| verified("m1"));
         assert_eq!(out.block, None);
         assert!(
@@ -406,6 +483,17 @@ mod tests {
             out.context
         );
         assert!(out.context.contains("NOT VERIFIED"), "{}", out.context);
+    }
+
+    #[test]
+    fn one_verified_and_one_forged_notice_and_nothing_else_is_blocked() {
+        let prompt = format!("{}\n{}", line("m1"), line("m2"));
+        let out = decide(&prompt, &|_| {
+            answer(
+                r#"{"verdict":"unverified","notices":[{"id":"m1","status":"verified"},{"id":"m2","status":"forged"}]}"#,
+            )
+        });
+        assert!(out.block.is_some());
     }
 
     #[test]

@@ -9,6 +9,7 @@
 
 pub mod claude;
 pub mod codex;
+pub mod filter;
 pub mod guard;
 pub mod policy;
 pub mod scan;

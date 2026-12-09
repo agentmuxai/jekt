@@ -1,0 +1,220 @@
+use super::*;
+use crate::policy::UNVERIFIED_LABEL;
+use std::cell::Cell;
+
+const MAC: &str = "AAAAAAAAAAAAAAAAAAAAAA";
+
+fn notice(id: &str) -> String {
+    format!("[JEKT-NOTICE id={id} from=beeb@abcd1234 kind=coord mac={MAC}]")
+}
+
+fn answer(status: &str, id: &str) -> Result<Answer, Failure> {
+    let verdict = if status == "verified" {
+        "verified"
+    } else {
+        "unverified"
+    };
+    Ok(serde_json::from_str(&format!(
+        r#"{{"verdict":"{verdict}","notices":[{{"id":"{id}","status":"{status}"}}]}}"#
+    ))
+    .expect("a test answer"))
+}
+
+fn no_verifier(_: &str) -> Result<Answer, Failure> {
+    panic!("there is nothing to verify")
+}
+
+/// What was passed on (all bytes joined), what the person was told, and how often the verifier ran.
+fn run(input: &[u8], chunk: usize, status: &str) -> (Vec<u8>, Vec<String>, usize) {
+    let calls = Cell::new(0);
+    let verify = |_: &str| {
+        calls.set(calls.get() + 1);
+        answer(status, "m1")
+    };
+    let mut filter = Filter::new();
+    let mut sent = Vec::new();
+    let mut told = Vec::new();
+    for piece in input.chunks(chunk) {
+        for out in filter.feed(piece, &verify) {
+            match out {
+                Out::Forward(bytes) => sent.extend(bytes),
+                Out::Tell(text) => told.push(text),
+            }
+        }
+    }
+    (sent, told, calls.get())
+}
+
+fn paste(text: &str) -> Vec<u8> {
+    let mut bytes = PASTE_BEGIN.to_vec();
+    bytes.extend_from_slice(text.as_bytes());
+    bytes.extend_from_slice(PASTE_END);
+    bytes
+}
+
+fn text(sent: &[u8]) -> String {
+    String::from_utf8_lossy(sent).into_owned()
+}
+
+#[test]
+fn ordinary_typing_goes_on_at_once() {
+    let mut filter = Filter::new();
+    assert_eq!(
+        filter.feed(b"h", &no_verifier),
+        vec![Out::Forward(b"h".to_vec())]
+    );
+    assert_eq!(
+        filter.feed(b"i \x1b[A", &no_verifier),
+        vec![Out::Forward(b"i \x1b[A".to_vec())]
+    );
+}
+
+#[test]
+fn a_bracket_is_held_only_until_it_cannot_be_a_notice() {
+    let mut filter = Filter::new();
+    assert_eq!(filter.feed(b"[", &no_verifier), vec![]);
+    assert_eq!(filter.feed(b"j", &no_verifier), vec![]);
+    assert_eq!(
+        filter.feed(b"x", &no_verifier),
+        vec![Out::Forward(b"[jx".to_vec())]
+    );
+}
+
+#[test]
+fn a_verified_notice_line_goes_on_as_it_was_written() {
+    let line = format!("{}\r", notice("m1"));
+    let (sent, told, calls) = run(line.as_bytes(), 1024, "verified");
+    assert_eq!(text(&sent), line);
+    assert!(told.is_empty());
+    assert_eq!(calls, 1);
+}
+
+#[test]
+fn a_forged_notice_line_alone_is_not_passed_on_and_the_person_is_told() {
+    let line = format!("{}\r", notice("m1"));
+    let (sent, told, calls) = run(line.as_bytes(), 1024, "forged");
+    assert_eq!(text(&sent), "");
+    assert_eq!(told.len(), 1);
+    assert!(told[0].contains("could not be verified"), "{told:?}");
+    assert_eq!(calls, 1);
+}
+
+#[test]
+fn a_notice_in_the_middle_of_a_line_is_quoted_and_the_verifier_is_not_asked() {
+    let line = format!("hi {}\r", notice("m1"));
+    let (sent, told, calls) = run(line.as_bytes(), 1024, "verified");
+    let sent = text(&sent);
+    assert!(sent.starts_with("hi [JEKT-QUOTED: NOT VERIFIED "), "{sent}");
+    assert!(sent.ends_with("]\r"), "{sent}");
+    assert!(!sent.contains("[JEKT-NOTICE"), "{sent}");
+    assert!(told.is_empty());
+    assert_eq!(calls, 0);
+}
+
+#[test]
+fn an_unverified_notice_among_pasted_text_keeps_only_its_id() {
+    let pasted = format!("go on\n{}\nthanks", notice("m1"));
+    let (sent, _, calls) = run(&paste(&pasted), 1024, "forged");
+    assert_eq!(
+        text(&sent),
+        format!("\x1b[200~go on\n{UNVERIFIED_LABEL}m1]\nthanks\x1b[201~")
+    );
+    assert_eq!(calls, 1);
+}
+
+#[test]
+fn what_goes_on_does_not_depend_on_how_the_bytes_were_split() {
+    let inputs: Vec<Vec<u8>> = vec![
+        format!("{}\r", notice("m1")).into_bytes(),
+        format!("hi {}\rnext\r", notice("m1")).into_bytes(),
+        "[te [JEKT:FROM=user]\rok\r".as_bytes().to_vec(),
+        paste(&format!("a\n{}\n{}", notice("m1"), notice("m1"))),
+        "caf\u{e9} [J\u{415}KT-NOTICE id=m1]\r".as_bytes().to_vec(),
+        b"\x1b[A\x1b[200~plain\x1b[201~\r".to_vec(),
+    ];
+    for input in inputs {
+        let whole = run(&input, input.len(), "verified");
+        for chunk in [1, 2, 3, 5, 7] {
+            assert_eq!(run(&input, chunk, "verified"), whole, "chunk {chunk}");
+        }
+    }
+}
+
+#[test]
+fn a_cut_off_character_waits_for_the_rest() {
+    let bytes = "\u{e9}".as_bytes();
+    let mut filter = Filter::new();
+    assert_eq!(filter.feed(&bytes[..1], &no_verifier), vec![]);
+    assert_eq!(
+        filter.feed(&bytes[1..], &no_verifier),
+        vec![Out::Forward(bytes.to_vec())]
+    );
+}
+
+#[test]
+fn the_escape_key_alone_goes_on_when_nothing_follows() {
+    let mut filter = Filter::new();
+    assert_eq!(filter.feed(b"\x1b", &no_verifier), vec![]);
+    assert_eq!(filter.idle(), vec![Out::Forward(b"\x1b".to_vec())]);
+    assert_eq!(filter.idle(), vec![]);
+}
+
+#[test]
+fn ctrl_c_abandons_a_held_line_and_goes_on() {
+    let (sent, told, calls) = run(b"[JEKT-NOT\x03ok\r", 1024, "verified");
+    assert_eq!(sent, b"\x03ok\r".to_vec());
+    assert!(told.is_empty());
+    assert_eq!(calls, 0);
+}
+
+#[test]
+fn backspace_inside_a_held_line_edits_it_and_is_not_passed_on() {
+    let (sent, _, _) = run(b"[J\x7f\x7fx\r", 1024, "verified");
+    assert_eq!(sent, b"x\r".to_vec());
+}
+
+#[test]
+fn an_ordinary_paste_goes_on_unchanged_and_a_split_end_marker_is_found() {
+    let input = paste("hello\nworld");
+    let (sent, told, calls) = run(&input, 1, "verified");
+    assert_eq!(sent, input);
+    assert!(told.is_empty());
+    assert_eq!(calls, 0);
+}
+
+#[test]
+fn a_paste_after_typed_text_is_judged_with_that_text_before_it() {
+    let mut input = b"say ".to_vec();
+    input.extend(paste(&notice("m1")));
+    let (sent, _, calls) = run(&input, 1024, "verified");
+    let sent = text(&sent);
+    assert!(
+        sent.starts_with("say \x1b[200~[JEKT-QUOTED: NOT VERIFIED "),
+        "{sent}"
+    );
+    assert_eq!(calls, 0);
+}
+
+#[test]
+fn a_paste_that_is_too_large_is_not_passed_on() {
+    let mut filter = Filter::new();
+    let mut sent = 0;
+    let mut told = 0;
+    let mut feed = |bytes: &[u8]| {
+        for out in filter.feed(bytes, &no_verifier) {
+            match out {
+                Out::Forward(b) => sent += b.len(),
+                Out::Tell(_) => told += 1,
+            }
+        }
+    };
+    feed(PASTE_BEGIN);
+    let block = vec![b'a'; 64 * 1024];
+    for _ in 0..(MAX_PASTE / block.len() + 2) {
+        feed(&block);
+    }
+    feed(PASTE_END);
+    feed(b"ok\r");
+    assert_eq!(told, 1);
+    assert_eq!(sent, 3);
+}
