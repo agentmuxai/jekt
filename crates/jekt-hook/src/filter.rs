@@ -27,6 +27,17 @@ use crate::verifier::{Answer, Failure};
 
 /// The most of one paste that is read; more is not passed on.
 pub const MAX_PASTE: usize = 8 * 1024 * 1024;
+/// The most of a typed line that is held for checking; a line that goes past it is not submitted.
+pub const MAX_HELD: usize = 64 * 1024;
+/// The most of a line that is remembered; past it the line is no longer known.
+const MAX_LINE: usize = 1024 * 1024;
+/// How much of a held line is looked at again for each character typed. Whether a line can still turn out to be a
+/// notice is settled in the first few characters (a bracket, two spaces, `jekt` and a word), so past this nothing
+/// changes and the check is not repeated.
+const SETTLED: usize = 256;
+/// Said to the person when a line was too long to check.
+const TOO_LONG: &str =
+    "Jekt: this line is too long to check for a Jekt notice or marker, so it was not submitted.";
 
 /// Said to the person when a line that held a bracket was edited with keys the filter cannot follow.
 const EDITED: &str = "Jekt: this line was edited with cursor or editing keys and holds a bracket, so it cannot be checked. It was not submitted. Delete the line and send one without a bracket; after that a line with a bracket goes through again.";
@@ -123,6 +134,8 @@ pub struct Filter {
     unknown: bool,
     /// An opener (a bracket, a look-alike of one, an invisible character) was typed on this line.
     suspicious: bool,
+    /// The held line went past [`MAX_HELD`]: it is dropped, and so is the rest of the line.
+    overflow: bool,
     /// Byte ranges of `line` that came from a paste that was checked (and rewritten where it had to be). What
     /// `scan` flags inside one is a label this filter wrote, or a verified notice: not a form that slipped past.
     checked: Vec<(usize, usize)>,
@@ -169,7 +182,7 @@ impl Filter {
                     continue;
                 }
                 let Some(len) = escape_len(rest) else { break };
-                if self.held_from.is_none() {
+                if self.held_from.is_none() && !self.overflow {
                     sink.forward(&rest[..len]);
                     self.unknown |= moves_cursor(&rest[..len]);
                 }
@@ -215,7 +228,22 @@ impl Filter {
 
     /// A character of text. `raw` is the bytes it came as.
     fn text(&mut self, c: char, raw: &[u8], sink: &mut Sink) {
+        if self.overflow {
+            return;
+        }
         if let Some(from) = self.held_from {
+            let held = self.line.len() - from;
+            if held > MAX_HELD {
+                self.line.truncate(from);
+                self.clamp_checked();
+                self.held_from = None;
+                self.overflow = true;
+                return;
+            }
+            if held > SETTLED {
+                self.line.push(c);
+                return;
+            }
             let mut candidate = self.line[from..].to_string();
             candidate.push(c);
             if could_become(&candidate) {
@@ -231,11 +259,20 @@ impl Filter {
         } else {
             self.line.push(c);
             sink.forward(raw);
+            if self.line.len() > MAX_LINE {
+                // Too long to remember: what the harness holds is no longer known.
+                self.line.clear();
+                self.checked.clear();
+                self.unknown = true;
+            }
         }
     }
 
     /// A control byte: a line end, a backspace, or something that abandons the line.
     fn control(&mut self, b: u8, sink: &mut Sink, verify: Verify<'_>) {
+        if self.overflow && !matches!(b, b'\r' | b'\n' | 0x03 | 0x15 | 0x1a) {
+            return;
+        }
         match b {
             b'\r' | b'\n' => self.end_line(b, sink, verify),
             0x08 | 0x7f => {
@@ -269,6 +306,7 @@ impl Filter {
         self.held_from = None;
         self.line.clear();
         self.checked.clear();
+        self.overflow = false;
         self.unknown = false;
         self.suspicious = false;
     }
@@ -319,6 +357,11 @@ impl Filter {
 
     /// A line ended with `terminator`.
     fn end_line(&mut self, terminator: u8, sink: &mut Sink, verify: Verify<'_>) {
+        if self.overflow {
+            sink.tell(TOO_LONG.to_string());
+            self.abandon_line();
+            return;
+        }
         let held = self.held_from.take();
         let from = held.unwrap_or(self.line.len());
         // A line that held a bracket and was then edited with keys that are not followed is not known: it is not
@@ -409,6 +452,10 @@ impl Filter {
 
     /// A paste ended; `body` is what was pasted.
     fn finish_paste(&mut self, body: &[u8], sink: &mut Sink, verify: Verify<'_>) {
+        if self.overflow {
+            sink.tell(TOO_LONG.to_string());
+            return;
+        }
         let pasted = String::from_utf8_lossy(body).into_owned();
         // An opener that arrives in a paste counts as one that was typed: where the harness put the paste is not
         // known once the cursor has moved.

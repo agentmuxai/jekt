@@ -363,3 +363,51 @@ fn a_paste_with_brackets_is_fine_when_the_line_was_not_edited() {
     assert!(told.is_empty(), "{told:?}");
     assert_eq!(sent, input);
 }
+
+#[test]
+fn a_very_long_unterminated_marker_line_is_bounded_in_time_and_is_not_submitted() {
+    let mut input = b"[JEKT:".to_vec();
+    input.extend(vec![b'a'; 400_000]);
+    input.push(b'\r');
+    let started = std::time::Instant::now();
+    let (sent, told, calls) = run(&input, 4096, "verified");
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(sent.is_empty(), "{}", sent.len());
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(calls, 0);
+    // The next line is a new line.
+    let mut again = input.clone();
+    again.extend_from_slice(b"ok\r");
+    let (sent, told, _) = run(&again, 4096, "verified");
+    assert_eq!(sent, b"ok\r".to_vec());
+    assert_eq!(told.len(), 1, "{told:?}");
+}
+
+#[test]
+fn padding_a_held_line_with_invisible_characters_does_not_make_it_slow() {
+    let mut input = "[".to_string();
+    input.push_str(&"\u{200B}".repeat(10_000));
+    input.push_str("x\r");
+    let started = std::time::Instant::now();
+    let (sent, told, _) = run(input.as_bytes(), 1, "verified");
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(told.is_empty(), "{told:?}");
+    assert!(sent.ends_with(b"x\r"));
+}
+
+#[test]
+fn a_very_long_line_with_no_bracket_is_forgotten_not_held() {
+    let mut input = vec![b'a'; 1_100_000];
+    input.push(b'\r');
+    let (sent, told, _) = run(&input, 65_536, "verified");
+    assert_eq!(sent, input);
+    assert!(told.is_empty());
+}
