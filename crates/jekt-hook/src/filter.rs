@@ -83,18 +83,27 @@ fn front(buf: &[u8]) -> Front {
     }
 }
 
-/// How long the escape sequence at the front of `rest` is, or `None` when more bytes are needed.
+/// How long the escape sequence at the front of `rest` is, or `None` when more bytes are needed. A control byte
+/// (a carriage return, a line feed, another escape) inside a sequence ends it before that byte, as a terminal's own
+/// parser runs it: the byte is then read as it would be anywhere else.
 fn escape_len(rest: &[u8]) -> Option<usize> {
     match *rest.get(1)? {
         b'[' => {
             for (i, &c) in rest.iter().enumerate().skip(2) {
+                if c < 0x20 {
+                    return Some(i);
+                }
                 if (0x40..=0x7e).contains(&c) || i > 64 {
                     return Some(i + 1);
                 }
             }
             None
         }
-        b'O' => (rest.len() >= 3).then_some(3),
+        b'O' => match rest.get(2) {
+            None => None,
+            Some(&c) if c < 0x20 => Some(2),
+            Some(_) => Some(3),
+        },
         _ => Some(2),
     }
 }

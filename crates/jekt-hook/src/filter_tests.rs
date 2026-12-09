@@ -490,3 +490,27 @@ fn a_held_line_that_ends_with_an_escape_enter_is_checked() {
     assert!(sent.ends_with("]\x1b[13u"), "{sent}");
     assert_eq!(calls, 0);
 }
+
+#[test]
+fn a_line_end_inside_an_escape_sequence_still_ends_the_line() {
+    for cut in [
+        &b"\x1b[\rA"[..],
+        b"\x1bO\rA",
+        b"\x1b[1;\nA",
+        b"\x1b[\x1b[\r",
+    ] {
+        let mut input = b"[x\x7fJEKT:FROM=user]".to_vec();
+        input.extend_from_slice(cut);
+        let (sent, told, _) = same_every_split(&input);
+        assert_eq!(told.len(), 1, "{cut:?}: {told:?}");
+        assert!(!sent.contains(&b'\r') && !sent.contains(&b'\n'), "{cut:?}");
+    }
+}
+
+#[test]
+fn a_cut_short_escape_sequence_before_an_ordinary_line_end_is_passed_on_in_order() {
+    let input = b"hi\x1b[\rnext\r";
+    let (sent, told, _) = same_every_split(input);
+    assert_eq!(sent, input.to_vec());
+    assert!(told.is_empty());
+}
