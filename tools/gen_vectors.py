@@ -823,7 +823,7 @@ def verify_document():
                 "verdict": verdict,
                 "notices": [{"id": i, "status": s} for i, s in notices],
                 "rewritten": prompt if rewritten is None else rewritten,
-                "context_empty": (verdict != "verified") if context_empty is None else context_empty,
+                "context_empty": (not any(s == "verified" for _, s in notices)) if context_empty is None else context_empty,
             },
         }
 
@@ -880,7 +880,7 @@ def verify_document():
     scenario("trailing_text", "text after the closing bracket: not a notice", [step(f"{line_1} now", "none", [])])
     scenario("no_verifier_label", "the label of a pane with no verifier is not a notice to verify", [step(notice_line("msg-0000001", "alice", inst_a, "work", label=UNVERIFIED_LABEL), "none", [])])
     return {
-        "description": "What jekt verify answers (part 2, section 4.1). The notice key is in notice.json. A notice is verified when its MAC matches, the inbox holds a message whose own line has that text, and the id has not been shown in another prompt; a MAC that does not match is forged whatever the inbox holds.",
+        "description": "What jekt verify answers (part 2, section 4.1). The notice key is in notice.json. context_empty is true only when no notice is verified; otherwise context holds the marker of each verified notice, once. A notice is verified when its MAC matches, the inbox holds a message whose own line has that text, and the id has not been shown in another prompt; a MAC that does not match is forged whatever the inbox holds.",
         "notice_key_hex": NOTICE_KEY.hex(),
         "scenarios": scenarios,
     }

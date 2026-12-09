@@ -282,7 +282,7 @@ type Answer struct {
 	Verdict      string
 	Notices      []NoticeStatus
 	Rewritten    string
-	ContextEmpty bool
+	ContextEmpty bool // no notice is verified; otherwise context holds the marker of each verified notice, once
 }
 
 // NoticeStatus is the status of one notice line: verified, forged, unknown, replayed or duplicate.
@@ -306,7 +306,7 @@ func (v *Verifier) Verify(prompt string) Answer {
 	verifiedHere := map[string]bool{}
 	lines := strings.Split(prompt, "\n")
 	var notices []NoticeStatus
-	allVerified := true
+	allVerified, anyVerified := true, false
 	for i, line := range lines {
 		n, ok := ParseNotice(line)
 		if !ok {
@@ -317,6 +317,8 @@ func (v *Verifier) Verify(prompt string) Answer {
 		if status != "verified" {
 			allVerified = false
 			lines[i] = noticeUnverified + n.ID + "]"
+		} else {
+			anyVerified = true
 		}
 	}
 	verdict := "none"
@@ -326,7 +328,7 @@ func (v *Verifier) Verify(prompt string) Answer {
 			verdict = "verified"
 		}
 	}
-	return Answer{Verdict: verdict, Notices: notices, Rewritten: strings.Join(lines, "\n"), ContextEmpty: !allVerified || len(notices) == 0}
+	return Answer{Verdict: verdict, Notices: notices, Rewritten: strings.Join(lines, "\n"), ContextEmpty: !anyVerified}
 }
 
 func (v *Verifier) judge(n Notice, promptHash string, verifiedHere map[string]bool) string {
