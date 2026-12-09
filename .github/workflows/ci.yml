@@ -43,3 +43,9 @@ jobs:
       - name: Tests
         if: ${{ hashFiles('Cargo.toml') != '' }}
         run: cargo test --workspace
+      - name: Test vectors are what the independent generator writes
+        if: ${{ hashFiles('tools/gen_vectors.py') != '' }}
+        run: |
+          python3 -m pip install --quiet cryptography
+          python3 tools/gen_vectors.py
+          git diff --exit-code -- vectors

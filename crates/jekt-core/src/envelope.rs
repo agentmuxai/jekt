@@ -1,0 +1,879 @@
+//! The envelope, its signature, and the checks a receiver makes before it builds a marker (draft sections 5.1 to 5.3).
+//!
+//! Checks that need what only the caller has stay with the caller: that the key is certified for the sending agent by the
+//! sending instance (draft 5.3 step 2), that the id was not delivered before (step 5) and that the recipient is on this
+//! machine (step 7). [`verify`] does the rest, on the received JSON itself, so a field this build does not know is still
+//! covered by the signature.
+
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use serde::de::{self, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, Value};
+
+use crate::canonical::{self, CanonError};
+use crate::error::Refusal;
+use crate::keys;
+use crate::{domain_bytes, ENVELOPE_VERSION, MAX_EXPIRY_SECS, MAX_WIRE_BYTES, SIGN_DOMAIN};
+
+/// Fields this implementation understands: a name in `crit` that is not one of these is refused.
+pub const KNOWN_FIELDS: [&str; 18] = [
+    "v",
+    "id",
+    "from",
+    "to",
+    "created",
+    "expires",
+    "kind",
+    "reply",
+    "reply_by",
+    "priority",
+    "tier",
+    "task",
+    "thread",
+    "in_reply_to",
+    "body",
+    "files",
+    "quote",
+    "crit",
+];
+
+/// Longest name of an agent, in characters.
+pub const MAX_NAME_CHARS: usize = 128;
+/// Longest `task`, in characters.
+pub const MAX_TASK_CHARS: usize = 64;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sender {
+    pub agent: String,
+    /// The sending agent key's identifier ([`keys::key_id`]).
+    pub key: String,
+    /// The sending instance's identifier ([`keys::instance_id`]).
+    pub instance: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Recipient {
+    pub agent: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Work,
+    Info,
+    Question,
+    Result,
+    Status,
+}
+
+impl Kind {
+    /// The reply expectation a sender gets when it names none (draft 7.2).
+    pub fn default_reply(self) -> Reply {
+        match self {
+            Kind::Work => Reply::Optional,
+            Kind::Question => Reply::Required,
+            Kind::Info | Kind::Status | Kind::Result => Reply::Never,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Kind::Work => "work",
+            Kind::Info => "info",
+            Kind::Question => "question",
+            Kind::Result => "result",
+            Kind::Status => "status",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reply {
+    #[serde(rename = "none")]
+    Never,
+    #[serde(rename = "optional")]
+    Optional,
+    #[serde(rename = "required")]
+    Required,
+}
+
+impl Reply {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Reply::Never => "none",
+            Reply::Optional => "optional",
+            Reply::Required => "required",
+        }
+    }
+
+    /// The reply a marker shows for a message that stated none: `optional` (draft 4.3).
+    pub fn parse_or_default(text: Option<&str>) -> Reply {
+        match text {
+            Some("none") => Reply::Never,
+            Some("required") => Reply::Required,
+            _ => Reply::Optional,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Priority {
+    Normal,
+    Urgent,
+}
+
+impl Priority {
+    /// A priority as a marker shows it: `urgent` only for exactly `urgent`, anything else `normal` (draft 4.2).
+    pub fn normalise(text: &str) -> Priority {
+        if text == "urgent" {
+            Priority::Urgent
+        } else {
+            Priority::Normal
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Priority::Normal => "normal",
+            Priority::Urgent => "urgent",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tier {
+    Info,
+    Coord,
+    Sensitive,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Body {
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileEntry {
+    pub name: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+/// An envelope (draft 5.1). Fields not listed here, in a received message, are ignored unless named in `crit`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Envelope {
+    pub v: u64,
+    pub id: String,
+    pub from: Sender,
+    pub to: Recipient,
+    pub created: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<i64>,
+    pub kind: Kind,
+    pub reply: Reply,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_by: Option<i64>,
+    pub priority: Priority,
+    pub tier: Tier,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_reply_to: Option<String>,
+    pub body: Body,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files: Option<Vec<FileEntry>>,
+    /// An attested quote, kept as received: it is checked on its own ([`crate::quote::check_quote`]) and a bad one does not
+    /// refuse the message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crit: Option<Vec<String>>,
+}
+
+impl Envelope {
+    /// A new envelope with the defaults of draft 7.2: `reply` from the kind, `normal` priority, `info` tier.
+    pub fn new(
+        id: &str,
+        from: Sender,
+        to: Recipient,
+        created: i64,
+        kind: Kind,
+        text: &str,
+    ) -> Envelope {
+        Envelope {
+            v: ENVELOPE_VERSION,
+            id: id.to_string(),
+            from,
+            to,
+            created,
+            expires: None,
+            kind,
+            reply: kind.default_reply(),
+            reply_by: None,
+            priority: Priority::Normal,
+            tier: Tier::Info,
+            task: None,
+            thread: None,
+            in_reply_to: None,
+            body: Body {
+                text: text.to_string(),
+            },
+            files: None,
+            quote: None,
+            crit: None,
+        }
+    }
+
+    /// The envelope as the JSON value that is signed.
+    pub fn to_value(&self) -> Value {
+        serde_json::to_value(self).expect("an envelope is always serialisable")
+    }
+
+    /// Every bound on the fields that does not depend on the clock (draft 5.3 steps 1 and 6, and 7.3 items 3 and 4).
+    pub fn validate_syntax(&self) -> Result<(), Refusal> {
+        let bad = Refusal::Malformed;
+        if self.v != ENVELOPE_VERSION {
+            return Err(Refusal::UnsupportedVersion);
+        }
+        if !valid_id(&self.id) {
+            return Err(bad);
+        }
+        for linked in [&self.thread, &self.in_reply_to].into_iter().flatten() {
+            if !valid_id(linked) {
+                return Err(bad);
+            }
+        }
+        if !valid_name(&self.from.agent) || !valid_name(&self.to.agent) {
+            return Err(bad);
+        }
+        if keys::b64url_decode(&self.from.key).map(|k| k.len()) != Some(32) {
+            return Err(bad);
+        }
+        if !valid_instance_id(&self.from.instance)
+            || !self.to.instance.as_deref().is_none_or(valid_instance_id)
+        {
+            return Err(bad);
+        }
+        if self.created < 0 {
+            return Err(bad);
+        }
+        if let Some(expires) = self.expires {
+            if expires <= self.created || expires > self.created.saturating_add(MAX_EXPIRY_SECS) {
+                return Err(bad);
+            }
+        }
+        match self.reply_by {
+            Some(by) if self.reply != Reply::Required || by <= self.created => return Err(bad),
+            _ => {}
+        }
+        if let Some(task) = &self.task {
+            if task.is_empty() || task.chars().count() > MAX_TASK_CHARS || has_control(task) {
+                return Err(bad);
+            }
+        }
+        if self
+            .body
+            .text
+            .chars()
+            .any(|c| (c as u32) < 0x20 && c != '\t' && c != '\n')
+        {
+            return Err(bad);
+        }
+        for file in self.files.iter().flatten() {
+            if !(1..=255).contains(&file.name.chars().count()) || has_control(&file.name) {
+                return Err(bad);
+            }
+            if !(1..=128).contains(&file.sha256.chars().count()) || has_control(&file.sha256) {
+                return Err(bad);
+            }
+        }
+        for name in self.crit.iter().flatten() {
+            if !KNOWN_FIELDS.contains(&name.as_str()) {
+                return Err(Refusal::UnsupportedCritical);
+            }
+        }
+        Ok(())
+    }
+
+    /// The clock rules (draft 5.3 step 4): `created` not further ahead than the skew allowance and not older than the
+    /// window; `expires` still in the future.
+    pub fn check_time(&self, opts: &VerifyOptions) -> Result<(), Refusal> {
+        if self.created > opts.now.saturating_add(opts.skew_secs)
+            || opts.now.saturating_sub(self.created) > opts.window_secs
+        {
+            return Err(Refusal::TooOld);
+        }
+        if self.expires.is_some_and(|e| e <= opts.now) {
+            return Err(Refusal::Expired);
+        }
+        Ok(())
+    }
+}
+
+fn has_control(text: &str) -> bool {
+    text.chars().any(|c| (c as u32) < 0x20 || c as u32 == 0x7f)
+}
+
+fn valid_name(name: &str) -> bool {
+    (1..=MAX_NAME_CHARS).contains(&name.chars().count()) && !has_control(name)
+}
+
+fn valid_id(id: &str) -> bool {
+    (8..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+fn valid_instance_id(id: &str) -> bool {
+    id.len() == 26
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
+}
+
+/// The signature object of a wire message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WireSignature {
+    pub alg: String,
+    /// The signing agent key's identifier.
+    pub key: String,
+    /// Unpadded base64url of the 64-byte signature.
+    pub sig: String,
+}
+
+/// A message as it travels: the envelope as a JSON value (so a received one keeps fields this build does not know) and its signature.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignedMessage {
+    pub envelope: Value,
+    pub sig: WireSignature,
+}
+
+impl SignedMessage {
+    pub fn to_value(&self) -> Value {
+        serde_json::to_value(self).expect("a signed message is always serialisable")
+    }
+}
+
+/// Why a message could not be signed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignError {
+    /// The envelope's `from.key` is not the identifier of the signing key.
+    KeyMismatch,
+    /// The envelope is out of bounds (draft 5.1) or breaks a sender rule.
+    Invalid(Refusal),
+    /// The envelope has a number that cannot be written canonically.
+    Canonical(CanonError),
+}
+
+impl std::fmt::Display for SignError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SignError::KeyMismatch => {
+                f.write_str("the envelope names a different key than the one signing")
+            }
+            SignError::Invalid(r) => write!(f, "the envelope is out of bounds ({r})"),
+            SignError::Canonical(e) => {
+                write!(f, "the envelope cannot be written canonically ({e})")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SignError {}
+
+/// The bytes a signature covers: `amx-jekt-v2`, a line feed, then the canonical envelope.
+pub fn signed_bytes(envelope: &Value) -> Result<Vec<u8>, CanonError> {
+    Ok(domain_bytes(
+        SIGN_DOMAIN,
+        &canonical::canonicalize(envelope)?,
+    ))
+}
+
+/// The hash a receipt names: unpadded base64url SHA-256 of the signed bytes.
+pub fn envelope_hash(envelope: &Value) -> Result<String, CanonError> {
+    Ok(keys::sha256_b64url(&signed_bytes(envelope)?))
+}
+
+/// Sign `envelope` with the sending agent's key.
+pub fn sign(envelope: &Envelope, key: &SigningKey) -> Result<SignedMessage, SignError> {
+    if envelope.from.key != keys::key_id(&key.verifying_key().to_bytes()) {
+        return Err(SignError::KeyMismatch);
+    }
+    envelope.validate_syntax().map_err(SignError::Invalid)?;
+    let value = envelope.to_value();
+    let bytes = signed_bytes(&value).map_err(SignError::Canonical)?;
+    let signature = key.sign(&bytes);
+    Ok(SignedMessage {
+        envelope: value,
+        sig: WireSignature {
+            alg: "ed25519".to_string(),
+            key: envelope.from.key.clone(),
+            sig: keys::b64url(&signature.to_bytes()),
+        },
+    })
+}
+
+/// The clock and its allowances for [`verify`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VerifyOptions {
+    pub now: i64,
+    /// How far ahead of `now` a `created` may be.
+    pub skew_secs: i64,
+    /// How old a `created` may be.
+    pub window_secs: i64,
+}
+
+impl VerifyOptions {
+    /// v1's loosest windows: five minutes of skew, thirty-five minutes of age.
+    pub fn new(now: i64) -> VerifyOptions {
+        VerifyOptions {
+            now,
+            skew_secs: 300,
+            window_secs: 2100,
+        }
+    }
+}
+
+/// Check a received message against the key found for `sig.key` (draft 5.3 steps 1, 3, 4 and 6) and return its envelope.
+pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<Envelope, Refusal> {
+    let members = wire.as_object().ok_or(Refusal::Malformed)?;
+    if members.len() != 2 {
+        return Err(Refusal::Malformed);
+    }
+    let envelope_value = members.get("envelope").ok_or(Refusal::Malformed)?;
+    let sig_value = members.get("sig").ok_or(Refusal::Malformed)?;
+    let envelope_members = envelope_value.as_object().ok_or(Refusal::Malformed)?;
+    match envelope_members.get("v").and_then(Value::as_u64) {
+        Some(ENVELOPE_VERSION) => {}
+        Some(_) => return Err(Refusal::UnsupportedVersion),
+        None => return Err(Refusal::Malformed),
+    }
+    let wire_sig: WireSignature =
+        serde_json::from_value(sig_value.clone()).map_err(|_| Refusal::Malformed)?;
+    if wire_sig.alg != "ed25519" {
+        return Err(Refusal::Malformed);
+    }
+    check_body_form(envelope_members)?;
+    let envelope: Envelope =
+        serde_json::from_value(envelope_value.clone()).map_err(|_| Refusal::Malformed)?;
+    if wire_sig.key != envelope.from.key || wire_sig.key != keys::key_id(&key.to_bytes()) {
+        return Err(Refusal::SignatureInvalid);
+    }
+    let bytes = signed_bytes(envelope_value).map_err(|_| Refusal::Malformed)?;
+    let sig_bytes: [u8; 64] = keys::b64url_decode(&wire_sig.sig)
+        .and_then(|b| b.try_into().ok())
+        .ok_or(Refusal::SignatureInvalid)?;
+    key.verify_strict(&bytes, &Signature::from_bytes(&sig_bytes))
+        .map_err(|_| Refusal::SignatureInvalid)?;
+    envelope.validate_syntax()?;
+    envelope.check_time(opts)?;
+    Ok(envelope)
+}
+
+/// The body must be exactly `{ "text": <string> }`; any other form is one this build does not implement.
+fn check_body_form(envelope: &Map<String, Value>) -> Result<(), Refusal> {
+    let body = envelope
+        .get("body")
+        .ok_or(Refusal::Malformed)?
+        .as_object()
+        .ok_or(Refusal::Malformed)?;
+    if body.len() == 1 && body.get("text").is_some_and(Value::is_string) {
+        Ok(())
+    } else {
+        Err(Refusal::UnsupportedBody)
+    }
+}
+
+/// Parse a message from the wire, refusing one that is too large, is not JSON, or repeats a member name (a repeated name
+/// has no single canonical form).
+pub fn parse_wire(bytes: &[u8]) -> Result<Value, Refusal> {
+    if bytes.len() > MAX_WIRE_BYTES {
+        return Err(Refusal::Malformed);
+    }
+    let mut de = serde_json::Deserializer::from_slice(bytes);
+    let strict = StrictValue::deserialize(&mut de).map_err(|_| Refusal::Malformed)?;
+    de.end().map_err(|_| Refusal::Malformed)?;
+    Ok(strict.0)
+}
+
+struct StrictValue(Value);
+
+impl<'de> Deserialize<'de> for StrictValue {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(StrictVisitor).map(StrictValue)
+    }
+}
+
+struct StrictVisitor;
+
+impl<'de> Visitor<'de> for StrictVisitor {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("JSON with no repeated member names")
+    }
+
+    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Value, E> {
+        Ok(Value::Bool(v))
+    }
+
+    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Value, E> {
+        Ok(Value::from(v))
+    }
+
+    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Value, E> {
+        Ok(Value::from(v))
+    }
+
+    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Value, E> {
+        serde_json::Number::from_f64(v)
+            .map(Value::Number)
+            .ok_or_else(|| E::custom("not a finite number"))
+    }
+
+    fn visit_str<E: de::Error>(self, v: &str) -> Result<Value, E> {
+        Ok(Value::String(v.to_string()))
+    }
+
+    fn visit_string<E: de::Error>(self, v: String) -> Result<Value, E> {
+        Ok(Value::String(v))
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+        let mut items = Vec::new();
+        while let Some(StrictValue(item)) = seq.next_element()? {
+            items.push(item);
+        }
+        Ok(Value::Array(items))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+        let mut out = Map::new();
+        while let Some((name, StrictValue(value))) = map.next_entry::<String, StrictValue>()? {
+            if out.contains_key(&name) {
+                return Err(de::Error::custom("a member name is repeated"));
+            }
+            out.insert(name, value);
+        }
+        Ok(Value::Object(out))
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::*;
+
+    pub fn signing_key(seed: u8) -> SigningKey {
+        SigningKey::from_bytes(&[seed; 32])
+    }
+
+    pub fn sender(seed: u8) -> Sender {
+        let sk = signing_key(seed);
+        let inst = signing_key(seed.wrapping_add(100));
+        Sender {
+            agent: "alice".to_string(),
+            key: keys::key_id(&sk.verifying_key().to_bytes()),
+            instance: keys::instance_id(&inst.verifying_key().to_bytes()),
+        }
+    }
+
+    pub fn envelope(created: i64) -> Envelope {
+        Envelope::new(
+            "msg-0000001",
+            sender(1),
+            Recipient {
+                agent: "bob".to_string(),
+                instance: None,
+            },
+            created,
+            Kind::Work,
+            "hello",
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_support::*;
+    use super::*;
+    use serde_json::json;
+
+    const NOW: i64 = 1_790_000_000;
+
+    fn opts() -> VerifyOptions {
+        VerifyOptions::new(NOW)
+    }
+
+    fn signed(env: &Envelope) -> Value {
+        sign(env, &signing_key(1)).unwrap().to_value()
+    }
+
+    fn key() -> VerifyingKey {
+        signing_key(1).verifying_key()
+    }
+
+    #[test]
+    fn a_signed_envelope_verifies_and_comes_back_unchanged() {
+        let env = envelope(NOW);
+        let got = verify(&signed(&env), &key(), &opts()).unwrap();
+        assert_eq!(got, env);
+    }
+
+    #[test]
+    fn any_field_changed_after_signing_fails() {
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["body"]["text"] = json!("hullo");
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["priority"] = json!("urgent");
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["extra"] = json!("added");
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::SignatureInvalid),
+            "an unknown field is covered too"
+        );
+    }
+
+    #[test]
+    fn the_wrong_key_or_a_wrong_key_id_fails() {
+        let wire = signed(&envelope(NOW));
+        assert_eq!(
+            verify(&wire, &signing_key(2).verifying_key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        let mut wire = signed(&envelope(NOW));
+        wire["sig"]["key"] = json!(keys::key_id(&signing_key(2).verifying_key().to_bytes()));
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+    }
+
+    #[test]
+    fn signing_with_another_key_than_the_envelope_names_is_refused() {
+        assert_eq!(
+            sign(&envelope(NOW), &signing_key(2)).unwrap_err(),
+            SignError::KeyMismatch
+        );
+    }
+
+    #[test]
+    fn the_domain_prefix_is_part_of_the_signature() {
+        let env = envelope(NOW);
+        let value = env.to_value();
+        let plain = canonical::canonicalize(&value).unwrap();
+        let sig = signing_key(1).sign(&plain);
+        let mut wire = signed(&env);
+        wire["sig"]["sig"] = json!(keys::b64url(&sig.to_bytes()));
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::SignatureInvalid),
+            "a signature without the domain does not verify"
+        );
+    }
+
+    #[test]
+    fn a_version_other_than_two_is_unsupported_and_a_missing_one_is_malformed() {
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["v"] = json!(3);
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::UnsupportedVersion)
+        );
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"].as_object_mut().unwrap().remove("v");
+        assert_eq!(verify(&wire, &key(), &opts()), Err(Refusal::Malformed));
+    }
+
+    #[test]
+    fn shape_errors_are_malformed() {
+        let wire = signed(&envelope(NOW));
+        let mut extra = wire.clone();
+        extra["more"] = json!(1);
+        assert_eq!(verify(&extra, &key(), &opts()), Err(Refusal::Malformed));
+        let mut no_alg = wire.clone();
+        no_alg["sig"]["alg"] = json!("rsa");
+        assert_eq!(verify(&no_alg, &key(), &opts()), Err(Refusal::Malformed));
+        let mut bad_kind = wire.clone();
+        bad_kind["envelope"]["kind"] = json!("shout");
+        assert_eq!(verify(&bad_kind, &key(), &opts()), Err(Refusal::Malformed));
+        assert_eq!(
+            verify(&json!([1, 2]), &key(), &opts()),
+            Err(Refusal::Malformed)
+        );
+    }
+
+    #[test]
+    fn a_body_form_this_build_does_not_know_is_refused_as_such() {
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["body"] = json!({"sealed": "AAAA"});
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::UnsupportedBody)
+        );
+    }
+
+    #[test]
+    fn time_rules() {
+        let old = envelope(NOW - 2101);
+        assert_eq!(verify(&signed(&old), &key(), &opts()), Err(Refusal::TooOld));
+        let ahead = envelope(NOW + 301);
+        assert_eq!(
+            verify(&signed(&ahead), &key(), &opts()),
+            Err(Refusal::TooOld)
+        );
+        let mut lapsed = envelope(NOW - 100);
+        lapsed.expires = Some(NOW);
+        assert_eq!(
+            verify(&signed(&lapsed), &key(), &opts()),
+            Err(Refusal::Expired),
+            "exactly now is expired"
+        );
+        lapsed.expires = Some(NOW + 1);
+        assert!(verify(&signed(&lapsed), &key(), &opts()).is_ok());
+    }
+
+    #[test]
+    fn expiry_range() {
+        let mut env = envelope(NOW);
+        env.expires = Some(NOW + MAX_EXPIRY_SECS);
+        assert!(sign(&env, &signing_key(1)).is_ok());
+        env.expires = Some(NOW + MAX_EXPIRY_SECS + 1);
+        assert_eq!(
+            sign(&env, &signing_key(1)).unwrap_err(),
+            SignError::Invalid(Refusal::Malformed)
+        );
+        env.expires = Some(NOW);
+        assert_eq!(
+            sign(&env, &signing_key(1)).unwrap_err(),
+            SignError::Invalid(Refusal::Malformed),
+            "not after created"
+        );
+    }
+
+    #[test]
+    fn reply_by_needs_a_required_reply_and_a_later_time() {
+        let mut env = envelope(NOW);
+        env.reply_by = Some(NOW + 60);
+        assert!(
+            sign(&env, &signing_key(1)).is_err(),
+            "the default reply for work is optional"
+        );
+        env.reply = Reply::Required;
+        assert!(sign(&env, &signing_key(1)).is_ok());
+        env.reply_by = Some(NOW);
+        assert!(sign(&env, &signing_key(1)).is_err());
+    }
+
+    #[test]
+    fn crit_names_must_be_understood() {
+        let mut env = envelope(NOW);
+        env.crit = Some(vec!["expires".to_string()]);
+        assert!(sign(&env, &signing_key(1)).is_ok());
+        env.crit = Some(vec!["telepathy".to_string()]);
+        assert_eq!(
+            sign(&env, &signing_key(1)).unwrap_err(),
+            SignError::Invalid(Refusal::UnsupportedCritical)
+        );
+        // A received one: signed outside this build's rules, so build the JSON by hand.
+        let mut value = envelope(NOW).to_value();
+        value["crit"] = json!(["telepathy"]);
+        let bytes = signed_bytes(&value).unwrap();
+        let sig = keys::b64url(&signing_key(1).sign(&bytes).to_bytes());
+        let wire = json!({"envelope": value, "sig": {"alg": "ed25519", "key": envelope(NOW).from.key, "sig": sig}});
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::UnsupportedCritical)
+        );
+    }
+
+    #[test]
+    fn an_unknown_field_not_in_crit_is_ignored() {
+        let mut value = envelope(NOW).to_value();
+        value["mood"] = json!("calm");
+        let bytes = signed_bytes(&value).unwrap();
+        let sig = keys::b64url(&signing_key(1).sign(&bytes).to_bytes());
+        let wire = json!({"envelope": value, "sig": {"alg": "ed25519", "key": envelope(NOW).from.key, "sig": sig}});
+        assert!(verify(&wire, &key(), &opts()).is_ok());
+    }
+
+    #[test]
+    fn body_text_may_hold_tab_and_newline_but_no_other_control_character() {
+        let mut env = envelope(NOW);
+        env.body.text = "a\tb\nc".to_string();
+        assert!(sign(&env, &signing_key(1)).is_ok());
+        env.body.text = "a\u{1b}[31mred".to_string();
+        assert!(sign(&env, &signing_key(1)).is_err());
+        env.body.text = "a\rb".to_string();
+        assert!(sign(&env, &signing_key(1)).is_err());
+    }
+
+    #[test]
+    fn the_hash_a_receipt_names_is_the_hash_of_the_signed_bytes() {
+        let value = envelope(NOW).to_value();
+        assert_eq!(
+            envelope_hash(&value).unwrap(),
+            keys::sha256_b64url(&signed_bytes(&value).unwrap())
+        );
+        assert!(signed_bytes(&value).unwrap().starts_with(b"amx-jekt-v2\n{"));
+    }
+
+    #[test]
+    fn parse_wire_refuses_repeated_names_floats_are_kept_for_canonicalisation_to_refuse() {
+        assert_eq!(parse_wire(br#"{"a":1,"a":2}"#), Err(Refusal::Malformed));
+        assert_eq!(
+            parse_wire(br#"{"a":{"b":1,"b":1}}"#),
+            Err(Refusal::Malformed)
+        );
+        assert_eq!(parse_wire(b"{} trailing"), Err(Refusal::Malformed));
+        assert_eq!(
+            parse_wire(&vec![b' '; MAX_WIRE_BYTES + 1]),
+            Err(Refusal::Malformed)
+        );
+        let float = parse_wire(br#"{"n":1.5}"#).unwrap();
+        assert!(canonical::canonicalize(&float).is_err());
+        assert_eq!(
+            parse_wire(br#"{"a":[1,"x",null,true]}"#).unwrap(),
+            json!({"a": [1, "x", null, true]})
+        );
+    }
+
+    #[test]
+    fn defaults_follow_the_kind() {
+        assert_eq!(Kind::Question.default_reply(), Reply::Required);
+        assert_eq!(Kind::Work.default_reply(), Reply::Optional);
+        for k in [Kind::Info, Kind::Status, Kind::Result] {
+            assert_eq!(k.default_reply(), Reply::Never);
+        }
+        assert_eq!(Priority::normalise("urgent"), Priority::Urgent);
+        assert_eq!(Priority::normalise("URGENT"), Priority::Normal);
+        assert_eq!(Priority::normalise("high"), Priority::Normal);
+        assert_eq!(Reply::parse_or_default(None), Reply::Optional);
+        assert_eq!(Reply::parse_or_default(Some("none")), Reply::Never);
+    }
+}

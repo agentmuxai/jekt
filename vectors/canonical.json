@@ -1,0 +1,109 @@
+{
+  "description": "RFC 8785 canonical bytes for the draft's subset (integers only).",
+  "cases": [
+    {
+      "name": "sorted_members",
+      "description": "members are sorted by name and whitespace is removed",
+      "input_json": "{\"b\": 1, \"a\": [true, null, \"x\"], \"c\": {\"z\": 0, \"y\": -5}}",
+      "expect": {
+        "canonical": "{\"a\":[true,null,\"x\"],\"b\":1,\"c\":{\"y\":-5,\"z\":0}}"
+      }
+    },
+    {
+      "name": "empty_containers",
+      "description": "empty object and array",
+      "input_json": "{\"a\": {}, \"b\": []}",
+      "expect": {
+        "canonical": "{\"a\":{},\"b\":[]}"
+      }
+    },
+    {
+      "name": "utf16_order",
+      "description": "names sort as UTF-16 code units: a supplementary-plane name sorts before U+FF5E",
+      "input_json": "{\"～\": 1, \"𐀀\": 2}",
+      "expect": {
+        "canonical": "{\"𐀀\":2,\"～\":1}"
+      }
+    },
+    {
+      "name": "escapes",
+      "description": "the escapes RFC 8785 requires and nothing else (solidus and DEL are literal)",
+      "input_json": "\"a\\\"b\\\\c\\n\\t\\r\\b\\f\\u0001\\u001f/é\"",
+      "expect": {
+        "canonical": "\"a\\\"b\\\\c\\n\\t\\r\\b\\f\\u0001\\u001f/é\""
+      }
+    },
+    {
+      "name": "non_bmp",
+      "description": "a supplementary-plane character is written as itself",
+      "input_json": "\"😀\"",
+      "expect": {
+        "canonical": "\"😀\""
+      }
+    },
+    {
+      "name": "integer_edges",
+      "description": "the largest safe integers",
+      "input_json": "[9007199254740991, -9007199254740991, 0, 1, -1]",
+      "expect": {
+        "canonical": "[9007199254740991,-9007199254740991,0,1,-1]"
+      }
+    },
+    {
+      "name": "nested",
+      "description": "nesting",
+      "input_json": "{\"a\": [{\"b\": [[], {}]}]}",
+      "expect": {
+        "canonical": "{\"a\":[{\"b\":[[],{}]}]}"
+      }
+    },
+    {
+      "name": "float",
+      "description": "a number with a fraction is refused",
+      "input_json": "1.5",
+      "expect": {
+        "error": "not_an_integer"
+      }
+    },
+    {
+      "name": "float_zero_fraction",
+      "description": "2.0 is a float, not an integer",
+      "input_json": "2.0",
+      "expect": {
+        "error": "not_an_integer"
+      }
+    },
+    {
+      "name": "exponent",
+      "description": "an exponent is refused",
+      "input_json": "1e2",
+      "expect": {
+        "error": "not_an_integer"
+      }
+    },
+    {
+      "name": "too_large",
+      "description": "an integer beyond 2^53 - 1",
+      "input_json": "9007199254740992",
+      "expect": {
+        "error": "integer_out_of_range"
+      }
+    },
+    {
+      "name": "too_small",
+      "description": "an integer below -(2^53 - 1)",
+      "input_json": "-9007199254740992",
+      "expect": {
+        "error": "integer_out_of_range"
+      }
+    },
+    {
+      "name": "float_inside",
+      "description": "a float anywhere in the value",
+      "input_json": "{\"a\":[1,{\"b\":0.5}]}",
+      "expect": {
+        "error": "not_an_integer"
+      }
+    }
+  ]
+}
