@@ -147,6 +147,11 @@ def canonical_cases():
     refuse("too_large", "an integer beyond 2^53 - 1", "9007199254740992", "integer_out_of_range")
     refuse("too_small", "an integer below -(2^53 - 1)", "-9007199254740992", "integer_out_of_range")
     refuse("float_inside", "a float anywhere in the value", '{"a":[1,{"b":0.5}]}', "not_an_integer")
+    refuse("negative_zero", "-0 is refused: integers are written 0 or -?[1-9][0-9]*, and -0 is not written as 0", "-0", "not_an_integer")
+    refuse("negative_zero_inside", "-0 anywhere in the value", '{"a":[1,-0]}', "not_an_integer")
+    nest_32 = "[" * 32 + "0" + "]" * 32
+    ok("nesting_32", "a value nested 32 levels deep is the deepest accepted", nest_32, nest_32)
+    refuse("nesting_33", "a value nested 33 levels deep is refused", "[" * 33 + "0" + "]" * 33, "too_deep")
     return {"description": "RFC 8785 canonical bytes for the draft's subset (integers only).", "cases": cases}
 
 
@@ -262,6 +267,25 @@ def envelope_documents():
     refused("short_id", "an id shorter than eight characters", wire(base_envelope(id="short")), "malformed")
     refused("id_with_space", "an id with a character outside the set", wire(base_envelope(id="msg 0000001")), "malformed")
     refused("task_too_long", "a task longer than 64 characters", wire(base_envelope(task="t" * 65)), "malformed")
+
+    # The order of reasons: wire shape and version, then key and signature, then body form, then field rules, then the clock.
+    def damaged(envelope_value, **after_signing):
+        w = copy.deepcopy(wire(envelope_value))
+        w["envelope"].update(after_signing)
+        return w
+
+    refused("unknown_kind_bad_signature", "a kind outside the enumeration AND an envelope altered after signing: the signature is checked first", damaged(base_envelope(), kind="shout"), "signature_invalid")
+    refused("sealed_body_bad_signature", "a body form this build does not implement AND an envelope altered after signing", damaged(base_envelope(), body={"sealed": "AAAA"}), "signature_invalid")
+    refused("sealed_body_and_bad_field", "a body form this build does not implement AND a kind outside the enumeration, signed: the body form is reported first", wire(base_envelope(kind="shout", body={"sealed": "AAAA"})), "unsupported_body")
+    refused("bad_field_and_old", "a priority outside the enumeration AND created too old, signed: the field rule is reported first", wire(base_envelope(priority="high", created=NOW - 5000)), "malformed")
+    refused("crit_unknown_and_old", "an unknown crit name AND created too old, signed: the field rule is reported first", wire(base_envelope(crit=["telepathy"], created=NOW - 5000)), "unsupported_critical")
+    refused("version_4_other_faults", "a version this build does not implement AND a kind outside the enumeration AND a sealed body, altered after signing", damaged(base_envelope(v=4), kind="shout", body={"sealed": "AAAA"}), "unsupported_version")
+    refused("version_negative", "a negative version is an integer this build does not implement", wire(base_envelope(v=-1, kind="shout")), "unsupported_version")
+    version_text = base_envelope()
+    version_text["v"] = "2"
+    refused("version_not_an_integer", "a version that is not an integer", wire(version_text), "malformed")
+    refused("id_with_space_bad_signature", "an id with a character outside the set AND an envelope altered after signing: the signature is checked first", damaged(base_envelope(id="msg 0000001"), created=NOW - 1), "signature_invalid")
+    refused("from_key_missing", "no from.key to check the signature against", wire(base_envelope(**{"from": {"agent": "alice", "instance": instance_id(SENDER_INSTANCE)}})), "malformed")
 
     return {
         "description": "Envelope signing (sign cases) and the receiver's checks (verify cases). Keys are named in the keys document.",

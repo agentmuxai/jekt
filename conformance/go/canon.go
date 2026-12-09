@@ -44,22 +44,40 @@ func CodeOf(err error) string {
 // every JSON implementation reads back exactly.
 const MaxSafeInt = 9007199254740991
 
-// maxDepth bounds the nesting a parser accepts (spec 5.3: a receiver MUST bound what it parses).
-const maxDepth = 64
+// MaxDepth is how many levels of containers a JSON value may nest (spec 5.1).
+const MaxDepth = 32
+
+// maxParseDepth bounds what a parser reads at all (spec 5.3: a receiver MUST bound what it parses). It is above
+// MaxDepth so that a value nested too deeply to canonicalise is refused where the draft's order puts that refusal.
+const maxParseDepth = 128
 
 type parser struct {
 	b     []byte
 	i     int
 	depth int
+	loose bool
 }
+
+// badNumber stands for a number the draft cannot write: it is only made by ParseWire, so the checks that come
+// before the canonical bytes can run on a message that holds one; Canonical refuses it with Code.
+type badNumber struct{ Code string }
 
 // ParseJSON parses one JSON document in the draft's subset: UTF-8, integers
 // only, no duplicate member names, no lone surrogate escapes.
-func ParseJSON(b []byte) (Value, error) {
+func ParseJSON(b []byte) (Value, error) { return parse(b, false) }
+
+// ParseWire is ParseJSON for a received message: a number that is not an integer
+// (a fraction, an exponent, "-0", beyond 2^53 - 1) is kept as a value that
+// Canonical refuses, not refused at once, so the version and key checks that
+// the draft puts before the canonical bytes (5.3, "Which reason is reported")
+// still run first.
+func ParseWire(b []byte) (Value, error) { return parse(b, true) }
+
+func parse(b []byte, loose bool) (Value, error) {
 	if !utf8.Valid(b) {
 		return nil, fail("invalid_utf8")
 	}
-	p := &parser{b: b}
+	p := &parser{b: b, loose: loose}
 	p.space()
 	v, err := p.value()
 	if err != nil {
@@ -117,7 +135,7 @@ func (p *parser) lit(word string) bool {
 func (p *parser) object() (Value, error) {
 	p.depth++
 	defer func() { p.depth-- }()
-	if p.depth > maxDepth {
+	if p.depth > maxParseDepth {
 		return nil, fail("too_deep")
 	}
 	p.i++
@@ -170,7 +188,7 @@ func (p *parser) object() (Value, error) {
 func (p *parser) array() (Value, error) {
 	p.depth++
 	defer func() { p.depth-- }()
-	if p.depth > maxDepth {
+	if p.depth > maxParseDepth {
 		return nil, fail("too_deep")
 	}
 	p.i++

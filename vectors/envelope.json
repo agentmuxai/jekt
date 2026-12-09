@@ -1721,6 +1721,368 @@
       "expect": {
         "refuse": "malformed"
       }
+    },
+    {
+      "name": "unknown_kind_bad_signature",
+      "description": "a kind outside the enumeration AND an envelope altered after signing: the signature is checked first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "shout",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        }
+      },
+      "expect": {
+        "refuse": "signature_invalid"
+      }
+    },
+    {
+      "name": "sealed_body_bad_signature",
+      "description": "a body form this build does not implement AND an envelope altered after signing",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "sealed": "AAAA"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        }
+      },
+      "expect": {
+        "refuse": "signature_invalid"
+      }
+    },
+    {
+      "name": "sealed_body_and_bad_field",
+      "description": "a body form this build does not implement AND a kind outside the enumeration, signed: the body form is reported first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "shout",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "sealed": "AAAA"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "QzVuzSaAT7gsCxr2fM_pXBjSCtwKngmHE4CSOv5OQpzRtqAPhRikj1WsSP3E3EW6SmG7a9OplH8vfejehXivCQ"
+        }
+      },
+      "expect": {
+        "refuse": "unsupported_body"
+      }
+    },
+    {
+      "name": "bad_field_and_old",
+      "description": "a priority outside the enumeration AND created too old, signed: the field rule is reported first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1789995000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "high",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "ZLK1UEcqPcSkL5HGEJx-Vl0DN_ukaZCUuvqPYCJ6T5ENbhNO3U-lEwLukXmXWw-deimUeAQ2uWLzvYBIpZF7Dg"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "crit_unknown_and_old",
+      "description": "an unknown crit name AND created too old, signed: the field rule is reported first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1789995000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "crit": [
+            "telepathy"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "01Zv2p7LVSvPTmb_x7F1J9DDpBOWFDx0idz0_Jd1ZUfS-n4NQbKMox7XiCJk1A9mQSaJv-pwuHR4jDSDcRuhCg"
+        }
+      },
+      "expect": {
+        "refuse": "unsupported_critical"
+      }
+    },
+    {
+      "name": "version_4_other_faults",
+      "description": "a version this build does not implement AND a kind outside the enumeration AND a sealed body, altered after signing",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 4,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "shout",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "sealed": "AAAA"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "2qKWSQMfqmtLSfvj0XGcTRjl8R1Bbkjy9TmuJMW0Eh8mzE2ydXH56qK5EwtE8iFAIh3dlnzsXGJDviS_Ctl1AQ"
+        }
+      },
+      "expect": {
+        "refuse": "unsupported_version"
+      }
+    },
+    {
+      "name": "version_negative",
+      "description": "a negative version is an integer this build does not implement",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": -1,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "shout",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "QNNztdYYTPkdvUyRRpp6qO6CgqtGBbGUM15rzTQhTIXE6X9B5uQudVVLigWNgoa7pjrsTnG065pD54aQSfQrDg"
+        }
+      },
+      "expect": {
+        "refuse": "unsupported_version"
+      }
+    },
+    {
+      "name": "version_not_an_integer",
+      "description": "a version that is not an integer",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": "2",
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "7LDgeZU2j4dSGu2fbWGarGJEDbzQa162qkSEAPHcMjurlgmgSdmEAhKROSc1wMw0p6s3_eJHS6vL838IOxbJAA"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "id_with_space_bad_signature",
+      "description": "an id with a character outside the set AND an envelope altered after signing: the signature is checked first",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg 0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1789999999,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "dGDU6gLzq-ZyaUBz68YInvAjGPwTyeOtv-ux7nR1pCdgUlxQvJvGat1KE2qLvrLCedtC67MOj8Fj0SztwTzvBA"
+        }
+      },
+      "expect": {
+        "refuse": "signature_invalid"
+      }
+    },
+    {
+      "name": "from_key_missing",
+      "description": "no from.key to check the signature against",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "udLK281bH1Flw-xE_-h9KzcvkGaOQau1Kcdiv8Va8u1K1gI2S-GxDqySi6FPxv61iD_dQNNn00ztGKqPayB0DQ"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
     }
   ]
 }

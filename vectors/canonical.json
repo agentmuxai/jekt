@@ -104,6 +104,38 @@
       "expect": {
         "error": "not_an_integer"
       }
+    },
+    {
+      "name": "negative_zero",
+      "description": "-0 is refused: integers are written 0 or -?[1-9][0-9]*, and -0 is not written as 0",
+      "input_json": "-0",
+      "expect": {
+        "error": "not_an_integer"
+      }
+    },
+    {
+      "name": "negative_zero_inside",
+      "description": "-0 anywhere in the value",
+      "input_json": "{\"a\":[1,-0]}",
+      "expect": {
+        "error": "not_an_integer"
+      }
+    },
+    {
+      "name": "nesting_32",
+      "description": "a value nested 32 levels deep is the deepest accepted",
+      "input_json": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+      "expect": {
+        "canonical": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+      }
+    },
+    {
+      "name": "nesting_33",
+      "description": "a value nested 33 levels deep is refused",
+      "input_json": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+      "expect": {
+        "error": "too_deep"
+      }
     }
   ]
 }
