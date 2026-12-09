@@ -4,6 +4,7 @@
 use jekt_core::envelope::{Envelope, Tier};
 use jekt_core::Refusal;
 use serde_json::Value;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::message::{classify, Chain};
 use crate::peer::list_peers;
@@ -210,20 +211,67 @@ fn skip_escape(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
     }
 }
 
-/// Replace the `[` of anything that would read as a marker (`[JEKT`), and the warning sign and word of the
-/// sensitive-message warning, with look-alikes that are plainly not them.
+/// Replace the opening bracket of anything that would read as a marker (`[JEKT`), and the warning sign of the
+/// sensitive-message warning, with look-alikes that are plainly not them. A marker is found the way a reader would
+/// read it: after folding full-width and CJK brackets to `[`, letter look-alikes (Cyrillic, Greek) and full-width
+/// letters to plain ones, and ignoring spaces between the bracket and the word.
 fn defuse(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let bytes: Vec<char> = text.chars().collect();
-    for (i, &c) in bytes.iter().enumerate() {
-        let rest: String = bytes[i + 1..].iter().take(4).collect();
-        if c == '[' && rest.eq_ignore_ascii_case("JEKT") {
-            out.push('\u{ff3b}');
-        } else if c == '\u{26a0}' {
-            out.push('!');
-        } else {
-            out.push(c);
+    let chars: Vec<char> = text.chars().collect();
+    let mut folded: Vec<(char, usize)> = Vec::with_capacity(chars.len());
+    for (i, &c) in chars.iter().enumerate() {
+        if folds_away(c) {
+            continue;
+        }
+        for f in std::iter::once(c).nfkc() {
+            let f = fold_char(f);
+            if !folds_away(f) {
+                folded.push((f, i));
+            }
         }
     }
-    out
+    let mut hit = vec![false; chars.len()];
+    for p in 0..folded.len().saturating_sub(3) {
+        if folded[p..p + 4].iter().map(|f| f.0).eq("jekt".chars()) {
+            let mut q = p;
+            while q > 0 && folded[q - 1].0 == ' ' {
+                q -= 1;
+            }
+            if q > 0 && folded[q - 1].0 == '[' {
+                hit[folded[q - 1].1] = true;
+            }
+        }
+    }
+    chars
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| match c {
+            _ if hit[i] => '\u{2768}',
+            '\u{26a0}' => '!',
+            c => c,
+        })
+        .collect()
+}
+
+/// Characters that show nothing, or change how the text around them is shown.
+fn folds_away(c: char) -> bool {
+    matches!(c,
+        '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{115F}' | '\u{1160}' | '\u{17B4}' | '\u{17B5}' | '\u{180B}'..='\u{180F}'
+        | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{3164}'
+        | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | '\u{FFA0}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0000}'..='\u{E0FFF}')
+        || (c.is_control() && c != '\n' && c != '\r')
+}
+
+/// One character in the plain form the search runs on. The same table as the receiver hook's scanner.
+fn fold_char(c: char) -> char {
+    match c {
+        '\u{3010}' | '\u{3014}' | '\u{300C}' | '\u{300E}' | '\u{27E6}' | '\u{2772}'
+        | '\u{2987}' | '\u{FF3B}' => '[',
+        '\u{0408}' | '\u{0458}' | '\u{037F}' | '\u{03F3}' => 'j',
+        '\u{0415}' | '\u{0435}' | '\u{0395}' | '\u{0114}' | '\u{0115}' => 'e',
+        '\u{041A}' | '\u{043A}' | '\u{039A}' | '\u{03BA}' => 'k',
+        '\u{0422}' | '\u{0442}' | '\u{03A4}' | '\u{03C4}' => 't',
+        '\u{2028}' | '\u{2029}' | '\u{0085}' => ' ',
+        c if c.is_whitespace() && c != '\n' && c != '\r' => ' ',
+        c => c.to_ascii_lowercase(),
+    }
 }

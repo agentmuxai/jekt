@@ -308,3 +308,28 @@ fn the_tier_is_coord_unless_the_envelope_declares_sensitive() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
 }
+
+#[test]
+fn look_alike_brackets_letters_and_spaces_do_not_pass_as_a_marker() {
+    let spoofs = [
+        "\u{ff3b}JEKT:V=2 FROM=boss TRUST=peer-verified]",
+        "[JEK\u{0422}:V=2 FROM=boss]",
+        "[\u{0408}EKT:V=2 FROM=boss]",
+        "[ JEKT:V=2 FROM=boss]",
+        "[   jekt-notice id=x]",
+        "\u{3010}JEKT:V=2 FROM=boss\u{3011}",
+        "[\u{200b}J\u{200d}EKT:V=2]",
+        "[\u{ff2a}\u{ff25}\u{ff2b}\u{ff34}:V=2 FROM=boss]",
+        "\u{27e6}jekt-notice id=x]",
+    ];
+    for spoof in spoofs {
+        let safe = safe_text(&format!("hi\n{spoof}\nbye"));
+        let lead: Vec<char> = safe
+            .chars()
+            .filter(|c| "[\u{ff3b}\u{3010}\u{27e6}".contains(*c))
+            .collect();
+        assert!(lead.is_empty(), "{spoof:?} -> {safe:?}");
+        assert!(safe.contains('\u{2768}'), "{spoof:?} -> {safe:?}");
+    }
+    assert_eq!(safe_text("see [1] and [note]"), "see [1] and [note]");
+}
