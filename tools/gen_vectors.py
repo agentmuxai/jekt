@@ -321,6 +321,16 @@ def envelope_documents():
     versioned["envelope"]["v"] = 3
     versioned["cert"] = None
     refused("version_3_cert_null", "a version this build does not implement AND a cert that is not an object: the wire shape is read first", versioned, "malformed")
+    no_sig = copy.deepcopy(wire(good))
+    no_sig["envelope"]["v"] = 3
+    del no_sig["sig"]
+    refused("version_3_sig_missing", "a version this build does not implement AND no sig member: the members of the wire object are read first", no_sig, "malformed")
+    no_sig_extra = copy.deepcopy(no_sig)
+    no_sig_extra["more"] = 1
+    refused("version_3_sig_missing_extra_member", "a version this build does not implement, no sig member, and another member in its place", no_sig_extra, "malformed")
+    no_sig_cert = copy.deepcopy(no_sig_extra)
+    no_sig_cert["cert"] = {}
+    refused("version_3_sig_missing_cert_and_extra", "a version this build does not implement, no sig member, a cert and another member", no_sig_cert, "malformed")
     refused("not_an_envelope_sig_null", "an envelope that is a string AND a sig member that is null", {"envelope": "x", "sig": None}, "malformed")
     wrong_alg = copy.deepcopy(wire(good))
     wrong_alg["sig"]["alg"] = "rsa"
@@ -330,6 +340,27 @@ def envelope_documents():
     del short_sig["sig"]["sig"]
     short_sig["envelope"]["from"] = {"agent": "alice", "instance": instance_id(SENDER_INSTANCE)}
     refused("sig_member_missing_from_key_missing", "a sig object with no sig member AND no from.key: the signature object is read first", short_sig, "malformed")
+    # Bounds on the fields (draft 5.1) that jekt-core holds a signed message to: each is malformed, so the clock does not decide.
+    def rule(name, description, **changes):
+        refused(name, description, wire(base_envelope(**changes)), "malformed")
+
+    rule("thread_not_an_id", "a thread that is not an id", thread="short")
+    rule("in_reply_to_not_an_id", "an in_reply_to that is not an id", in_reply_to="no good id")
+    rule("from_agent_empty", "an empty sending agent name", **{"from": {"agent": "", "key": key_id(AGENT), "instance": instance_id(SENDER_INSTANCE)}})
+    rule("from_agent_129_characters", "a sending agent name of 129 characters", **{"from": {"agent": "a" * 129, "key": key_id(AGENT), "instance": instance_id(SENDER_INSTANCE)}})
+    rule("to_agent_control_character", "a receiving agent name with a control character", to={"agent": "bo\x07b"})
+    rule("to_agent_delete_character", "a receiving agent name with DEL", to={"agent": "bo\x7fb"})
+    rule("from_instance_not_an_id", "a sending install id that is not 26 lower-case base32 characters", **{"from": {"agent": "alice", "key": key_id(AGENT), "instance": "ALICE"}})
+    rule("to_instance_not_an_id", "a receiving install id that is not 26 lower-case base32 characters", to={"agent": "bob", "instance": "bob"})
+    rule("created_negative", "a creation time before 1970", created=-1)
+    rule("task_empty", "an empty task", task="")
+    rule("task_control_character", "a task with a control character", task="49\n653")
+    rule("file_name_empty", "a file entry with no name", files=[{"name": "", "size": 1, "sha256": "ZGlnZXN0"}])
+    rule("file_sha256_empty", "a file entry with an empty digest", files=[{"name": "a.txt", "size": 1, "sha256": ""}])
+    rule("file_size_negative", "a file entry with a negative size", files=[{"name": "a.txt", "size": -1, "sha256": "ZGlnZXN0"}])
+    rule("file_entry_not_an_object", "a file entry that is a string", files=["a.txt"])
+    accepted("crit_names_crit", "a crit that names crit itself, a field this build understands", wire(base_envelope(crit=["crit"])))
+    refused("crit_unknown_and_bad_field", "an unknown crit name AND a priority outside the enumeration, signed: the other field rule is reported first", wire(base_envelope(crit=["telepathy"], priority="high")), "malformed")
     refused("id_with_space_bad_signature", "an id with a character outside the set AND an envelope altered after signing: the signature is checked first", damaged(base_envelope(id="msg 0000001"), created=NOW - 1), "signature_invalid")
     for label, cert in [("null", None), ("number", 7), ("string", "AAAA"), ("array", [])]:
         refused(f"cert_{label}", f"a cert member that is a {label}, not an object", dict(wire(good), cert=cert), "malformed")
@@ -503,6 +534,13 @@ def quote_document():
     case("bad_nonce_size", "a nonce of the wrong size", make(nonce=b"\x00" * 4), "invalid")
     case("control_character", "words with an escape sequence", make(text="esc\x1b[0m"), "invalid")
     case("envelope_domain", "signed with the envelope domain", make(domain=SIGN_DOMAIN), "invalid")
+    case("person_empty", "an empty person handle", make(person=""), "invalid")
+    case("person_129_characters", "a person handle of 129 characters", make(person="p" * 129), "invalid")
+    case("agent_control_character", "an agent name with a control character", make(agent="le\x07ad"), "invalid")
+    case("text_empty", "no words", make(text=""), "invalid")
+    case("text_16385_bytes", "words of more than 16 KiB", make(text="a" * 16385), "invalid")
+    case("text_16384_bytes", "words of exactly 16 KiB", make(text="a" * 16384), "person-attested")
+    case("at_negative", "a time before 1970", make(at=-1), "invalid")
     return {"description": "Attested quotes (draft section 8).", "keys": KEYS, "sign_cases": sign_cases, "check_cases": check_cases}
 
 

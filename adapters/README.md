@@ -8,6 +8,7 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 | Codex | [codex/](codex/) (`jekt-hook codex`) | first version |
 | Gemini CLI | [gemini-cli/](gemini-cli/) (`jekt-hook gemini`) | first version |
 | Pi | [pi/](pi/) (an extension and `jekt-hook pi`) | first version |
+| OpenCode | [opencode/](opencode/) (a plugin; asks `jekt-hook pi`) | first version |
 | A harness with no hook | [generic/](generic/) (`jekt-wrap`) | first version, Unix terminals |
 
 A harness with no hook is not unprotected, only less protected: the command that types a notice into its pane labels it `[JEKT-UNVERIFIED-TRANSPORT`, and the instruction file the command installs tells the agent what that means.

@@ -161,6 +161,11 @@ func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (st
 	if len(wo.M) != members {
 		return "", fail("malformed")
 	}
+	for _, name := range []string{"envelope", "sig"} {
+		if _, has := wo.M[name]; !has {
+			return "", fail("malformed")
+		}
+	}
 	env, ok := asObject(wo.M["envelope"])
 	if !ok {
 		return "", fail("malformed")
@@ -297,8 +302,21 @@ func checkShape(env *Object) error {
 		return fail("malformed")
 	}
 	if x, has := env.M["files"]; has {
-		if _, ok := x.([]Value); !ok {
+		list, ok := x.([]Value)
+		if !ok {
 			return fail("malformed")
+		}
+		for _, e := range list {
+			f, ok := asObject(e)
+			if !ok {
+				return fail("malformed")
+			}
+			_, nameOK := str(f, "name")
+			_, shaOK := str(f, "sha256")
+			size, sizeOK := integer(f, "size")
+			if !nameOK || !shaOK || !sizeOK || size < 0 {
+				return fail("malformed")
+			}
 		}
 	}
 	if x, has := env.M["quote"]; has {
@@ -328,16 +346,60 @@ func checkValues(env *Object) error {
 	if !kinds[kind] || !replies[reply] || !priorities[prio] || !Tiers[tier] {
 		return fail("malformed")
 	}
+	for _, name := range []string{"thread", "in_reply_to"} {
+		if linked, has := str(env, name); has && !validID(linked) {
+			return fail("malformed")
+		}
+	}
+	from, _ := asObject(env.M["from"])
+	to, _ := asObject(env.M["to"])
+	fromAgent, _ := str(from, "agent")
+	toAgent, _ := str(to, "agent")
+	if !validName(fromAgent) || !validName(toAgent) {
+		return fail("malformed")
+	}
+	fromKey, _ := str(from, "key")
+	if k, err := b64.DecodeString(fromKey); err != nil || len(k) != sha256.Size {
+		return fail("malformed")
+	}
+	fromInstance, _ := str(from, "instance")
+	if !validInstanceID(fromInstance) {
+		return fail("malformed")
+	}
+	if toInstance, has := str(to, "instance"); has && !validInstanceID(toInstance) {
+		return fail("malformed")
+	}
 	created, _ := integer(env, "created")
-	if rb, has := integer(env, "reply_by"); has && (reply != "required" || rb <= created) {
+	if created < 0 {
 		return fail("malformed")
 	}
 	if exp, has := integer(env, "expires"); has && (exp > created+MaxExpirySecs || exp <= created) {
 		return fail("malformed")
 	}
-	if task, has := str(env, "task"); has && utf8.RuneCountInString(task) > 64 {
+	if rb, has := integer(env, "reply_by"); has && (reply != "required" || rb <= created) {
 		return fail("malformed")
 	}
+	if task, has := str(env, "task"); has && (task == "" || utf8.RuneCountInString(task) > 64 || hasControl(task)) {
+		return fail("malformed")
+	}
+	body, _ := asObject(env.M["body"])
+	if text, _ := str(body, "text"); !noControl(text) {
+		return fail("malformed")
+	}
+	if files, has := env.M["files"].([]Value); has {
+		for _, e := range files {
+			f, _ := asObject(e)
+			name, _ := str(f, "name")
+			sha, _ := str(f, "sha256")
+			if n := utf8.RuneCountInString(name); n < 1 || n > 255 || hasControl(name) {
+				return fail("malformed")
+			}
+			if n := utf8.RuneCountInString(sha); n < 1 || n > 128 || hasControl(sha) {
+				return fail("malformed")
+			}
+		}
+	}
+	// A name in crit this implementation does not implement is reported last, after every other field rule.
 	if list, has := env.M["crit"].([]Value); has {
 		for _, e := range list {
 			if !understood(e.(string)) {
@@ -345,19 +407,42 @@ func checkValues(env *Object) error {
 			}
 		}
 	}
-	body, _ := asObject(env.M["body"])
-	if text, _ := str(body, "text"); !noControl(text) {
-		return fail("malformed")
-	}
 	return nil
 }
 
-// understood says whether this implementation implements the envelope field
-// named in `crit`: every field of the table in spec 5.1 except `crit` itself.
-func understood(name string) bool {
-	if name == "crit" {
+// hasControl reports a control character or DEL anywhere in s (tab and newline included).
+func hasControl(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+// validName is an agent name as the envelope carries it: 1 to 128 characters, no control character.
+func validName(s string) bool {
+	n := utf8.RuneCountInString(s)
+	return n >= 1 && n <= 128 && !hasControl(s)
+}
+
+// validInstanceID is an install id: 26 characters of lower-case base32.
+func validInstanceID(s string) bool {
+	if len(s) != 26 {
 		return false
 	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= 'a' && c <= 'z') && !(c >= '2' && c <= '7') {
+			return false
+		}
+	}
+	return true
+}
+
+// understood says whether this implementation implements the envelope field
+// named in `crit`: every field of the table in spec 5.1.
+func understood(name string) bool {
 	for _, f := range envelopeFields {
 		if f == name {
 			return true
