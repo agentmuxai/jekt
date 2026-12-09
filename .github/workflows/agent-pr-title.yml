@@ -1,17 +1,12 @@
 name: PR title names the agent
 
-# A PR opened through the shared GitHub App (muxagent[bot], named
-# genericagentx-workflow[bot] until 2026-10-07) can't
-# say which agent opened it, so its title must start with "<Agent>@<host>: ",
-# e.g. "Korp@narko: fix the toolbar". PRs from any other author pass.
-# That agent must also be the one the notices about the PR go to: the body's
-# last agent_id tag, which gh-agent writes, and without which they are dropped,
-# so a body with no tag fails. The title's name matches the tag's id when they
-# are the same name, or when the id ends in "-<name>" (a fork: title "Loap-3",
-# id "loap-loap-2-loap-3"). A renamed agent whose new name is no longer part of
-# its id also matches when the title's name is the name on the body's last
-# "Agent: <name>@<host>" line, which gh-agent writes from the same name; the
-# tag's id is still where the notices go.
+# A pull request opened through the shared GitHub App (muxagent[bot]) cannot say which agent
+# opened it, so its title must start with "<Agent>@<host>: ", for example
+# "Korp@narko: fix the toolbar". Pull requests from any other author pass.
+# The body must also end with an agent_id tag naming the same agent: that tag is where notices
+# about the pull request go, and without it they are dropped. The title's name matches the
+# tag's id when they are the same name, or when the id ends in "-<name>", or when the title's
+# name is the one on the body's last "Agent: <name>@<host>" line.
 
 on:
   pull_request:
@@ -38,7 +33,7 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          if [ "$AUTHOR" != "muxagent[bot]" ] && [ "$AUTHOR" != "genericagentx-workflow[bot]" ]; then
+          if [ "$AUTHOR" != "muxagent[bot]" ]; then
             echo "Opened by $AUTHOR, not the shared identity: nothing to check."
             exit 0
           fi

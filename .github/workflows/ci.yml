@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: No crate yet
         if: ${{ hashFiles('Cargo.toml') == '' }}
-        run: echo "No Cargo.toml yet: nothing to build."
+        run: echo 'No Cargo.toml yet, so there is nothing to build.'
       - uses: dtolnay/rust-toolchain@stable
         if: ${{ hashFiles('Cargo.toml') != '' }}
         with:
