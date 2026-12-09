@@ -14,12 +14,8 @@ fn jekt(home: &std::path::Path, args: &[&str], stdin: Option<&str>) -> Output {
         .spawn()
         .unwrap();
     if let Some(text) = stdin {
-        child
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(text.as_bytes())
-            .unwrap();
+        // The command may exit before it reads (a refusal): a broken pipe here is not a failure of the test.
+        let _ = child.stdin.as_mut().unwrap().write_all(text.as_bytes());
     }
     drop(child.stdin.take());
     child.wait_with_output().unwrap()
