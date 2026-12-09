@@ -355,6 +355,10 @@ pub struct WireSignature {
 pub struct SignedMessage {
     pub envelope: Value,
     pub sig: WireSignature,
+    /// A certificate for the signing key, for a transport whose receiver has no other way to find the chain (the mailbox
+    /// profile). It is not covered by the signature: a receiver checks it on its own and [`verify`] does not read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cert: Option<Value>,
 }
 
 impl SignedMessage {
@@ -419,6 +423,7 @@ pub fn sign(envelope: &Envelope, key: &SigningKey) -> Result<SignedMessage, Sign
             key: envelope.from.key.clone(),
             sig: keys::b64url(&signature.to_bytes()),
         },
+        cert: None,
     })
 }
 
@@ -446,7 +451,9 @@ impl VerifyOptions {
 /// Check a received message against the key found for `sig.key` (draft 5.3 steps 1, 3, 4 and 6) and return its envelope.
 pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<Envelope, Refusal> {
     let members = wire.as_object().ok_or(Refusal::Malformed)?;
-    if members.len() != 2 {
+    // `envelope` and `sig`, and optionally `cert` (not covered by the signature, checked by the caller).
+    let extra = usize::from(members.contains_key("cert"));
+    if members.len() != 2 + extra {
         return Err(Refusal::Malformed);
     }
     let envelope_value = members.get("envelope").ok_or(Refusal::Malformed)?;
@@ -726,6 +733,26 @@ mod tests {
             verify(&json!([1, 2]), &key(), &opts()),
             Err(Refusal::Malformed)
         );
+    }
+
+    #[test]
+    fn a_cert_member_is_allowed_and_not_covered_by_the_signature() {
+        let mut wire = signed(&envelope(NOW));
+        wire["cert"] = json!({"anything": "the caller checks"});
+        assert!(verify(&wire, &key(), &opts()).is_ok());
+        wire["cert"] = json!(null);
+        assert!(verify(&wire, &key(), &opts()).is_ok(), "its content is not read here");
+        let mut two_more = signed(&envelope(NOW));
+        two_more["cert"] = json!(1);
+        two_more["other"] = json!(1);
+        assert_eq!(verify(&two_more, &key(), &opts()), Err(Refusal::Malformed));
+        let message = SignedMessage {
+            envelope: signed(&envelope(NOW))["envelope"].clone(),
+            sig: serde_json::from_value(signed(&envelope(NOW))["sig"].clone()).unwrap(),
+            cert: Some(json!({"k": 1})),
+        };
+        assert_eq!(message.to_value()["cert"], json!({"k": 1}));
+        assert!(signed(&envelope(NOW)).get("cert").is_none(), "a signed message carries none until the caller adds one");
     }
 
     #[test]
