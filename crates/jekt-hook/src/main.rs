@@ -14,7 +14,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use jekt_hook::verifier::{Answer, Failure, Runner};
-use jekt_hook::{claude, codex, guard, pi};
+use jekt_hook::{claude, codex, gemini, guard, pi};
 
 /// The most of the harness's input that is read.
 const MAX_INPUT: u64 = 8 * 1024 * 1024;
@@ -62,13 +62,17 @@ fn main() -> ExitCode {
             respond: codex::respond,
             fail_closed: codex::fail_closed,
         },
+        Some("gemini") => Harness {
+            respond: gemini::respond,
+            fail_closed: gemini::fail_closed,
+        },
         Some("pi") => Harness {
             respond: pi::respond,
             fail_closed: pi::fail_closed,
         },
         _ => {
             eprintln!(
-                "usage: jekt-hook claude-code | codex | pi   (reads the harness's hook input on standard input)"
+                "usage: jekt-hook claude-code | codex | gemini | pi   (reads the harness's hook input on standard input)"
             );
             return ExitCode::from(64);
         }

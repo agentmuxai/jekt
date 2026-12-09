@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "jekt",
+            "type": "command",
+            "command": "jekt-hook gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ]
+  }
+}

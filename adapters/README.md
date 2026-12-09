@@ -6,6 +6,7 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 |---|---|---|
 | Claude Code | [claude-code/](claude-code/) (`jekt-hook claude-code`) | first version |
 | Codex | [codex/](codex/) (`jekt-hook codex`) | first version |
+| Gemini CLI | [gemini-cli/](gemini-cli/) (`jekt-hook gemini`) | first version |
 | Pi | [pi/](pi/) (an extension and `jekt-hook pi`) | first version |
 | A harness with no hook | [generic/](generic/) (`jekt-wrap`) | first version, Unix terminals |
 
