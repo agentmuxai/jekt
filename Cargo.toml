@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/jekt-core"]
+members = ["crates/jekt-core", "crates/jekt-hook"]
 resolver = "2"
 
 [workspace.package]
