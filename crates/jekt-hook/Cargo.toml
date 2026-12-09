@@ -1,0 +1,17 @@
+[package]
+name = "jekt-hook"
+version = "0.0.0"
+description = "Receiver-side hooks for Jekt v2: check the Jekt notice lines in a prompt before a harness shows the prompt to the agent."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "jekt-hook"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unicode-normalization = "0.1"
