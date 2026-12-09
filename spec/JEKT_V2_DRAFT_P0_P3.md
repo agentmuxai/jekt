@@ -94,6 +94,15 @@ An envelope is one JSON object. All fields are inside the signature. Numbers are
 | `quote` | object | no | An attested quote (section 8) |
 | `crit` | array of strings | no | Names of fields the receiver MUST understand, or refuse the message |
 
+**Bounds.** A field outside these bounds makes the message `malformed`:
+
+- `from.agent` and `to.agent` are 1 to 128 characters with no control character (U+0000 to U+001F and U+007F). `from.key` is the unpadded base64url of 32 bytes. An instance id (`from.instance`, `to.instance`) is the 26 characters of section 5.2.1.
+- `thread` and `in_reply_to`, where present, have the form of `id`.
+- `created` is 0 or more. `expires` is later than `created`, and `reply_by` is later than `created` (7.1, 7.3).
+- `task`, where present, is not empty (and at most 64 characters, as above).
+- Each entry of `files` has a `name` of 1 to 255 characters and a `sha256` of 1 to 128 characters, neither with a control character.
+- `crit` is an array of strings, each a field name this specification defines (naming `crit` itself is allowed); a name it does not define is `unsupported_critical`.
+
 A receiver MUST ignore a field it does not know unless the field's name is in `crit`, and MUST refuse the message if it is. A name in `crit` is understood when it is one of the field names of this table, `crit` itself and the required fields included (naming a required field changes nothing, since a receiver already needs it). A sender MUST NOT put a name in `crit` that its own machine does not implement.
 
 ### 5.2 Canonical bytes and signature
@@ -224,7 +233,9 @@ An envelope MAY carry `quote`, one object, made by the sender's machine and neve
   "sig": "<base64url>" }
 ```
 
-`sig` is the instance key's Ed25519 signature over the ASCII string `amx-jekt-v2-quote` and one line feed, followed by the RFC 8785 canonical form of the object **without** `sig`. The quote is **bound to the message that carries it**: `msg` and `to` are inside the signature, so it cannot be lifted into another envelope.
+`sig` is the instance key's Ed25519 signature over the ASCII string `amx-jekt-v2-quote` and one line feed, followed by the RFC 8785 canonical form of the object **without** `sig`. The quote's bounds: `person`, `agent`, `msg` and `to` are each 1 to 128 characters with no control character; `text` is not empty, at most 16 KiB (16384 bytes) and has no control character other than tab and newline; `at` is 0 or more; `nonce` is the unpadded base64url of 16 bytes. A quote outside them is invalid.
+
+The quote is **bound to the message that carries it**: `msg` and `to` are inside the signature, so it cannot be lifted into another envelope.
 
 ### 8.3 How a sender gets one
 
