@@ -1,9 +1,10 @@
 //! `jekt-hook <harness>`: the receiver-side hook a harness runs before it shows a prompt to the agent.
 //!
-//! Today: `jekt-hook claude-code` for Claude Code's `UserPromptSubmit` and `jekt-hook codex` for Codex's. It reads the harness's input on standard
-//! input and writes the harness's answer on standard output. It never exits with a status that lets a prompt through
-//! because the hook broke: on any trouble it exits 0 with a context that says every notice is unverified (see
-//! `submit`). The one exit that is not 0 is a mistake in how it was started.
+//! Today: `jekt-hook claude-code` (Claude Code's `UserPromptSubmit`), `jekt-hook codex` (Codex's) and `jekt-hook pi`
+//! (the exchange with the Pi extension in `adapters/pi/`). It reads the harness's input on standard input and writes
+//! the harness's answer on standard output. It never exits with a status that lets a prompt through because the
+//! hook broke: on any trouble it exits 0 with an answer that says every notice is unverified (see `submit`). The one
+//! exit that is not 0 is a mistake in how it was started.
 //!
 //! The verifier is `jekt verify`: `JEKT_BIN` names the command (default `jekt`), `JEKT_HOOK_TIMEOUT_MS` how long it
 //! may take (default 5000). `JEKT_HOOK_BUDGET_MS` is the time the whole hook has (default 9000); keep it under the
@@ -13,7 +14,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use jekt_hook::verifier::{Answer, Failure, Runner};
-use jekt_hook::{claude, codex, guard};
+use jekt_hook::{claude, codex, guard, pi};
 
 /// The most of the harness's input that is read.
 const MAX_INPUT: u64 = 8 * 1024 * 1024;
@@ -61,9 +62,13 @@ fn main() -> ExitCode {
             respond: codex::respond,
             fail_closed: codex::fail_closed,
         },
+        Some("pi") => Harness {
+            respond: pi::respond,
+            fail_closed: pi::fail_closed,
+        },
         _ => {
             eprintln!(
-                "usage: jekt-hook claude-code | codex   (reads the harness's hook input on standard input)"
+                "usage: jekt-hook claude-code | codex | pi   (reads the harness's hook input on standard input)"
             );
             return ExitCode::from(64);
         }
