@@ -452,6 +452,9 @@ impl VerifyOptions {
 pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<Envelope, Refusal> {
     let members = wire.as_object().ok_or(Refusal::Malformed)?;
     // `envelope` and `sig`, and optionally `cert` (not covered by the signature, checked by the caller).
+    if members.get("cert").is_some_and(|cert| !cert.is_object()) {
+        return Err(Refusal::Malformed);
+    }
     let extra = usize::from(members.contains_key("cert"));
     if members.len() != 2 + extra {
         return Err(Refusal::Malformed);
@@ -807,11 +810,19 @@ mod tests {
         let mut wire = signed(&envelope(NOW));
         wire["cert"] = json!({"anything": "the caller checks"});
         assert!(verify(&wire, &key(), &opts()).is_ok());
-        wire["cert"] = json!(null);
+        wire["cert"] = json!({});
         assert!(
             verify(&wire, &key(), &opts()).is_ok(),
             "its content is not read here"
         );
+        for not_an_object in [json!(null), json!(1), json!("c"), json!([])] {
+            wire["cert"] = not_an_object.clone();
+            assert_eq!(
+                verify(&wire, &key(), &opts()),
+                Err(Refusal::Malformed),
+                "{not_an_object}"
+            );
+        }
         let mut two_more = signed(&envelope(NOW));
         two_more["cert"] = json!(1);
         two_more["other"] = json!(1);
