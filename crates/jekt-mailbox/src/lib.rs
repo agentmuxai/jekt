@@ -34,7 +34,7 @@ pub use identity::{
 };
 pub use mailbox::{Mailbox, Stored};
 pub use message::{
-    classify, receive, send, Chain, Draft, Received, SendError, Sent, CARRIAGE_PREFIX,
+    classify, receive, send, sender_token, Chain, Draft, Received, SendError, Sent, CARRIAGE_PREFIX,
 };
 pub use notice::{
     make_line, notice_line, notice_mac, notice_text, parse_notice, same_mac, Notice, NoticeError,
