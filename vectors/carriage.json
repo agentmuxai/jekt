@@ -1,0 +1,216 @@
+{
+  "description": "Carriage (part 2, section 1): a v2 message as text, amx-jekt-v2: and the wire object on one line. unwrap_cases say what a receiver makes of a text; consistency_cases the checks of section 1.3 against what the transport says. The verdicts on the wire object itself are those of envelope.json.",
+  "unwrap_cases": [
+    {
+      "name": "valid",
+      "description": "the prefix and a wire object on one line",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "expect": {
+        "v2": true,
+        "wire": {
+          "envelope": {
+            "v": 2,
+            "id": "msg-0000001",
+            "from": {
+              "agent": "alice",
+              "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+              "instance": "wyxim75c6m5p4ywv22ywilqwee"
+            },
+            "to": {
+              "agent": "bob"
+            },
+            "created": 1790000000,
+            "kind": "work",
+            "reply": "optional",
+            "priority": "normal",
+            "tier": "info",
+            "body": {
+              "text": "please review the draft"
+            }
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+          }
+        }
+      }
+    },
+    {
+      "name": "trailing_newline",
+      "description": "one line feed after the wire object is part of the line, not of the object",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}\n",
+      "expect": {
+        "v2": true,
+        "wire": {
+          "envelope": {
+            "v": 2,
+            "id": "msg-0000001",
+            "from": {
+              "agent": "alice",
+              "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+              "instance": "wyxim75c6m5p4ywv22ywilqwee"
+            },
+            "to": {
+              "agent": "bob"
+            },
+            "created": 1790000000,
+            "kind": "work",
+            "reply": "optional",
+            "priority": "normal",
+            "tier": "info",
+            "body": {
+              "text": "please review the draft"
+            }
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+          }
+        }
+      }
+    },
+    {
+      "name": "not_a_v2_text",
+      "description": "a text without the prefix is not a v2 attempt: it is a v1 message",
+      "text": "please review the draft",
+      "expect": {
+        "v2": false
+      }
+    },
+    {
+      "name": "prefix_in_the_middle",
+      "description": "the prefix not at the start is not a v2 attempt",
+      "text": "see amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "expect": {
+        "v2": false
+      }
+    },
+    {
+      "name": "accidental_prefix",
+      "description": "a v1 message that begins with the prefix by accident is refused",
+      "text": "amx-jekt-v2: hello",
+      "expect": {
+        "v2": true,
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "prefix_alone",
+      "description": "the prefix and nothing after it",
+      "text": "amx-jekt-v2:",
+      "expect": {
+        "v2": true,
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "space_after_prefix",
+      "description": "a space between the prefix and the object",
+      "text": "amx-jekt-v2: {\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "expect": {
+        "v2": true,
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "two_lines",
+      "description": "the object broken over two lines",
+      "text": "amx-jekt-v2:{\n \"envelope\": {\n  \"v\": 2,\n  \"id\": \"msg-0000001\",\n  \"from\": {\n   \"agent\": \"alice\",\n   \"key\": \"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\n   \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\"\n  },\n  \"to\": {\n   \"agent\": \"bob\"\n  },\n  \"created\": 1790000000,\n  \"kind\": \"work\",\n  \"reply\": \"optional\",\n  \"priority\": \"normal\",\n  \"tier\": \"info\",\n  \"body\": {\n   \"text\": \"please review the draft\"\n  }\n },\n \"sig\": {\n  \"alg\": \"ed25519\",\n  \"key\": \"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\n  \"sig\": \"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"\n }\n}",
+      "expect": {
+        "v2": true,
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "array_not_object",
+      "description": "a JSON array where the wire object belongs",
+      "text": "amx-jekt-v2:[]",
+      "expect": {
+        "v2": true,
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "object_without_sig",
+      "description": "a wire object with no sig",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}}}",
+      "expect": {
+        "v2": true,
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "text_after_the_object",
+      "description": "text after the wire object",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}} thanks",
+      "expect": {
+        "v2": true,
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "capital_prefix",
+      "description": "a prefix in capitals is not the prefix",
+      "text": "AMX-JEKT-V2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "expect": {
+        "v2": false
+      }
+    }
+  ],
+  "consistency_cases": [
+    {
+      "name": "matches",
+      "description": "the transport's id, sender and target are the envelope's",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "transport": {
+        "id": "msg-0000001",
+        "sender": "alice",
+        "target": "bob"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "other_id",
+      "description": "the transport carries another message id",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "transport": {
+        "id": "msg-0000002",
+        "sender": "alice",
+        "target": "bob"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "other_sender",
+      "description": "the transport's sender is another agent",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "transport": {
+        "id": "msg-0000001",
+        "sender": "mallory",
+        "target": "bob"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "other_target",
+      "description": "the transport's target is another agent",
+      "text": "amx-jekt-v2:{\"envelope\":{\"v\":2,\"id\":\"msg-0000001\",\"from\":{\"agent\":\"alice\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\"},\"to\":{\"agent\":\"bob\"},\"created\":1790000000,\"kind\":\"work\",\"reply\":\"optional\",\"priority\":\"normal\",\"tier\":\"info\",\"body\":{\"text\":\"please review the draft\"}},\"sig\":{\"alg\":\"ed25519\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"sig\":\"CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw\"}}",
+      "transport": {
+        "id": "msg-0000001",
+        "sender": "alice",
+        "target": "carol"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "description": "The fingerprint of a card (part 2): the SHA-256 of the card's RFC 8785 canonical JSON, in lower-case base32 without padding, the first 25 characters in five groups of five joined by dashes; compared ignoring dashes and case. Cards are exactly name, instance and key; the instance id is the id of the key.",
+  "fingerprint_cases": [
+    {
+      "name": "basic",
+      "description": "a card of an install",
+      "card": {
+        "name": "alice-laptop",
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "key": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+      },
+      "expect": {
+        "canonical_json": "{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"key\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\",\"name\":\"alice-laptop\"}",
+        "sha256_hex": "0ff4c29555bd7a2daae5c2aa1595159edc8eea7ace8a30dd14794bb2ee6e853a",
+        "fingerprint": "b72mf-fkvxv-5c3kx-fykvb-lfivt"
+      }
+    },
+    {
+      "name": "other_install",
+      "description": "the same name on another install",
+      "card": {
+        "name": "alice-laptop",
+        "instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+        "key": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      },
+      "expect": {
+        "canonical_json": "{\"instance\":\"yw4ub3j7mxbzdfs55auv7rosl4\",\"key\":\"ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw\",\"name\":\"alice-laptop\"}",
+        "sha256_hex": "f2038f8cf7f8ae1b7e50aa3e73934880ca3654e9562ad522eafd88c758d3d2a9",
+        "fingerprint": "6iby7-dhx7c-xbw7s-qvi7h-he2iq"
+      }
+    },
+    {
+      "name": "other_name",
+      "description": "another name on the same install",
+      "card": {
+        "name": "alice-desktop",
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "key": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+      },
+      "expect": {
+        "canonical_json": "{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"key\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\",\"name\":\"alice-desktop\"}",
+        "sha256_hex": "4f6959ec4b5ed504b9eabe37a5c3bc313b9703b09835ed2622c6a63f5f8f8bab",
+        "fingerprint": "j5uvt-3cll3-kqjop-kxy32-lq54g"
+      }
+    },
+    {
+      "name": "name_characters",
+      "description": "the characters a name may have: letters, digits, dot, underscore, dash",
+      "card": {
+        "name": "Build_Host-01.lan",
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "key": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+      },
+      "expect": {
+        "canonical_json": "{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"key\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\",\"name\":\"Build_Host-01.lan\"}",
+        "sha256_hex": "a807f4afcde3b1268ec074b2d740a0094790505bdfd59e3ba355717e56c62463",
+        "fingerprint": "vad7j-l6n4o-ysndw-aoszn-oqfab"
+      }
+    },
+    {
+      "name": "longest_name",
+      "description": "a 64-character name",
+      "card": {
+        "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "key": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+      },
+      "expect": {
+        "canonical_json": "{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"key\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\",\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}",
+        "sha256_hex": "c4db677932a23aa34ad1c771b97fe68653ceb7f25910ee916d0411c2b29d58d0",
+        "fingerprint": "ytnwo-6jsui-5kgsw-ry5y3-s77gq"
+      }
+    }
+  ],
+  "parse_cases": [
+    {
+      "name": "valid",
+      "description": "a card of exactly name, instance and key",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "extra_member",
+      "description": "a fourth member",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"agents\": []}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "missing_member",
+      "description": "no name",
+      "card_json": "{\"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "instance_not_the_id_of_key",
+      "description": "an install id that is not the id of the key",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"yw4ub3j7mxbzdfs55auv7rosl4\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "key_31_bytes",
+      "description": "a key of 31 bytes",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHNw\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "key_padded",
+      "description": "a key written with base64 padding",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E=\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "name_with_space",
+      "description": "a name with a space",
+      "card_json": "{\"name\": \"alice laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "name_starts_with_dot",
+      "description": "a name that starts with a dot",
+      "card_json": "{\"name\": \".alice\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "name_empty",
+      "description": "an empty name",
+      "card_json": "{\"name\": \"\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "name_65_characters",
+      "description": "a name of 65 characters",
+      "card_json": "{\"name\": \"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "name_not_ascii",
+      "description": "a name with a letter outside ASCII",
+      "card_json": "{\"name\": \"alicé\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "not_an_object",
+      "description": "a list",
+      "card_json": "[]",
+      "expect": {
+        "ok": false
+      }
+    }
+  ],
+  "compare_cases": [
+    {
+      "name": "same",
+      "description": "the same text",
+      "a": "b72mf-fkvxv-5c3kx-fykvb-lfivt",
+      "b": "b72mf-fkvxv-5c3kx-fykvb-lfivt",
+      "expect": {
+        "equal": true
+      }
+    },
+    {
+      "name": "ignores_dashes_and_case",
+      "description": "typed with no dashes and in capitals",
+      "a": "b72mf-fkvxv-5c3kx-fykvb-lfivt",
+      "b": "B72MFFKVXV5C3KXFYKVBLFIVT",
+      "expect": {
+        "equal": true
+      }
+    },
+    {
+      "name": "one_character_off",
+      "description": "one character differs",
+      "a": "b72mf-fkvxv-5c3kx-fykvb-lfivt",
+      "b": "b72mf-fkvxv-5c3kx-fykvb-lfivb",
+      "expect": {
+        "equal": false
+      }
+    },
+    {
+      "name": "too_short",
+      "description": "four groups only",
+      "a": "b72mf-fkvxv-5c3kx-fykvb-lfivt",
+      "b": "b72mf-fkvxv-5c3kx-fykvb",
+      "expect": {
+        "equal": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,357 @@
+{
+  "description": "Certificates (part 2, section 2): an install vouches that a key is its agent's. The signature covers the five members other than sig, under the domain amx-jekt-v2-cert.",
+  "keys": {
+    "agent": {
+      "seed_byte": 1,
+      "public_key_b64url": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4"
+    },
+    "other_agent": {
+      "seed_byte": 2,
+      "public_key_b64url": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+      "key_id": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc"
+    },
+    "sender_instance": {
+      "seed_byte": 3,
+      "public_key_b64url": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+      "key_id": "ti6Gf6LzOv5i1daxZC4WIdVDMHhGsqV7iX5xCRm3Zwk",
+      "instance_id": "wyxim75c6m5p4ywv22ywilqwee"
+    },
+    "receiver_instance": {
+      "seed_byte": 4,
+      "public_key_b64url": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+      "key_id": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+      "instance_id": "yw4ub3j7mxbzdfs55auv7rosl4"
+    }
+  },
+  "sign_cases": [
+    {
+      "name": "basic",
+      "description": "a certificate for an agent, issued an hour ago",
+      "signing_key": "sender_instance",
+      "agent": "alice",
+      "agent_key": "agent",
+      "issued": 1789996400,
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2-cert\n{\"agent\":\"alice\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"issued\":1789996400,\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"public\":\"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\"}",
+        "cert": {
+          "instance": "wyxim75c6m5p4ywv22ywilqwee",
+          "agent": "alice",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "issued": 1789996400,
+          "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+        }
+      }
+    },
+    {
+      "name": "dotted_name",
+      "description": "an agent name with dots, dashes and underscores",
+      "signing_key": "sender_instance",
+      "agent": "build_agent-01.lan",
+      "agent_key": "agent",
+      "issued": 1790000000,
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2-cert\n{\"agent\":\"build_agent-01.lan\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"issued\":1790000000,\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\",\"public\":\"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\"}",
+        "cert": {
+          "instance": "wyxim75c6m5p4ywv22ywilqwee",
+          "agent": "build_agent-01.lan",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "issued": 1790000000,
+          "sig": "DGEaljtyyoNyYx-LpwDvDy1QdaR9vVOBXyAlzvzT5dUyJn_reH8UMpiGEpsdcRHK2wbYpeZLA8AKCSqxBAhfAA"
+        }
+      }
+    }
+  ],
+  "check_cases": [
+    {
+      "name": "valid",
+      "description": "a certificate for the agent and key asked about",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "other_agent_asked",
+      "description": "checked for an agent it does not name",
+      "instance_key": "sender_instance",
+      "agent": "carol",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "other_key_asked",
+      "description": "checked for a key id it does not name",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "other_instance_key",
+      "description": "checked under another install's key",
+      "instance_key": "receiver_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "agent_altered",
+      "description": "the agent changed after signing",
+      "instance_key": "sender_instance",
+      "agent": "carol",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "carol",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "issued_altered",
+      "description": "the issued changed after signing",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1790000000,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "instance_altered",
+      "description": "the instance changed after signing",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "public_altered",
+      "description": "the public key changed after signing",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "key_altered",
+      "description": "the key id changed after signing, and asked for under that id",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "public_not_the_key",
+      "description": "properly signed, but `public` is another key than the one `key` names",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+        "issued": 1789996400,
+        "sig": "Jum5flib3lhrs6iu3tbxx9xNqB9HvCGf2V-O7i1IUoR8uFsHRVBnGUDDThsD7Ly8_gMd6atGGpgd6peDnOPBAw"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "public_too_short",
+      "description": "properly signed, but `public` is 31 bytes",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPbw",
+        "issued": 1789996400,
+        "sig": "Q_9MGkca_G6jY17L26cAlEVEVThHJtuCecsi91MxoV-n9Ytmbf1fJxGekXxnYmeYeB5Qru05N3binsXV4wB6BA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "wrong_domain",
+      "description": "signed with the envelope domain",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "3OiAlp3QcJE1E7zHT0yb7MxLuNJ5laN8sDtJwqrYdt2iZa2FLS_E7IQbBDOXJ3wM4xrFEkbv3bkQpm-m0z3mCQ"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "extra_member",
+      "description": "a seventh member",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA",
+        "extra": 1
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "missing_member",
+      "description": "no issued",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "issued_not_an_integer",
+      "description": "issued that is not an integer",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1.5,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5VHCBA"
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "signature_truncated",
+      "description": "a signature that is not 64 bytes",
+      "instance_key": "sender_instance",
+      "agent": "alice",
+      "agent_key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "cert": {
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "agent": "alice",
+        "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+        "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "issued": 1789996400,
+        "sig": "oY1xerYdMjwAzbDvpxqJzvP6MuaaM6ilwL-IVDrLnyjsTu13aIVSgg7LAr-4Hd80GI2S2aqGOU9DLI3n5V"
+      },
+      "expect": {
+        "ok": false
+      }
+    }
+  ]
+}
