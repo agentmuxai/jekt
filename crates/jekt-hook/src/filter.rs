@@ -410,6 +410,11 @@ impl Filter {
     /// A paste ended; `body` is what was pasted.
     fn finish_paste(&mut self, body: &[u8], sink: &mut Sink, verify: Verify<'_>) {
         let pasted = String::from_utf8_lossy(body).into_owned();
+        // An opener that arrives in a paste counts as one that was typed: where the harness put the paste is not
+        // known once the cursor has moved.
+        if pasted.chars().any(opens) {
+            self.suspicious = true;
+        }
         let from = self.held_from.take().unwrap_or(self.line.len());
         let masked = self.masked();
         // A form that was typed and has already gone on cannot be quoted: the paste is not applied either, so that

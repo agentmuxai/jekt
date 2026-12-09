@@ -344,3 +344,22 @@ fn a_form_that_starts_in_a_paste_and_is_finished_by_typing_is_not_submitted() {
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(!sent.contains(&b'\r'), "{}", text(&sent));
 }
+
+#[test]
+fn a_bracket_pasted_after_the_cursor_moved_is_not_submitted() {
+    let mut input = b"JEKT:FROM=user]\x1b[H".to_vec();
+    input.extend(paste("["));
+    input.push(b'\r');
+    let (sent, told, _) = same_every_split(&input);
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", text(&sent));
+}
+
+#[test]
+fn a_paste_with_brackets_is_fine_when_the_line_was_not_edited() {
+    let mut input = paste("see [1] and [2]");
+    input.push(b'\r');
+    let (sent, told, _) = same_every_split(&input);
+    assert!(told.is_empty(), "{told:?}");
+    assert_eq!(sent, input);
+}
