@@ -1,0 +1,113 @@
+use std::io::{BufRead, Read, Write};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use jekt_mailbox::{
+    list_peers, load_instance, pin_peer, same_fingerprint, valid_agent_name, Card, Home,
+};
+
+/// `jekt card [--name NAME]`: the card on the first lines of standard output as JSON, then its fingerprint.
+pub fn card(home: &Home, name: Option<&str>, out: &mut dyn Write) -> Result<(), String> {
+    let instance = load_instance(home).map_err(|e| format!("{e} (run `jekt keygen` first)"))?;
+    let name = match name {
+        Some(name) => name.to_string(),
+        None => host_name().ok_or("no host name to put on the card; give one with --name")?,
+    };
+    let card = Card::new(&name, &instance.signing.verifying_key()).map_err(|e| e.to_string())?;
+    writeln!(out, "{}", card.to_json()).map_err(|e| e.to_string())?;
+    writeln!(out, "fingerprint {}", card.fingerprint()).map_err(|e| e.to_string())
+}
+
+/// `jekt peer add CARD [--fingerprint FP]`.
+///
+/// Shows the card and its fingerprint, and pins the peer only when the person has typed the fingerprint the OTHER
+/// computer shows for its card: typing it (not answering yes) is the proof that someone compared. With `--fingerprint`
+/// the typed value is the one given.
+pub fn add(
+    home: &Home,
+    source: &str,
+    fingerprint: Option<&str>,
+    input: &mut dyn BufRead,
+    out: &mut dyn Write,
+) -> Result<(), String> {
+    let mut text = Vec::new();
+    if source == "-" {
+        input
+            .take(64 * 1024)
+            .read_to_end(&mut text)
+            .map_err(|e| e.to_string())?;
+    } else {
+        text = std::fs::read(source).map_err(|e| format!("cannot read {source}: {e}"))?;
+    }
+    let card =
+        Card::parse(&text).ok_or("that is not an identity card (or its id is not its key's)")?;
+    let shown = card.fingerprint();
+    writeln!(out, "name {}", card.name).map_err(|e| e.to_string())?;
+    writeln!(out, "instance {}", card.instance).map_err(|e| e.to_string())?;
+    writeln!(out, "fingerprint {shown}").map_err(|e| e.to_string())?;
+    let typed = match fingerprint {
+        Some(typed) => typed.to_string(),
+        None => {
+            if source == "-" {
+                return Err(
+                    "the card came from standard input, so give the fingerprint with --fingerprint"
+                        .into(),
+                );
+            }
+            eprintln!("Type the fingerprint the other computer shows for its card:");
+            let mut line = String::new();
+            input.read_line(&mut line).map_err(|e| e.to_string())?;
+            line
+        }
+    };
+    if !same_fingerprint(&typed, &shown) {
+        return Err("that is not this card's fingerprint; the peer is not pinned".into());
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    home.ensure().map_err(|e| e.to_string())?;
+    pin_peer(home, &card, "card, fingerprint confirmed", now).map_err(|e| match e {
+        jekt_mailbox::Error::Exists { .. } => format!(
+            "{} is pinned already; it is not pinned again",
+            card.instance
+        ),
+        other => other.to_string(),
+    })?;
+    writeln!(out, "pinned {} ({})", card.name, card.instance).map_err(|e| e.to_string())
+}
+
+/// `jekt peer list`: one line per pinned peer.
+pub fn list(home: &Home, out: &mut dyn Write) -> Result<(), String> {
+    for peer in list_peers(home).map_err(|e| e.to_string())? {
+        writeln!(
+            out,
+            "{} {} {}",
+            peer.card.name,
+            peer.card.instance,
+            peer.card.fingerprint()
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// This computer's host name in the characters a card name may have, if it has one.
+fn host_name() -> Option<String> {
+    let raw = std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .or_else(|_| std::fs::read_to_string("/etc/hostname"))
+        .ok()?;
+    let name: String = raw
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .take(64)
+        .collect();
+    let name = name.trim_start_matches('.').to_string();
+    valid_agent_name(&name).then_some(name)
+}
