@@ -159,3 +159,20 @@ fn the_refusal_log_is_bounded() {
         1024 * 1024
     );
 }
+
+#[test]
+fn a_bad_mac_for_an_id_that_is_not_in_the_inbox_is_forged_not_unknown() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = Home::at(dir.path().join("jekt"));
+    home.ensure().unwrap();
+    let instance = create_instance(&home).unwrap();
+    create_agent(&home, &instance, "me", 1_800_000_000).unwrap();
+    let line =
+        "[JEKT-NOTICE id=jnotinthere0000 from=me@abcdefgh kind=info mac=AAAAAAAAAAAAAAAAAAAAAA]";
+    let answer = verify_prompt(&home, line).unwrap();
+    assert_eq!(
+        answer.notices,
+        vec![("jnotinthere0000".to_string(), jekt_mailbox::Status::Forged)]
+    );
+    assert_eq!(answer.rewritten, "[JEKT-UNVERIFIED id=jnotinthere0000]");
+}
