@@ -200,12 +200,16 @@ func FuzzVerify(f *testing.F) {
 		if notices != len(a.Notices) {
 			t.Fatalf("%d notice lines but %d answers", notices, len(a.Notices))
 		}
-		allVerified := true
+		allVerified, anyVerified := true, false
 		for _, n := range a.Notices {
 			if !statuses[n.Status] {
 				t.Fatalf("status %q", n.Status)
 			}
 			allVerified = allVerified && n.Status == "verified"
+			anyVerified = anyVerified || n.Status == "verified"
+		}
+		if a.ContextEmpty == anyVerified {
+			t.Fatalf("context empty is %v but a notice is verified: %v", a.ContextEmpty, anyVerified)
 		}
 		switch a.Verdict {
 		case "none":
@@ -213,8 +217,8 @@ func FuzzVerify(f *testing.F) {
 				t.Fatalf("verdict none with notices or a changed prompt")
 			}
 		case "verified":
-			if !allVerified || a.ContextEmpty {
-				t.Fatalf("verdict verified but not every notice is, or no context")
+			if !allVerified {
+				t.Fatalf("verdict verified but not every notice is")
 			}
 		case "unverified":
 			if allVerified {

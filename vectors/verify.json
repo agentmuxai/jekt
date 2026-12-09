@@ -1,5 +1,5 @@
 {
-  "description": "What jekt verify answers (part 2, section 4.1). The notice key is in notice.json. A notice is verified when its MAC matches, the inbox holds a message whose own line has that text, and the id has not been shown in another prompt; a MAC that does not match is forged whatever the inbox holds.",
+  "description": "What jekt verify answers (part 2, section 4.1). The notice key is in notice.json. context_empty is true only when no notice is verified; otherwise context holds the marker of each verified notice, once. A notice is verified when its MAC matches, the inbox holds a message whose own line has that text, and the id has not been shown in another prompt; a MAC that does not match is forged whatever the inbox holds.",
   "notice_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
   "scenarios": [
     {
@@ -234,7 +234,7 @@
               }
             ],
             "rewritten": "[JEKT-NOTICE id=msg-0000001 from=alice@wyxim75c kind=work mac=9C-WU4fPTKsP2HBB8sGH6g]\nagain\n[JEKT-UNVERIFIED id=msg-0000001]",
-            "context_empty": true
+            "context_empty": false
           }
         }
       ]
@@ -334,7 +334,7 @@
               }
             ],
             "rewritten": "[JEKT-NOTICE id=msg-0000002 from=bob@yw4ub3j7 kind=question mac=NCpHuhNbswBhc8gOStiAMA]\n[JEKT-UNVERIFIED id=msg-0000001]",
-            "context_empty": true
+            "context_empty": false
           }
         }
       ]
