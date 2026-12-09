@@ -741,7 +741,10 @@ mod tests {
         wire["cert"] = json!({"anything": "the caller checks"});
         assert!(verify(&wire, &key(), &opts()).is_ok());
         wire["cert"] = json!(null);
-        assert!(verify(&wire, &key(), &opts()).is_ok(), "its content is not read here");
+        assert!(
+            verify(&wire, &key(), &opts()).is_ok(),
+            "its content is not read here"
+        );
         let mut two_more = signed(&envelope(NOW));
         two_more["cert"] = json!(1);
         two_more["other"] = json!(1);
@@ -752,7 +755,10 @@ mod tests {
             cert: Some(json!({"k": 1})),
         };
         assert_eq!(message.to_value()["cert"], json!({"k": 1}));
-        assert!(signed(&envelope(NOW)).get("cert").is_none(), "a signed message carries none until the caller adds one");
+        assert!(
+            signed(&envelope(NOW)).get("cert").is_none(),
+            "a signed message carries none until the caller adds one"
+        );
     }
 
     #[test]
