@@ -36,7 +36,10 @@ pub fn add(
             .read_to_end(&mut text)
             .map_err(|e| e.to_string())?;
     } else {
-        text = std::fs::read(source).map_err(|e| format!("cannot read {source}: {e}"))?;
+        let file = std::fs::File::open(source).map_err(|e| format!("cannot read {source}: {e}"))?;
+        file.take(64 * 1024)
+            .read_to_end(&mut text)
+            .map_err(|e| format!("cannot read {source}: {e}"))?;
     }
     let card =
         Card::parse(&text).ok_or("that is not an identity card (or its id is not its key's)")?;

@@ -228,3 +228,16 @@ fn a_message_file_that_is_a_link_a_pipe_or_too_big_is_refused() {
     // The listing still names all three, and nothing was read through the link.
     assert_eq!(mailbox.list().unwrap().len(), 3);
 }
+
+#[test]
+fn a_secret_file_over_a_megabyte_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("big");
+    jekt_mailbox::write_secret(&path, &vec![b'k'; 1024 * 1024 + 1]).unwrap();
+    assert!(matches!(
+        jekt_mailbox::read_secret(&path),
+        Err(jekt_mailbox::Error::TooLarge)
+    ));
+    jekt_mailbox::write_secret(&path, &vec![b'k'; 1024]).unwrap();
+    assert_eq!(jekt_mailbox::read_secret(&path).unwrap().len(), 1024);
+}
