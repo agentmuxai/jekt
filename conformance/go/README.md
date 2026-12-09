@@ -25,3 +25,12 @@ Left to the receiver's own state, so not in the vectors: certification chains (5
 - Time limits are inclusive: a `created` exactly `window` seconds old or exactly `skew` seconds ahead is accepted, and `expires == now` is expired.
 - The skew and window values come from the vector file (`skew_secs`, `window_secs`); the draft says only that v1's windows apply.
 - The values `tier` may take are v1's; this implementation accepts `info`, `coord` and `sensitive`.
+
+## Fuzz and property tests
+
+`fuzz_test.go` has one Go fuzz target for each parser and verifier: `FuzzCanonical` (parse, canonicalise, and check the canonical bytes parse back to the same value and are stable), `FuzzVerifyEnvelope`, `FuzzVerifyReceipt` and `FuzzCheckQuote` (nothing panics, and every refusal is a code the draft defines). Plain `go test` runs each over a seed corpus made of every input in `vectors/`. To fuzz one:
+
+```text
+cd conformance/go
+go test -run '^$' -fuzz '^FuzzCanonical$' -fuzztime 60s
+```
