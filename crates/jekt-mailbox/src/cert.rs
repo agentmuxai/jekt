@@ -38,15 +38,21 @@ impl Cert {
     }
 }
 
-fn signed_bytes(instance: &str, agent: &str, key: &str, public: &str, issued: i64) -> Vec<u8> {
+/// The bytes a certificate is signed over, or `None` when `issued` is beyond 2^53 - 1 (it has no canonical form).
+fn signed_bytes(
+    instance: &str,
+    agent: &str,
+    key: &str,
+    public: &str,
+    issued: i64,
+) -> Option<Vec<u8>> {
     let body = json!({ "instance": instance, "agent": agent, "key": key, "public": public, "issued": issued });
-    let canonical =
-        canonicalize(&body).expect("a certificate body is plain strings and one integer");
+    let canonical = canonicalize(&body).ok()?;
     let mut bytes = Vec::with_capacity(CERT_DOMAIN.len() + 1 + canonical.len());
     bytes.extend_from_slice(CERT_DOMAIN.as_bytes());
     bytes.push(b'\n');
     bytes.extend_from_slice(&canonical);
-    bytes
+    Some(bytes)
 }
 
 /// The certificate `instance_key` makes for `agent`, whose own public key is `agent_public`.
@@ -59,7 +65,10 @@ pub fn make_cert(
     let instance = instance_id(&instance_key.verifying_key().to_bytes());
     let key = key_id(agent_public);
     let public = b64url(agent_public);
-    let signature = instance_key.sign(&signed_bytes(&instance, agent, &key, &public, issued));
+    let signature = instance_key.sign(
+        &signed_bytes(&instance, agent, &key, &public, issued)
+            .expect("`issued` is a time in seconds, within 2^53 - 1"),
+    );
     Cert {
         instance,
         agent: agent.to_string(),
@@ -109,7 +118,7 @@ pub fn check_cert(
         &cert.key,
         &cert.public,
         cert.issued,
-    );
+    )?;
     instance_public
         .verify_strict(&bytes, &Signature::from_bytes(&sig_bytes))
         .ok()?;
@@ -152,6 +161,21 @@ mod tests {
             None,
             "another instance"
         );
+    }
+
+    #[test]
+    fn a_certificate_with_an_issue_time_beyond_2_to_the_53_does_not_check() {
+        let instance = key(1);
+        let agent_public = key(2).verifying_key().to_bytes();
+        let agent_key = key_id(&agent_public);
+        let mut value = make_cert(&instance, "builder", &agent_public, 100).to_value();
+        for beyond in [17_900_000_178_996_400_i64, i64::MAX, i64::MIN] {
+            value["issued"] = json!(beyond);
+            assert_eq!(
+                check_cert(&value, &instance.verifying_key(), "builder", &agent_key),
+                None
+            );
+        }
     }
 
     #[test]
