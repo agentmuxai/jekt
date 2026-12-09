@@ -1,0 +1,20 @@
+[package]
+name = "jekt-wrap"
+version = "0.0.0"
+description = "Runs a harness that has no hook in a pseudo-terminal and checks the Jekt notices in what is typed into it before the harness reads them."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "jekt-wrap"
+path = "src/main.rs"
+
+[dependencies]
+crossterm = { version = "0.28", default-features = false }
+jekt-hook = { path = "../jekt-hook" }
+portable-pty = "0.8"
+
+[dev-dependencies]
+tempfile = "3"
