@@ -459,10 +459,11 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
     let envelope_value = members.get("envelope").ok_or(Refusal::Malformed)?;
     let sig_value = members.get("sig").ok_or(Refusal::Malformed)?;
     let envelope_members = envelope_value.as_object().ok_or(Refusal::Malformed)?;
-    match envelope_members.get("v").and_then(Value::as_u64) {
-        Some(ENVELOPE_VERSION) => {}
-        Some(_) => return Err(Refusal::UnsupportedVersion),
-        None => return Err(Refusal::Malformed),
+    match envelope_members.get("v") {
+        Some(v) if v.as_u64() == Some(ENVELOPE_VERSION) => {}
+        // Any other integer, a negative one included, is a version this build does not implement.
+        Some(v) if v.is_u64() || v.is_i64() => return Err(Refusal::UnsupportedVersion),
+        _ => return Err(Refusal::Malformed),
     }
     let wire_sig: WireSignature =
         serde_json::from_value(sig_value.clone()).map_err(|_| Refusal::Malformed)?;
@@ -781,6 +782,24 @@ mod tests {
             verify(&v4, &key(), &opts()),
             Err(Refusal::UnsupportedVersion)
         );
+        for other in [json!(-1), json!(0), json!(3)] {
+            let mut wire = signed(&envelope(NOW));
+            wire["envelope"]["v"] = other.clone();
+            assert_eq!(
+                verify(&wire, &key(), &opts()),
+                Err(Refusal::UnsupportedVersion),
+                "{other}"
+            );
+        }
+        for not_an_integer in [json!("2"), json!(2.5), json!(null)] {
+            let mut wire = signed(&envelope(NOW));
+            wire["envelope"]["v"] = not_an_integer.clone();
+            assert_eq!(
+                verify(&wire, &key(), &opts()),
+                Err(Refusal::Malformed),
+                "{not_an_integer}"
+            );
+        }
     }
 
     #[test]
