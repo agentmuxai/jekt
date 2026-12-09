@@ -18,6 +18,7 @@ mod mailbox;
 mod message;
 mod peer;
 mod random;
+mod read;
 mod secret;
 
 pub use cert::{check_cert, make_cert, Cert, CERT_DOMAIN};
@@ -33,6 +34,7 @@ pub use message::{
 };
 pub use peer::{list_peers, pin_peer, same_fingerprint, Card, Peer};
 pub use random::random_bytes;
+pub use read::{render, safe_text, ReadError, Rendered};
 pub use secret::{create_secret, read_secret, write_secret};
 
 /// The most bytes of one message file this crate stores: the wire bound of `jekt-core` and the `amx-jekt-v2:` prefix.
