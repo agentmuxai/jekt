@@ -339,6 +339,7 @@ dependencies = [
  "clap",
  "jekt-core",
  "jekt-mailbox",
+ "serde_json",
  "tempfile",
 ]
 

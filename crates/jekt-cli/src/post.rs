@@ -91,7 +91,10 @@ pub fn send(
         && home.agents_dir().join(format!("{}.key", args.to)).is_file();
     if here {
         match jekt_mailbox::receive(home, sent.wire.as_bytes(), now) {
-            Ok(got) => eprintln!("jekt: received here, {}", describe(&got.chain)),
+            Ok(got) => {
+                eprintln!("jekt: received here, {}", describe(&got.chain));
+                announce_to_pane(home, &got.id, &got.sender);
+            }
             Err(refusal) => {
                 return Err(format!(
                     "the message was made and printed above, but this install refused it for its own agent: {}",
@@ -117,9 +120,24 @@ pub fn receive(
     };
     match jekt_mailbox::receive(home, &bytes, clock()) {
         Ok(got) => {
-            writeln!(out, "received {} {}", got.id, describe(&got.chain)).map_err(|e| e.to_string())
+            writeln!(out, "received {} {}", got.id, describe(&got.chain))
+                .map_err(|e| e.to_string())?;
+            announce_to_pane(home, &got.id, &got.sender);
+            Ok(())
         }
         Err(refusal) => Err(format!("refused {}", refusal.code())),
+    }
+}
+
+/// Type the notice for a stored message into the recipient's tmux pane, when its target file names one. The message is
+/// stored either way: a pane that cannot be reached is said on standard error and is not a failure.
+fn announce_to_pane(home: &Home, id: &str, sender: &str) {
+    match crate::notify::announce(home, &format!("{id}@{sender}")) {
+        Ok(crate::notify::Announced::Typed(where_)) => {
+            eprintln!("jekt: typed the notice for {id} into {where_}")
+        }
+        Ok(crate::notify::Announced::Mailbox) => {}
+        Err(why) => eprintln!("jekt: the message is stored, but its notice was not typed: {why}"),
     }
 }
 
