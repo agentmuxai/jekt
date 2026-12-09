@@ -335,6 +335,10 @@ func (p *parser) number() (Value, error) {
 	if neg {
 		digits = digits[1:]
 	}
+	if neg && len(digits) == 1 && digits[0] == '0' {
+		// "-0" is a minus sign on zero, which has no integer of its own: refused until the draft says otherwise.
+		return nil, fail("negative_zero")
+	}
 	if len(digits) > 16 {
 		return nil, fail("integer_out_of_range")
 	}

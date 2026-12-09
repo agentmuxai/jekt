@@ -1,0 +1,13 @@
+# Receiver hooks
+
+A Jekt message that reaches an agent through a terminal pane is text, and text typed into a pane looks exactly like the person typing. So the receiving side has to check every Jekt notice before the agent acts on it. A hook does that: the harness runs it before it shows a prompt to the agent, it asks `jekt verify` about each notice line in the prompt, and it adds what it learned to the prompt or blocks the prompt. The rules are in part 2 of the Jekt v2 draft, section 4.
+
+| Harness | Adapter | State |
+|---|---|---|
+| Claude Code | [claude-code/](claude-code/) (`jekt-hook claude-code`) | first version |
+| Codex | not yet | planned |
+| A harness with no hook | a generic wrapper | planned |
+
+A harness with no hook is not unprotected, only less protected: the command that types a notice into its pane labels it `[JEKT-UNVERIFIED-TRANSPORT`, and the instruction file the command installs tells the agent what that means.
+
+The hook code is the `jekt-hook` crate (`crates/jekt-hook`). It depends on one thing from the rest of Jekt: the `jekt verify` contract (a prompt on standard input, one JSON object on standard output, exit status 0 when it answered).
