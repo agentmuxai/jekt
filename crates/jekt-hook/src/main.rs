@@ -14,10 +14,12 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use jekt_hook::verifier::{Answer, Failure, Runner};
-use jekt_hook::{claude, codex, gemini, guard, pi};
+use jekt_hook::{claude, codex, gemini, guard, hermes, pi};
 
-/// The most of the harness's input that is read.
+/// The most of a harness's input that is read, unless it says otherwise.
 const MAX_INPUT: u64 = 8 * 1024 * 1024;
+/// Hermes sends the whole conversation with each turn, so it may send much more.
+const MAX_HERMES_INPUT: u64 = 64 * 1024 * 1024;
 
 /// A harness's answer to its input: `None` when it has nothing to say.
 type Respond = fn(&[u8], &dyn Fn(&str) -> Result<Answer, Failure>) -> Option<String>;
@@ -26,15 +28,17 @@ type Respond = fn(&[u8], &dyn Fn(&str) -> Result<Answer, Failure>) -> Option<Str
 struct Harness {
     respond: Respond,
     fail_closed: fn(&str) -> String,
+    max_input: u64,
 }
 
 fn run(harness: &Harness) {
-    let (respond, fail_closed) = (harness.respond, harness.fail_closed);
+    let (respond, fail_closed, max_input) =
+        (harness.respond, harness.fail_closed, harness.max_input);
     let work = move || {
         let mut input = Vec::new();
-        match std::io::stdin().take(MAX_INPUT + 1).read_to_end(&mut input) {
+        match std::io::stdin().take(max_input + 1).read_to_end(&mut input) {
             Err(_) => Some(fail_closed("its input could not be read")),
-            Ok(_) if input.len() as u64 > MAX_INPUT => Some(fail_closed("its input was too large")),
+            Ok(_) if input.len() as u64 > max_input => Some(fail_closed("its input was too large")),
             Ok(_) => {
                 let runner = Runner::from_env();
                 respond(&input, &|prompt| runner.run(prompt))
@@ -57,22 +61,31 @@ fn main() -> ExitCode {
         Some("claude-code") => Harness {
             respond: claude::respond,
             fail_closed: claude::fail_closed,
+            max_input: MAX_INPUT,
         },
         Some("codex") => Harness {
             respond: codex::respond,
             fail_closed: codex::fail_closed,
+            max_input: MAX_INPUT,
         },
         Some("gemini") => Harness {
             respond: gemini::respond,
             fail_closed: gemini::fail_closed,
+            max_input: MAX_INPUT,
+        },
+        Some("hermes") => Harness {
+            respond: hermes::respond,
+            fail_closed: hermes::fail_closed,
+            max_input: MAX_HERMES_INPUT,
         },
         Some("pi") => Harness {
             respond: pi::respond,
             fail_closed: pi::fail_closed,
+            max_input: MAX_INPUT,
         },
         _ => {
             eprintln!(
-                "usage: jekt-hook claude-code | codex | gemini | pi   (reads the harness's hook input on standard input)"
+                "usage: jekt-hook claude-code | codex | gemini | hermes | pi   (reads the harness's hook input on standard input)"
             );
             return ExitCode::from(64);
         }

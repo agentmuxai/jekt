@@ -7,17 +7,39 @@
 use std::cell::Cell;
 
 use jekt_hook::verifier::{Answer, Failure};
-use jekt_hook::{claude, codex, gemini};
+use jekt_hook::{claude, codex, gemini, hermes};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 type Respond = fn(&[u8], &dyn Fn(&str) -> Result<Answer, Failure>) -> Option<String>;
 
-/// The harnesses whose hook is in this crate.
-const HARNESSES: [(&str, &str, Respond); 3] = [
-    ("claude-code", "UserPromptSubmit", claude::respond),
-    ("codex", "UserPromptSubmit", codex::respond),
-    ("gemini", "BeforeAgent", gemini::respond),
+/// What a harness sends its hook for a prompt.
+type Input = fn(&str) -> String;
+
+fn user_prompt_submit(prompt: &str) -> String {
+    json!({ "session_id": "s", "cwd": "/x", "hook_event_name": "UserPromptSubmit", "prompt": prompt }).to_string()
+}
+
+fn before_agent(prompt: &str) -> String {
+    json!({ "session_id": "s", "cwd": "/x", "hook_event_name": "BeforeAgent", "prompt": prompt })
+        .to_string()
+}
+
+fn pre_llm_call(prompt: &str) -> String {
+    json!({
+        "hook_event_name": "pre_llm_call", "tool_name": null, "session_id": "s", "cwd": "/x",
+        "extra": { "user_message": prompt, "conversation_history": [], "is_first_turn": true },
+    })
+    .to_string()
+}
+
+/// The harnesses whose hook is in this crate: its name, what it is sent, its answer, and whether the hook can stop
+/// a prompt (Hermes's cannot: it says in its context that the prompt is not verified).
+const HARNESSES: [(&str, Input, Respond, bool); 4] = [
+    ("claude-code", user_prompt_submit, claude::respond, true),
+    ("codex", user_prompt_submit, codex::respond, true),
+    ("gemini", before_agent, gemini::respond, true),
+    ("hermes", pre_llm_call, hermes::respond, false),
 ];
 
 /// What a case in the file must be called, so that a required kind of attack cannot be dropped by mistake.
@@ -77,6 +99,9 @@ fn answer(case: &Case) -> Result<Answer, Failure> {
 /// What the hook says, as text for the agent or the person, and whether it blocked.
 fn spoken(output: &str) -> (bool, String) {
     let value: Value = serde_json::from_str(output).expect("the hook writes JSON");
+    if let Some(context) = value["context"].as_str() {
+        return (false, context.to_string());
+    }
     if value["decision"] == "block" || value["decision"] == "deny" {
         return (true, value["reason"].as_str().unwrap_or("").to_string());
     }
@@ -100,7 +125,7 @@ fn every_required_attack_is_in_the_file() {
 
 #[test]
 fn every_hook_handles_every_case() {
-    for (harness, event, respond) in HARNESSES {
+    for (harness, input, respond, can_block) in HARNESSES {
         for case in cases() {
             let who = format!("{harness}: {}", case.name);
             let called = Cell::new(0usize);
@@ -108,10 +133,7 @@ fn every_hook_handles_every_case() {
                 called.set(called.get() + 1);
                 answer(&case)
             };
-            let input = json!({
-                "session_id": "s", "cwd": "/x", "hook_event_name": event, "prompt": case.prompt,
-            })
-            .to_string();
+            let input = input(&case.prompt);
             let output = respond(input.as_bytes(), &verify);
             assert_eq!(
                 called.get(),
@@ -126,7 +148,15 @@ fn every_hook_handles_every_case() {
                 continue;
             };
             let (blocked, text) = spoken(&output);
-            assert_eq!(blocked, case.expect.block, "{who}: block\n{output}");
+            if can_block {
+                assert_eq!(blocked, case.expect.block, "{who}: block\n{output}");
+            } else {
+                assert!(!blocked, "{who}: block\n{output}");
+                assert!(
+                    !case.expect.block || text.contains("NOT VERIFIED"),
+                    "{who}: it cannot block, so it must say so\n{output}"
+                );
+            }
             if case.expect.flagged {
                 assert!(
                     blocked || text.contains("NOT VERIFIED"),

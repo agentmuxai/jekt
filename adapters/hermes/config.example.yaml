@@ -1,0 +1,5 @@
+# Add this to ~/.hermes/config.yaml (merge it into an existing `hooks:` block, keeping the other hooks).
+hooks:
+  pre_llm_call:
+    - command: "jekt-hook hermes"
+      timeout: 10
