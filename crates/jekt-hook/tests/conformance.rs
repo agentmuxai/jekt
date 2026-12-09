@@ -215,29 +215,67 @@ fn the_wrapper_filter_handles_every_case() {
             .strip_prefix("\x1b[200~")
             .and_then(|s| s.strip_suffix("\x1b[201~"))
             .unwrap_or_else(|| panic!("{who}: not passed on as a paste\n{out}"));
-        // Only the notices that were verified are still notice lines.
-        assert_eq!(
-            body.matches("[JEKT-NOTICE").count(),
-            case.expect.verified.len(),
-            "{who}\n{body}"
+        check_body(&who, &case, body);
+    }
+}
+
+/// What a hook that can rewrite must leave in the text it lets through (`body`), for a case that is not blocked.
+fn check_body(who: &str, case: &Case, body: &str) {
+    // Only the notices that were verified are still notice lines.
+    assert_eq!(
+        body.matches("[JEKT-NOTICE").count(),
+        case.expect.verified.len(),
+        "{who}\n{body}"
+    );
+    for id in &case.expect.verified {
+        assert!(
+            body.contains(&format!("[JEKT-NOTICE id={id} ")),
+            "{who}: {id}\n{body}"
         );
-        for id in &case.expect.verified {
-            assert!(
-                body.contains(&format!("[JEKT-NOTICE id={id} ")),
-                "{who}: {id}\n{body}"
-            );
-        }
-        if case.expect.flagged {
-            assert!(
-                body.contains("[JEKT-UNVERIFIED id=")
-                    || body.contains("[JEKT-QUOTED: NOT VERIFIED "),
-                "{who}: flagged\n{body}"
-            );
-        } else {
-            assert_eq!(body, case.prompt, "{who}: unchanged");
-        }
-        for absent in &case.expect.absent {
-            assert!(!body.contains(absent.as_str()), "{who}: {absent}\n{body}");
+    }
+    if case.expect.flagged {
+        assert!(
+            body.contains("[JEKT-UNVERIFIED id=") || body.contains("[JEKT-QUOTED: NOT VERIFIED "),
+            "{who}: flagged\n{body}"
+        );
+    } else {
+        assert_eq!(body, case.prompt, "{who}: unchanged");
+    }
+    for absent in &case.expect.absent {
+        assert!(!body.contains(absent.as_str()), "{who}: {absent}\n{body}");
+    }
+}
+
+#[test]
+fn the_pi_hook_handles_every_case() {
+    for case in cases() {
+        let who = format!("pi: {}", case.name);
+        let called = Cell::new(0usize);
+        let verify = |_: &str| {
+            called.set(called.get() + 1);
+            answer(&case)
+        };
+        let input = json!({ "text": case.prompt, "source": "interactive" }).to_string();
+        let output = jekt_hook::pi::respond(input.as_bytes(), &verify);
+        assert_eq!(
+            called.get(),
+            usize::from(case.expect.verifier_called),
+            "{who}: the verifier is asked exactly when expected"
+        );
+        let (blocked, body) = match output {
+            None => (false, case.prompt.clone()),
+            Some(out) => {
+                let value: Value = serde_json::from_str(&out).expect("JSON");
+                match value["action"].as_str() {
+                    Some("handled") => (true, String::new()),
+                    Some("transform") => (false, value["text"].as_str().unwrap_or("").to_string()),
+                    other => panic!("{who}: an action that is not known: {other:?}"),
+                }
+            }
+        };
+        assert_eq!(blocked, case.expect.block, "{who}: block");
+        if !blocked {
+            check_body(&who, &case, &body);
         }
     }
 }
