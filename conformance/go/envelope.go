@@ -175,10 +175,10 @@ func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (st
 		return "", fail("malformed")
 	}
 
-	// Step 2: sig.key is from.key.
+	// Step 2: sig.key is from.key, and names the key this receiver holds for the sender.
 	from, _ := asObject(env.M["from"])
 	fromKey, _ := str(from, "key")
-	if sigKey != fromKey {
+	if sigKey != fromKey || sigKey != KeyID(pub) {
 		return "", fail("signature_invalid")
 	}
 
