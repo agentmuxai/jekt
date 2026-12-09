@@ -54,7 +54,7 @@ func HashOf(signed []byte) string {
 	return B64(h[:])
 }
 
-var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "body", "files", "quote", "crit"}
+var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "body", "files", "quote", "crit"}
 
 // Tiers are the values `tier` may take. The draft says only that a receiver
 // takes `sensitive` from the sender; the rest are v1's.

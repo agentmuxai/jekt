@@ -89,6 +89,7 @@ An envelope is one JSON object. All fields are inside the signature. Numbers are
 | `task` | string | no | An opaque reference, 1 to 64 characters (Unicode scalar values, not bytes) with no control character (a task number, for example) |
 | `thread` | string | no | A message id naming the first message of a conversation |
 | `in_reply_to` | string | no | The `id` of the message this one answers |
+| `receipt` | boolean | no | `true` when the sender's machine takes receipts for this message (7.4); left out otherwise. A receiver that does not know the field ignores it |
 | `body` | object | yes | `{ "text": string }` in this draft. A later part adds a sealed form; a receiver that does not know a body form MUST refuse the message |
 | `files` | array | no | The manifest entries v1 defines for attached files |
 | `quote` | object | no | An attested quote (section 8) |
@@ -179,7 +180,7 @@ The rules below are enforced where the message is **made**, so they hold whateve
 
 ### 7.4 Receipts
 
-The receiving machine answers each message that reaches it with a **receipt**, one JSON object signed by the machine's instance key:
+The receiving machine answers a message whose envelope has `receipt: true` with a **receipt**, one JSON object signed by the machine's instance key:
 
 ```json
 { "receipt": { "v": 2, "msg": "<id>", "env": "<base64url SHA-256 of the signed bytes>", "state": "accepted", "reason": null, "at": 1790000000, "by": "<instance id>" },
@@ -193,7 +194,7 @@ with the domain prefix `amx-jekt-v2-receipt` and the same canonicalisation. `sta
 - `refused`: it was not accepted; `reason` is one code from section 9;
 - `expired`: it was accepted and expired before delivery.
 
-A message has at most one terminal receipt (`delivered`, `refused` or `expired`), after at most one `accepted`. A sender's machine verifies each receipt against the receiving instance's key, checks that `env` is the hash of the message it sent, and shows the latest state to the sending agent; a receipt that does not verify, or names a message the machine did not send, is dropped without effect.
+A sender MUST set `receipt: true` only when its machine takes receipts and checks them as below; a receiving machine MUST NOT send a receipt for a message whose envelope does not say so, so a machine that does not take receipts never gets one. A message has at most one terminal receipt (`delivered`, `refused` or `expired`), after at most one `accepted`. A sender's machine verifies each receipt against the receiving instance's key, checks that `env` is the hash of the message it sent, and shows the latest state to the sending agent; a receipt that does not verify, or names a message the machine did not send, is dropped without effect.
 
 A receipt's fields are bounded: `v` is 2; `msg` is 8 to 64 bytes (a message id, which is ASCII); `env` is unpadded base64url that decodes to exactly 32 bytes (a SHA-256 hash); `at` is an integer of 0 or more; `state` is one of the four above; and `reason` is a code from section 9 when `state` is `refused` and `null` otherwise. A receipt that fails any of these is malformed.
 
