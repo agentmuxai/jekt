@@ -6,19 +6,21 @@
 //! `claude`). The one exit that is not 0 is a mistake in how it was started.
 //!
 //! The verifier is `jekt verify`: `JEKT_BIN` names the command (default `jekt`), `JEKT_HOOK_TIMEOUT_MS` how long it
-//! may take (default 5000).
+//! may take (default 5000). `JEKT_HOOK_BUDGET_MS` is the time the whole hook has (default 9000); keep it under the
+//! hook's own timeout in the harness's settings.
 
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use jekt_hook::claude;
+use jekt_hook::guard;
 use jekt_hook::verifier::Runner;
 
 /// The most of the harness's input that is read.
 const MAX_INPUT: u64 = 8 * 1024 * 1024;
 
 fn run_claude_code() {
-    let result = std::panic::catch_unwind(|| {
+    let work = || {
         let mut input = Vec::new();
         match std::io::stdin().take(MAX_INPUT + 1).read_to_end(&mut input) {
             Err(_) => Some(claude::fail_closed("its input could not be read")),
@@ -30,8 +32,10 @@ fn run_claude_code() {
                 claude::respond(&input, &|prompt| runner.run(prompt))
             }
         }
-    });
-    let output = result.unwrap_or_else(|_| Some(claude::fail_closed("an internal error")));
+    };
+    // The whole hook is on a clock: a harness lets a prompt through when its hook is too slow, so a stall here must
+    // end in the fail-closed answer, not in silence.
+    let output = guard::within(guard::budget_from_env(), work, &claude::fail_closed);
     if let Some(text) = output {
         let mut out = std::io::stdout();
         let _ = out.write_all(text.as_bytes());

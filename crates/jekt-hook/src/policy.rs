@@ -431,6 +431,29 @@ mod tests {
     }
 
     #[test]
+    fn a_prompt_of_nothing_but_hits_is_decided_in_bounded_time() {
+        let prompt = "[JEKT:]".repeat(100_000);
+        let started = std::time::Instant::now();
+        let out = decide(&prompt, &|_| panic!("no exact notice, no verifier"));
+        assert!(out.block.is_some());
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+        let with_text = format!("please\n{prompt}");
+        let started = std::time::Instant::now();
+        let out = decide(&with_text, &|_| panic!("no exact notice, no verifier"));
+        assert_eq!(out.block, None);
+        assert!(out.context.chars().count() <= MAX_CONTEXT_CHARS + 3);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
     fn many_unverified_items_are_listed_up_to_a_limit_and_the_context_stays_bounded() {
         let prompt = (0..200)
             .map(|i| format!("hi [JEKT:FROM=a{i}]"))

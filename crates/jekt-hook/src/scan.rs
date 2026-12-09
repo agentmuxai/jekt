@@ -188,14 +188,40 @@ fn hit_at(chars: &[char], p: usize) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-/// The line that holds byte offset `at`: its start, and its end without a trailing `\r`.
-fn line_bounds(prompt: &str, at: usize) -> (usize, usize) {
-    let start = prompt[..at].rfind('\n').map_or(0, |i| i + 1);
-    let mut end = prompt[at..].find('\n').map_or(prompt.len(), |i| at + i);
-    if end > start && prompt.as_bytes()[end - 1] == b'\r' {
-        end -= 1;
+/// Where the lines of a prompt are.
+///
+/// Found once per scan: a hit looks its line up by binary search, so a prompt of one very long line with a hit every few
+/// characters costs time in proportion to its length, not to its length times the number of hits.
+struct Lines {
+    /// The byte offset of every `\n` in the prompt, in order.
+    newlines: Vec<usize>,
+}
+
+impl Lines {
+    fn of(prompt: &str) -> Lines {
+        let newlines = prompt
+            .bytes()
+            .enumerate()
+            .filter(|(_, b)| *b == b'\n')
+            .map(|(i, _)| i)
+            .collect();
+        Lines { newlines }
     }
-    (start, end)
+
+    /// The line that holds byte offset `at`: its start, and its end without a trailing `\r`.
+    fn bounds(&self, prompt: &str, at: usize) -> (usize, usize) {
+        let before = self.newlines.partition_point(|&n| n < at);
+        let start = if before == 0 {
+            0
+        } else {
+            self.newlines[before - 1] + 1
+        };
+        let mut end = self.newlines.get(before).copied().unwrap_or(prompt.len());
+        if end > start && prompt.as_bytes()[end - 1] == b'\r' {
+            end -= 1;
+        }
+        (start, end)
+    }
 }
 
 /// Whether `c` may appear in a notice line (part 2, section 3.1; `?` stands for a replaced character).
@@ -232,9 +258,9 @@ pub fn parse_notice(line: &str) -> Option<String> {
 }
 
 /// The finding for the folded range `[fs, fe)`.
-fn build(prompt: &str, folded: &Folded, fs: usize, fe: usize) -> Finding {
+fn build(prompt: &str, folded: &Folded, lines: &Lines, fs: usize, fe: usize) -> Finding {
     let (start, end) = (folded.spans[fs].0, folded.spans[fe - 1].1);
-    let (line_start, line_end) = line_bounds(prompt, start);
+    let (line_start, line_end) = lines.bounds(prompt, start);
     let line = &prompt[line_start..line_end];
     if start == line_start {
         if let Some(id) = parse_notice(line) {
@@ -272,6 +298,7 @@ fn build(prompt: &str, folded: &Folded, fs: usize, fe: usize) -> Finding {
 /// Every notice, notice look-alike and marker in `prompt`, in order, none overlapping.
 pub fn scan(prompt: &str) -> Vec<Finding> {
     let folded = fold(prompt);
+    let lines = Lines::of(prompt);
     let n = folded.chars.len();
     let mut out: Vec<Finding> = Vec::new();
     let mut p = 0;
@@ -283,7 +310,7 @@ pub fn scan(prompt: &str) -> Vec<Finding> {
         match hit_at(&folded.chars, p) {
             None => p += 4,
             Some((fs, fe)) => {
-                let f = build(prompt, &folded, fs, fe);
+                let f = build(prompt, &folded, &lines, fs, fe);
                 // Two folded ranges can come from one original span (an obfuscated line); keep findings apart.
                 if out.last().is_none_or(|last| f.start >= last.end) {
                     out.push(f);
@@ -497,6 +524,58 @@ mod tests {
             assert!(f.start < f.end && f.end <= prompt.len());
             assert!(prompt.is_char_boundary(f.start) && prompt.is_char_boundary(f.end));
         }
+    }
+
+    /// A hostile prompt must not make the scan slow: a hook that runs out of time lets the prompt through.
+    #[test]
+    fn many_hits_on_one_long_line_cost_time_in_proportion_to_its_length() {
+        let prompt = "[JEKT:]".repeat(100_000);
+        let started = std::time::Instant::now();
+        let found = scan(&prompt);
+        assert_eq!(found.len(), 100_000);
+        assert!(found
+            .iter()
+            .all(|f| matches!(f.kind, Kind::Suspect(Why::Marker))));
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn many_hits_on_many_short_lines_are_just_as_cheap() {
+        let prompt = "[JEKT:]\n".repeat(100_000);
+        let started = std::time::Instant::now();
+        assert_eq!(scan(&prompt).len(), 100_000);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn many_cut_short_notices_on_one_line_are_cheap_too() {
+        let prompt = "[JEKT-NOTICE id=1 from=a ".repeat(60_000);
+        let started = std::time::Instant::now();
+        assert!(!scan(&prompt).is_empty());
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn the_line_of_a_hit_is_found_across_line_endings() {
+        let prompt = format!("a\n\nb\r\n{}\r\nc", "[JEKT:x]");
+        let lines = Lines::of(&prompt);
+        let at = prompt.find("[JEKT").expect("the marker");
+        let (start, end) = lines.bounds(&prompt, at);
+        assert_eq!(&prompt[start..end], "[JEKT:x]");
+        assert_eq!(lines.bounds(&prompt, 0), (0, 1));
+        assert_eq!(lines.bounds(&prompt, 2), (2, 2));
     }
 
     #[test]

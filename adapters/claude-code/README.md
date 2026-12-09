@@ -30,5 +30,6 @@ Only an exact notice line at the start of a line is ever sent to `jekt verify`, 
 |---|---|---|
 | `JEKT_BIN` | the command that answers `verify` | `jekt` |
 | `JEKT_HOOK_TIMEOUT_MS` | how long `jekt verify` may take, 100 to 25000 | 5000 |
+| `JEKT_HOOK_BUDGET_MS` | how long the whole hook may take (reading, scanning, verifying), 500 to 28000 | 9000 |
 
-Keep the timeout below the hook's own `timeout` in the settings file, so `jekt-hook` answers before Claude Code gives up on it.
+Keep the budget below the hook's own `timeout` in the settings file (the example sets 10 seconds), so `jekt-hook` answers for itself before Claude Code gives up on it. If the budget runs out, `jekt-hook` exits 0 with the "not verified" context. The scan is linear in the size of the prompt, so a long prompt full of look-alike notices cannot use the budget up.
