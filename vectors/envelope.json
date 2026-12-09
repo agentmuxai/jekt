@@ -2014,6 +2014,78 @@
       }
     },
     {
+      "name": "version_positive_beyond_range",
+      "description": "a version of 9007199254740993, beyond 2^53 - 1: not an integer the protocol has",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 9007199254740993,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "version_negative_beyond_range",
+      "description": "a version of -9007199254740993, beyond 2^53 - 1: not an integer the protocol has",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": -9007199254740993,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "CmuUjFtH9tuR2GD3k5_FZe1-f_B2qki0FsD2DNJNtcbWw3wGs6Q0hgL7GsExce8P0DM8XiJdIdYSslhuS0B6Dw"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
       "name": "id_with_space_bad_signature",
       "description": "an id with a character outside the set AND an envelope altered after signing: the signature is checked first",
       "verifying_key": "agent",

@@ -293,6 +293,12 @@ def envelope_documents():
     version_text = base_envelope()
     version_text["v"] = "2"
     refused("version_not_an_integer", "a version that is not an integer", wire(version_text), "malformed")
+    # A version beyond +/- (2^53 - 1) is not an integer this protocol has: malformed, not unsupported_version. The
+    # envelope cannot be canonicalised, so the signature is one made over another message; it is never reached.
+    for label, big in [("positive", MAX_SAFE + 2), ("negative", -(MAX_SAFE + 2))]:
+        beyond = copy.deepcopy(wire(good))
+        beyond["envelope"]["v"] = big
+        refused(f"version_{label}_beyond_range", f"a version of {big}, beyond 2^53 - 1: not an integer the protocol has", beyond, "malformed")
     refused("id_with_space_bad_signature", "an id with a character outside the set AND an envelope altered after signing: the signature is checked first", damaged(base_envelope(id="msg 0000001"), created=NOW - 1), "signature_invalid")
     for label, cert in [("null", None), ("number", 7), ("string", "AAAA"), ("array", [])]:
         refused(f"cert_{label}", f"a cert member that is a {label}, not an object", dict(wire(good), cert=cert), "malformed")
