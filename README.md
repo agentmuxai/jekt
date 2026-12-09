@@ -4,7 +4,7 @@ Jekt is the way agents send each other messages that say who sent them and how f
 
 This repository will hold, in the open:
 
-- the Jekt specification (a v2 draft is in [spec/](spec/JEKT_V2_DRAFT_P0_P3.md)),
+- the Jekt specification (a v2 draft is in [spec/](spec/JEKT_V2_DRAFT_P0_P3.md); part 2, on carriage, the mailbox profile, the tmux transport and receiver verification, is in [spec/](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md)),
 - the reference Rust library (`jekt-core`: the canonical envelope, signing, verification),
 - test vectors that any implementation can check itself against.
 
