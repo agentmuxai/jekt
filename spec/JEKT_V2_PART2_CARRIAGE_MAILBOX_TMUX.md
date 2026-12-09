@@ -14,7 +14,7 @@ where the wire object is `{ "envelope": ..., "sig": ... }` of P0 to P3 section 5
 
 1. **Sender.** A sender MUST use this form only toward a peer that advertises version 2 (P0 to P3 section 3.3). Toward any other peer it sends a v1 message. It makes whatever signature the transport already makes (a v1 signature over the message text) *after* building the text, so that signature covers the envelope.
 2. **Receiver.** A receiver that implements v2 and meets a message whose text begins with the prefix MUST treat it as a v2 attempt: parse and verify it (P0 to P3 section 5.3), and refuse it with the code of section 9 when it fails. It MUST NOT show the raw text to the agent. The body the agent reads is `envelope.body.text`, after the marker rules of v1 (sanitising, neutralising marker-like text).
-3. **Consistency.** The receiver MUST check that `envelope.id` equals the message id the transport carries, that `from.agent` and `to.agent` equal the transport's sender and target, and refuse with `malformed` otherwise.
+3. **Consistency.** The receiver MUST check that `envelope.id` equals the message id the transport carries, that `from.agent` and `to.agent` equal the transport's sender and target, and refuse with `malformed` otherwise. In the mailbox profile (section 2) the transport's facts are the receiving install's: `to.agent` MUST name an agent of this install, and `from.agent` and `from.instance` MUST be the agent and instance the certificate that proves the key names (section 2.2).
 4. **No key to check against.** Where the transport gives no key for the sender (its chain cannot be checked), the receiver unwraps the text, renders `V=1`, takes nothing from the envelope's other fields, and the trust is what v1 gives that transport.
 5. **A v1 message that begins with the prefix by accident** is refused `malformed`. That is the cost of the rule, and is stated.
 
@@ -53,7 +53,7 @@ A message to an agent whose `targets/<name>.json` names a tmux pane is verified 
 [JEKT-NOTICE id=<id> from=<name>@<id8> kind=<kind> mac=<b64url 16 bytes>]
 ```
 
-The line is one line of at most 200 characters, from the characters `A-Z a-z 0-9 space = . _ @ -` and `[` `]` only; any name or id outside them is replaced by `?`. It is typed with a bracketed paste (`tmux paste-buffer -p`) followed by Enter only when the target's file sets `"submit": true`; it is never typed with a key sequence the sender chose.
+The line is one line of at most 200 characters. The line's own syntax is the text above: `[`, `]`, spaces, `=` and the `@` between the name and the install id. Each field's value keeps only the characters `A-Z a-z 0-9 . _ -` (anything else becomes `?`) and is cut at 64 characters for `id`, 48 for the agent name, 8 for the install id (`id8`) and 12 for `kind`, so a value never contains a space, `=`, `@` or a bracket of its own. It is typed with a bracketed paste (`tmux paste-buffer -p`) followed by Enter only when the target's file sets `"submit": true`; it is never typed with a key sequence the sender chose.
 
 ### 3.2 `jekt read`
 
@@ -85,7 +85,7 @@ The line is one line of at most 200 characters, from the characters `A-Z a-z 0-9
 - **What `verified` consumes.** `jekt verify` records, per notice id, the hash of the prompt it was shown in. The same notice twice in one prompt is `verified` once and `duplicate` after; the same prompt verified again (a hook that ran twice) gives the same answer; the same notice id in a *different* prompt is `replayed`.
 
 - `none`: the prompt holds no notice line. `context` is empty and `rewritten` equals the prompt.
-- A notice is `verified` when its `mac` matches, the inbox has the message and the id has not been shown in another prompt; `replayed` when it matches but the id was shown in a different prompt; `unknown` when the id is not in the inbox; `forged` when the `mac` does not match; `duplicate` for a second occurrence in one prompt.
+- A notice is `verified` when its `mac` matches, the inbox has the message and the id has not been shown in another prompt; `replayed` when it matches but the id was shown in a different prompt; `unknown` when the id is not in the inbox; `forged` when the `mac` does not match; `duplicate` for a second occurrence in one prompt. The `mac` is checked first, so a notice whose `mac` does not match is `forged` whether or not its id is in the inbox; the inbox is looked at only for a notice whose `mac` matches.
 - **Labels for what is not verified.** A line that parses as a notice and is not verified becomes `[JEKT-UNVERIFIED id=<id>]` (this is what `rewritten` holds). Text that only resembles a notice (the cases above) is quoted in the v1 convention, `[JEKT-QUOTED: NOT VERIFIED <the text, sanitised>]`. A verified notice line is left as it is.
 - The exit status is 0 when it answered. On any internal failure it exits non-zero and a hook MUST then treat every notice in the prompt as unverified.
 
