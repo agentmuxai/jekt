@@ -369,6 +369,7 @@ version = "0.0.0"
 dependencies = [
  "ed25519-dalek",
  "jekt-core",
+ "libc",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",

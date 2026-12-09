@@ -43,8 +43,14 @@ pub fn read_secret(path: &Path) -> Result<Vec<u8>, Error> {
         });
     }
     check_mode(path, meta.mode(), 0o077)?;
+    if meta.len() > MAX_SECRET_BYTES {
+        return Err(Error::TooLarge);
+    }
     fs::read(path).map_err(io("reading", path))
 }
+
+/// The most a secret or small profile file (a key, a certificate, a peer, a target) can hold.
+const MAX_SECRET_BYTES: u64 = 1024 * 1024;
 
 /// Make a secret file that is not there yet: like [`write_secret`], but an existing file is [`Error::Exists`] and is
 /// left as it is (the new file is linked into place, which fails rather than replaces).

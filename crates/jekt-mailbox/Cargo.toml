@@ -12,6 +12,7 @@ jekt-core = { path = "../jekt-core" }
 ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
 serde_json = "1"
 sha2 = "0.10"
+libc = "0.2"
 unicode-normalization = "0.1"
 
 [dev-dependencies]

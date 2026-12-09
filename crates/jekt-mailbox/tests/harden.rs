@@ -176,3 +176,68 @@ fn a_bad_mac_for_an_id_that_is_not_in_the_inbox_is_forged_not_unknown() {
     );
     assert_eq!(answer.rewritten, "[JEKT-UNVERIFIED id=jnotinthere0000]");
 }
+
+/// A message file that is a link, a pipe or too big is an error and never read through, waited for or held in memory.
+#[test]
+fn a_message_file_that_is_a_link_a_pipe_or_too_big_is_refused() {
+    use std::os::unix::fs::symlink;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let dir = tempfile::tempdir().unwrap();
+    let home = Home::at(dir.path().join("jekt"));
+    home.ensure().unwrap();
+    let mailbox = Mailbox::of(&home);
+    let mut keep = Vec::new();
+    for (n, id) in ["j00000001", "j00000002", "j00000003"]
+        .into_iter()
+        .enumerate()
+    {
+        mailbox
+            .deliver(1_800_000_000 + n as i64, id, "abcdef01", b"{}")
+            .unwrap();
+        keep.push(mailbox.find(id).unwrap().unwrap().path);
+    }
+    // 1: replaced by a link to a file elsewhere.
+    let secret = dir.path().join("elsewhere");
+    std::fs::write(&secret, b"not a message").unwrap();
+    std::fs::remove_file(&keep[0]).unwrap();
+    symlink(&secret, &keep[0]).unwrap();
+    assert!(mailbox.bytes("j00000001").is_err());
+    // 2: replaced by a pipe: this must return, not wait for a writer.
+    std::fs::remove_file(&keep[1]).unwrap();
+    let status = std::process::Command::new("mkfifo")
+        .arg(&keep[1])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let (tx, rx) = mpsc::channel();
+    let reader = mailbox.clone();
+    std::thread::spawn(move || tx.send(reader.bytes("j00000002").is_err()).unwrap());
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(10)),
+        Ok(true),
+        "a pipe in the inbox hangs the reader"
+    );
+    // 3: bigger than a message can be.
+    std::fs::write(&keep[2], vec![b'x'; jekt_mailbox::MAX_MESSAGE_BYTES + 1]).unwrap();
+    assert!(matches!(
+        mailbox.bytes("j00000003"),
+        Err(jekt_mailbox::Error::TooLarge)
+    ));
+    // The listing still names all three, and nothing was read through the link.
+    assert_eq!(mailbox.list().unwrap().len(), 3);
+}
+
+#[test]
+fn a_secret_file_over_a_megabyte_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("big");
+    jekt_mailbox::write_secret(&path, &vec![b'k'; 1024 * 1024 + 1]).unwrap();
+    assert!(matches!(
+        jekt_mailbox::read_secret(&path),
+        Err(jekt_mailbox::Error::TooLarge)
+    ));
+    jekt_mailbox::write_secret(&path, &vec![b'k'; 1024]).unwrap();
+    assert_eq!(jekt_mailbox::read_secret(&path).unwrap().len(), 1024);
+}
