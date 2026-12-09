@@ -100,7 +100,7 @@ An envelope is one JSON object. All fields are inside the signature. Numbers are
 - `thread` and `in_reply_to`, where present, have the form of `id`.
 - `created` is 0 or more. `expires` is later than `created`, and `reply_by` is later than `created` (7.1, 7.3).
 - `task`, where present, is not empty (and at most 64 characters, as above).
-- Each entry of `files` has a `name` of 1 to 255 characters and a `sha256` of 1 to 128 characters, neither with a control character.
+- Each entry of `files` has a `name` of 1 to 255 characters and a `sha256` of 1 to 128 characters, neither with a control character, and a `size` that is an integer of 0 or more.
 - `crit` is an array of strings, each a field name this specification defines (naming `crit` itself is allowed); a name it does not define is `unsupported_critical`.
 
 A receiver MUST ignore a field it does not know unless the field's name is in `crit`, and MUST refuse the message if it is. A name in `crit` is understood when it is one of the field names of this table, `crit` itself and the required fields included (naming a required field changes nothing, since a receiver already needs it). A sender MUST NOT put a name in `crit` that its own machine does not implement.
