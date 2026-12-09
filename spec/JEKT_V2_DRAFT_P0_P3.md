@@ -186,7 +186,7 @@ with the domain prefix `amx-jekt-v2-receipt` and the same canonicalisation. `sta
 
 A message has at most one terminal receipt (`delivered`, `refused` or `expired`), after at most one `accepted`. A sender's machine verifies each receipt against the receiving instance's key, checks that `env` is the hash of the message it sent, and shows the latest state to the sending agent; a receipt that does not verify, or names a message the machine did not send, is dropped without effect.
 
-A receipt's fields are bounded: `v` is 2; `msg` is 8 to 64 characters (a message id); `env` is unpadded base64url that decodes to exactly 32 bytes (a SHA-256 hash); `at` is an integer of 0 or more; `state` is one of the four above; and `reason` is a code from section 9 when `state` is `refused` and `null` otherwise. A receipt that fails any of these is malformed.
+A receipt's fields are bounded: `v` is 2; `msg` is 8 to 64 bytes (a message id, which is ASCII); `env` is unpadded base64url that decodes to exactly 32 bytes (a SHA-256 hash); `at` is an integer of 0 or more; `state` is one of the four above; and `reason` is a code from section 9 when `state` is `refused` and `null` otherwise. A receipt that fails any of these is malformed.
 
 When more than one check would fail, a sender's machine reports the first of: the shape (including the bounds above), then `by` and the signature against the receiving instance's key, then that `msg` and `env` name the message it sent. A malformed receipt is therefore reported as malformed even when its signature is also wrong.
 
