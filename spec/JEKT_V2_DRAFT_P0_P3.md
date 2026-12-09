@@ -186,7 +186,9 @@ with the domain prefix `amx-jekt-v2-receipt` and the same canonicalisation. `sta
 
 A message has at most one terminal receipt (`delivered`, `refused` or `expired`), after at most one `accepted`. A sender's machine verifies each receipt against the receiving instance's key, checks that `env` is the hash of the message it sent, and shows the latest state to the sending agent; a receipt that does not verify, or names a message the machine did not send, is dropped without effect.
 
-When more than one check would fail, a sender's machine reports the first of: the shape, then `by` and the signature against the receiving instance's key, then that `msg` and `env` name the message it sent.
+A receipt's fields are bounded: `v` is 2; `msg` is 8 to 64 characters (a message id); `env` is unpadded base64url that decodes to exactly 32 bytes (a SHA-256 hash); `at` is an integer of 0 or more; `state` is one of the four above; and `reason` is a code from section 9 when `state` is `refused` and `null` otherwise. A receipt that fails any of these is malformed.
+
+When more than one check would fail, a sender's machine reports the first of: the shape (including the bounds above), then `by` and the signature against the receiving instance's key, then that `msg` and `env` name the message it sent. A malformed receipt is therefore reported as malformed even when its signature is also wrong.
 
 **A hop MUST pass receipts and MUST NOT answer for the receiving machine.** What a hop says on its own (for example, that it took the message) is not a receipt and MUST NOT be presented to the sending agent as `accepted` or `delivered`; the sender's result reads "taken by <hop>, not confirmed by the receiver" until a receipt arrives. A name that exists nowhere is answered `refused` with `unknown_recipient` when the receiving machine is reachable, and never as "unconfirmed".
 
