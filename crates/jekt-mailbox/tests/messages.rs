@@ -407,3 +407,69 @@ fn a_message_cannot_be_made_by_an_agent_that_does_not_exist_or_with_a_bad_name()
     assert_eq!(fs::read_dir(a.home.outbox_dir()).unwrap().count(), 0);
     assert!(CARRIAGE_PREFIX.ends_with(':'));
 }
+
+#[test]
+fn two_senders_that_chose_the_same_id_both_arrive_and_neither_blocks_the_other() {
+    let b = install("bravo", &["reviewer"]);
+    let (a, c) = (
+        install("alpha", &["builder"]),
+        install("charlie", &["builder"]),
+    );
+    // Neither sender is pinned here, so the signatures are not checked and ids can be set by hand, as another
+    // implementation with counter-style ids would have them.
+    let mut wires = Vec::new();
+    for (who, text) in [(&a, "from alpha"), (&c, "from charlie")] {
+        let sent = send(&who.home, "builder", &draft("reviewer", text), NOW).unwrap();
+        let mut wire: Value = serde_json::from_str(&sent.wire).unwrap();
+        wire["envelope"]["id"] = Value::from("counter-0001");
+        wires.push(wire.to_string());
+    }
+    let first = receive(&b.home, wires[0].as_bytes(), NOW).unwrap();
+    let second = receive(&b.home, wires[1].as_bytes(), NOW).unwrap();
+    assert_ne!(first.sender, second.sender);
+    assert_eq!(Mailbox::of(&b.home).list().unwrap().len(), 2);
+    assert_eq!(
+        receive(&b.home, wires[0].as_bytes(), NOW).unwrap_err(),
+        Refusal::Replayed
+    );
+    assert!(
+        Mailbox::of(&b.home).bytes("counter-0001").is_err(),
+        "a bare id is ambiguous now"
+    );
+    let by_sender = Mailbox::of(&b.home)
+        .bytes(&format!("counter-0001@{}", second.sender))
+        .unwrap();
+    assert!(String::from_utf8_lossy(&by_sender).contains("from charlie"));
+}
+
+#[test]
+fn a_stored_message_without_its_mark_and_a_mark_without_its_message_both_refuse_a_retransmission() {
+    let (a, b) = (
+        install("alpha", &["builder"]),
+        install("bravo", &["reviewer"]),
+    );
+    pair(&a, &b);
+    let sent = send(&a.home, "builder", &draft("reviewer", "twice"), NOW).unwrap();
+    receive(&b.home, sent.wire.as_bytes(), NOW).unwrap();
+    let marks: Vec<_> = fs::read_dir(b.home.receipts_dir().join("seen"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(marks.len(), 1, "the delivery left its mark");
+    // A crash between storing and marking leaves the message and no mark: the inbox refuses the repeat.
+    fs::remove_file(&marks[0]).unwrap();
+    assert_eq!(
+        receive(&b.home, sent.wire.as_bytes(), NOW).unwrap_err(),
+        Refusal::Replayed
+    );
+    assert_eq!(Mailbox::of(&b.home).list().unwrap().len(), 1);
+    // A message taken out of the inbox later leaves its mark, which refuses the repeat.
+    let sent2 = send(&a.home, "builder", &draft("reviewer", "taken out"), NOW + 1).unwrap();
+    receive(&b.home, sent2.wire.as_bytes(), NOW + 1).unwrap();
+    let stored = Mailbox::of(&b.home).find(&sent2.id).unwrap().unwrap();
+    fs::remove_file(stored.path).unwrap();
+    assert_eq!(
+        receive(&b.home, sent2.wire.as_bytes(), NOW + 1).unwrap_err(),
+        Refusal::Replayed
+    );
+}

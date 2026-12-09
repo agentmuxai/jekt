@@ -182,6 +182,8 @@ pub enum Chain {
 #[derive(Clone, Debug)]
 pub struct Received {
     pub id: String,
+    /// The sender's token in the inbox; `<id>@<sender>` names this message when another sender used the same id.
+    pub sender: String,
     pub from_agent: String,
     pub from_instance: String,
     pub created: i64,
@@ -282,9 +284,12 @@ fn receive_checked(home: &Home, input: &[u8], now: i64) -> Result<Received, Refu
         return Err(Refusal::UnknownRecipient);
     }
     let chain = classify(home, &wire)?;
-    // The id is marked seen before it is stored, by an exclusive create, so two copies arriving together give one winner.
+    // Replay is per sender: the same id from another install or agent is another message. The inbox refuses a repeat of
+    // an id from one sender while the message is in it; the mark in `receipts/seen/` is what remembers it after the
+    // message has been taken out. The mark is looked at first and made last, so a crash between storing and marking
+    // loses nothing: a retransmission is then refused by the inbox, and one that arrives before the store is stored.
+    let sender = sender_token(&envelope.from.instance, &envelope.from.agent);
     let seen = home.receipts_dir().join("seen");
-    make_seen_dir(&seen)?;
     let mark = seen.join(sha256_b64url(
         format!(
             "{}\n{}\n{}",
@@ -292,26 +297,35 @@ fn receive_checked(home: &Home, input: &[u8], now: i64) -> Result<Received, Refu
         )
         .as_bytes(),
     ));
-    match create_secret(&mark, envelope.created.to_string().as_bytes()) {
-        Ok(()) => {}
-        Err(Error::Exists { .. }) => return Err(Refusal::Replayed),
-        Err(_) => return Err(Refusal::Malformed),
+    if mark.exists() {
+        return Err(Refusal::Replayed);
     }
-    let stored = Mailbox::of(home).deliver(envelope.created, &envelope.id, bytes);
-    if let Err(e) = stored {
-        let _ = fs::remove_file(&mark);
-        return Err(match e {
+    Mailbox::of(home)
+        .deliver(envelope.created, &envelope.id, &sender, bytes)
+        .map_err(|e| match e {
             Error::Duplicate => Refusal::Replayed,
             _ => Refusal::Malformed,
-        });
+        })?;
+    // Best effort: the message is stored, and the inbox alone refuses a repeat until it is taken out.
+    if make_seen_dir(&seen).is_ok() {
+        let _ = create_secret(&mark, envelope.created.to_string().as_bytes());
     }
     Ok(Received {
         id: envelope.id,
+        sender,
         from_agent: envelope.from.agent,
         from_instance: envelope.from.instance,
         created: envelope.created,
         chain,
     })
+}
+
+/// The token that tells one sender from another in the inbox: eight hex digits of the SHA-256 of its install id and
+/// agent name.
+pub fn sender_token(instance: &str, agent: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("{instance}\n{agent}").as_bytes());
+    digest[..4].iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The body must be `{ "text": <string> }`: another form is one this build does not implement.

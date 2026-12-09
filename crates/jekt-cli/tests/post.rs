@@ -15,12 +15,8 @@ fn jekt(home: &Path, args: &[&str], stdin: Option<&str>) -> Output {
         .spawn()
         .unwrap();
     if let Some(text) = stdin {
-        child
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(text.as_bytes())
-            .unwrap();
+        // The command may exit before it reads (a refusal): a broken pipe here is not a failure of the test.
+        let _ = child.stdin.as_mut().unwrap().write_all(text.as_bytes());
     }
     drop(child.stdin.take());
     child.wait_with_output().unwrap()
@@ -282,4 +278,90 @@ fn receive_refuses_what_is_not_a_message_and_a_file_that_is_not_there() {
     assert!(std::fs::read_to_string(b.join("log/refusals.log"))
         .unwrap()
         .contains("malformed"));
+}
+
+#[test]
+fn a_file_or_input_over_the_bound_is_a_size_error_and_not_a_cut_off_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = install(dir.path(), "a", "builder");
+    let big = dir.path().join("big.txt");
+    std::fs::write(&big, vec![b'x'; 1024 * 1024 + 64]).unwrap();
+    let body = jekt(
+        &a,
+        &[
+            "send",
+            "--from",
+            "builder",
+            "--to",
+            "nobody",
+            "--body-file",
+            big.to_str().unwrap(),
+        ],
+        None,
+    );
+    assert!(
+        err(&body).contains("larger than"),
+        "{}",
+        String::from_utf8_lossy(&body.stderr)
+    );
+    let received = jekt(&a, &["receive", big.to_str().unwrap()], None);
+    assert!(
+        err(&received).contains("larger than"),
+        "{}",
+        String::from_utf8_lossy(&received.stderr)
+    );
+    let piped = jekt(&a, &["receive"], Some(&"y".repeat(1024 * 1024 + 64)));
+    assert!(err(&piped).contains("larger than"));
+    // Multi-byte characters at the cut do not turn a size error into a "not UTF-8" one.
+    let wide = "\u{20ac}".repeat(400_000);
+    let cut = jekt(
+        &a,
+        &[
+            "send",
+            "--from",
+            "builder",
+            "--to",
+            "nobody",
+            "--body-file",
+            "-",
+        ],
+        Some(&wide),
+    );
+    assert!(
+        err(&cut).contains("larger than"),
+        "{}",
+        String::from_utf8_lossy(&cut.stderr)
+    );
+    assert_eq!(std::fs::read_dir(a.join("outbox")).unwrap().count(), 0);
+}
+
+#[test]
+fn a_recipient_name_that_is_a_path_is_never_looked_for_among_this_installs_agents() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = install(dir.path(), "a", "builder");
+    // A file that a path-like name would reach from agents/: `agents/../instance.key` is `identity/instance.key`.
+    let out = jekt(
+        &a,
+        &[
+            "send",
+            "--from",
+            "builder",
+            "--to",
+            "../instance",
+            "--body",
+            "probe",
+        ],
+        None,
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("received here"));
+    assert_eq!(std::fs::read_dir(a.join("inbox/new")).unwrap().count(), 0);
+    assert!(
+        std::fs::read_to_string(a.join("log/refusals.log")).is_err(),
+        "nothing was tried locally, so nothing was refused"
+    );
 }

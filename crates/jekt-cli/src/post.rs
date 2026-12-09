@@ -2,7 +2,7 @@ use std::io::{BufRead, Read, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jekt_core::envelope::{Kind, Priority, Reply, Tier};
-use jekt_mailbox::{list_peers, load_instance, Chain, Draft, Home};
+use jekt_mailbox::{list_peers, load_instance, valid_agent_name, Chain, Draft, Home};
 
 /// What `jekt send` was told, as the command line gives it.
 #[derive(clap::Args)]
@@ -84,14 +84,17 @@ pub fn send(
     let sent = jekt_mailbox::send(home, &args.from, &draft, now).map_err(|e| e.to_string())?;
     writeln!(out, "{}", sent.carriage_text()).map_err(|e| e.to_string())?;
     eprintln!("jekt: made {} from {}", sent.id, args.from);
-    let here =
-        args.to_peer.is_none() && home.agents_dir().join(format!("{}.key", args.to)).is_file();
+    // The name goes into a path, so it is checked as an agent name first: a recipient name that is not one is never an
+    // agent of this install.
+    let here = args.to_peer.is_none()
+        && valid_agent_name(&args.to)
+        && home.agents_dir().join(format!("{}.key", args.to)).is_file();
     if here {
         match jekt_mailbox::receive(home, sent.wire.as_bytes(), now) {
             Ok(got) => eprintln!("jekt: received here, {}", describe(&got.chain)),
             Err(refusal) => {
                 return Err(format!(
-                    "made, but this install refused it: {}",
+                    "the message was made and printed above, but this install refused it for its own agent: {}",
                     refusal.code()
                 ))
             }
@@ -109,8 +112,8 @@ pub fn receive(
 ) -> Result<(), String> {
     load_instance(home).map_err(|e| format!("{e} (run `jekt keygen` first)"))?;
     let bytes = match file {
-        None | Some("-") => read_bytes(input)?,
-        Some(path) => std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))?,
+        None => read_input("-", input)?,
+        Some(path) => read_input(path, input)?,
     };
     match jekt_mailbox::receive(home, &bytes, clock()) {
         Ok(got) => {
@@ -134,22 +137,30 @@ fn clock() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-fn read_bytes(input: &mut dyn BufRead) -> Result<Vec<u8>, String> {
+/// All of `source`, up to the bound of one message; more than that is an error and not a cut-off text.
+fn read_capped(source: &mut dyn Read, what: &str) -> Result<Vec<u8>, String> {
+    let limit = jekt_mailbox::MAX_MESSAGE_BYTES;
     let mut bytes = Vec::new();
-    input
-        .take(jekt_mailbox::MAX_MESSAGE_BYTES as u64 + 1)
+    source
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("cannot read {what}: {e}"))?;
+    if bytes.len() > limit {
+        return Err(format!("{what} is larger than {limit} bytes"));
+    }
     Ok(bytes)
 }
 
+fn read_input(path: &str, input: &mut dyn BufRead) -> Result<Vec<u8>, String> {
+    if path == "-" {
+        return read_capped(input, "standard input");
+    }
+    let mut file = std::fs::File::open(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    read_capped(&mut file, path)
+}
+
 fn read_text(path: &str, input: &mut dyn BufRead) -> Result<String, String> {
-    let bytes = if path == "-" {
-        read_bytes(input)?
-    } else {
-        std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))?
-    };
-    String::from_utf8(bytes).map_err(|_| format!("{path} is not UTF-8 text"))
+    String::from_utf8(read_input(path, input)?).map_err(|_| format!("{path} is not UTF-8 text"))
 }
 
 fn parse_kind(text: &str) -> Result<Kind, String> {
