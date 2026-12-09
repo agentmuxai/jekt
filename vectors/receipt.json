@@ -1,0 +1,456 @@
+{
+  "description": "Receipts (draft 7.4).",
+  "keys": {
+    "agent": {
+      "seed_byte": 1,
+      "public_key_b64url": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4"
+    },
+    "other_agent": {
+      "seed_byte": 2,
+      "public_key_b64url": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+      "key_id": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc"
+    },
+    "sender_instance": {
+      "seed_byte": 3,
+      "public_key_b64url": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+      "key_id": "ti6Gf6LzOv5i1daxZC4WIdVDMHhGsqV7iX5xCRm3Zwk",
+      "instance_id": "wyxim75c6m5p4ywv22ywilqwee"
+    },
+    "receiver_instance": {
+      "seed_byte": 4,
+      "public_key_b64url": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+      "key_id": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+      "instance_id": "yw4ub3j7mxbzdfs55auv7rosl4"
+    }
+  },
+  "sign_cases": [
+    {
+      "name": "accepted",
+      "description": "a accepted receipt",
+      "signing_key": "receiver_instance",
+      "receipt": {
+        "v": 2,
+        "msg": "msg-0000001",
+        "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+        "state": "accepted",
+        "reason": null,
+        "at": 1790000005,
+        "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+      },
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2-receipt\n{\"at\":1790000005,\"by\":\"yw4ub3j7mxbzdfs55auv7rosl4\",\"env\":\"RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ\",\"msg\":\"msg-0000001\",\"reason\":null,\"state\":\"accepted\",\"v\":2}",
+        "wire": {
+          "receipt": {
+            "v": 2,
+            "msg": "msg-0000001",
+            "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+            "state": "accepted",
+            "reason": null,
+            "at": 1790000005,
+            "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+            "sig": "Yf7KYHJkSNBMV5iMokETc3Xj6mAH-TolJfXA5RD6yBwMSTBaJInz-yDtlj5aDAthPUg9GuE1gUd4A6wE28bgBg"
+          }
+        }
+      }
+    },
+    {
+      "name": "delivered",
+      "description": "a delivered receipt",
+      "signing_key": "receiver_instance",
+      "receipt": {
+        "v": 2,
+        "msg": "msg-0000001",
+        "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+        "state": "delivered",
+        "reason": null,
+        "at": 1790000005,
+        "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+      },
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2-receipt\n{\"at\":1790000005,\"by\":\"yw4ub3j7mxbzdfs55auv7rosl4\",\"env\":\"RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ\",\"msg\":\"msg-0000001\",\"reason\":null,\"state\":\"delivered\",\"v\":2}",
+        "wire": {
+          "receipt": {
+            "v": 2,
+            "msg": "msg-0000001",
+            "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+            "state": "delivered",
+            "reason": null,
+            "at": 1790000005,
+            "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+            "sig": "2TQYn_oLXTfrueoWb0ehU_Z-0feyvSumVLCuz9cTK_Ghea49eJWES98Jshu5hRwP6u8CkDpDfWz8G2_dP2KfDg"
+          }
+        }
+      }
+    },
+    {
+      "name": "expired",
+      "description": "a expired receipt",
+      "signing_key": "receiver_instance",
+      "receipt": {
+        "v": 2,
+        "msg": "msg-0000001",
+        "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+        "state": "expired",
+        "reason": null,
+        "at": 1790000005,
+        "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+      },
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2-receipt\n{\"at\":1790000005,\"by\":\"yw4ub3j7mxbzdfs55auv7rosl4\",\"env\":\"RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ\",\"msg\":\"msg-0000001\",\"reason\":null,\"state\":\"expired\",\"v\":2}",
+        "wire": {
+          "receipt": {
+            "v": 2,
+            "msg": "msg-0000001",
+            "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+            "state": "expired",
+            "reason": null,
+            "at": 1790000005,
+            "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+            "sig": "Rino0X_8M5LLv-QRFbHzqTmEAO_lMyVSQ-_7Gw8cNNY1VYakxL3oz9_igv1OeqbvTzJ32zD1hmMyxwhQ-4fUBQ"
+          }
+        }
+      }
+    },
+    {
+      "name": "refused_not_permitted",
+      "description": "a refused receipt with reason not_permitted",
+      "signing_key": "receiver_instance",
+      "receipt": {
+        "v": 2,
+        "msg": "msg-0000001",
+        "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+        "state": "refused",
+        "reason": "not_permitted",
+        "at": 1790000005,
+        "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+      },
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2-receipt\n{\"at\":1790000005,\"by\":\"yw4ub3j7mxbzdfs55auv7rosl4\",\"env\":\"RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ\",\"msg\":\"msg-0000001\",\"reason\":\"not_permitted\",\"state\":\"refused\",\"v\":2}",
+        "wire": {
+          "receipt": {
+            "v": 2,
+            "msg": "msg-0000001",
+            "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+            "state": "refused",
+            "reason": "not_permitted",
+            "at": 1790000005,
+            "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+            "sig": "G667vxlwe8_hXtRxgtQuQgBlG5kOk0TJ4scFkCFrNw3E6JK__pmEDETaJmw6r3na0mt5MLiD4IyBDQWVUPndAQ"
+          }
+        }
+      }
+    },
+    {
+      "name": "refused_unknown_recipient",
+      "description": "a refused receipt with reason unknown_recipient",
+      "signing_key": "receiver_instance",
+      "receipt": {
+        "v": 2,
+        "msg": "msg-0000001",
+        "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+        "state": "refused",
+        "reason": "unknown_recipient",
+        "at": 1790000005,
+        "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+      },
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2-receipt\n{\"at\":1790000005,\"by\":\"yw4ub3j7mxbzdfs55auv7rosl4\",\"env\":\"RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ\",\"msg\":\"msg-0000001\",\"reason\":\"unknown_recipient\",\"state\":\"refused\",\"v\":2}",
+        "wire": {
+          "receipt": {
+            "v": 2,
+            "msg": "msg-0000001",
+            "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+            "state": "refused",
+            "reason": "unknown_recipient",
+            "at": 1790000005,
+            "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+            "sig": "3A3Ovd4hZ5C63radmUTGBbwLSp2rwqFXTipXhs4CVoOjS_TglgR8jflaylW1ceaEBls73RQ4xKzlZ2Ab1pXfAA"
+          }
+        }
+      }
+    }
+  ],
+  "verify_cases": [
+    {
+      "name": "valid",
+      "description": "a delivered receipt for the message sent",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "2TQYn_oLXTfrueoWb0ehU_Z-0feyvSumVLCuz9cTK_Ghea49eJWES98Jshu5hRwP6u8CkDpDfWz8G2_dP2KfDg"
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "wrong_instance",
+      "description": "verified under another instance's key",
+      "verifying_key": "sender_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "2TQYn_oLXTfrueoWb0ehU_Z-0feyvSumVLCuz9cTK_Ghea49eJWES98Jshu5hRwP6u8CkDpDfWz8G2_dP2KfDg"
+        }
+      },
+      "expect": {
+        "error": "signature_invalid"
+      }
+    },
+    {
+      "name": "state_altered",
+      "description": "the state changed after signing",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "accepted",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "2TQYn_oLXTfrueoWb0ehU_Z-0feyvSumVLCuz9cTK_Ghea49eJWES98Jshu5hRwP6u8CkDpDfWz8G2_dP2KfDg"
+        }
+      },
+      "expect": {
+        "error": "signature_invalid"
+      }
+    },
+    {
+      "name": "other_message_id",
+      "description": "it answers another message than the one sent",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000002",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "2TQYn_oLXTfrueoWb0ehU_Z-0feyvSumVLCuz9cTK_Ghea49eJWES98Jshu5hRwP6u8CkDpDfWz8G2_dP2KfDg"
+        }
+      },
+      "expect": {
+        "error": "wrong_message"
+      }
+    },
+    {
+      "name": "other_message_hash",
+      "description": "it names another envelope hash than the one sent",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "2TQYn_oLXTfrueoWb0ehU_Z-0feyvSumVLCuz9cTK_Ghea49eJWES98Jshu5hRwP6u8CkDpDfWz8G2_dP2KfDg"
+        }
+      },
+      "expect": {
+        "error": "wrong_message"
+      }
+    },
+    {
+      "name": "envelope_domain",
+      "description": "signed with the envelope domain",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "-_sNtRFtO1H9sUGEl0hnSpApOeGNeYXRLUbtlbiYPjEMh6F327rMwQ44blYjBiYQJlamzVf47egWrsFTv6BHDw"
+        }
+      },
+      "expect": {
+        "error": "signature_invalid"
+      }
+    },
+    {
+      "name": "reason_without_refusal",
+      "description": "a delivered receipt that carries a reason",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "delivered",
+          "reason": "replayed",
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "NUqoRiOEwxkQGlY0f1fsrerpG0ZkJdybDTW9vO6_2re29jEhMQwjMjGEKpa7HwFvL1Jp33-G5Dp1JsJIb8N9Aw"
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "refusal_without_reason",
+      "description": "a refused receipt that carries none",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "refused",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "oBF1-QvBMQ4WQ3cQCMup8MlrXRui9DtoU6WuOmSck5lBLZCZTkuS0f_qywn6N6K1XBVldot3S6rRiGxOlIlvAA"
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "refusal_unknown_code",
+      "description": "a refusal code outside the list",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "refused",
+          "reason": "because",
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "Sr9wPDGMEyM_MghIlsicUlcAYBbO-Xf9GIsJDrMlmlSZD2PrDsUDQ7bqSUWYX0qvEMM_7D-I7oEa0v5wB1WnCQ"
+        }
+      },
+      "expect": {
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "by_not_the_signer",
+      "description": "by names an instance other than the signing key's",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-0000001",
+      "sent_hash": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-0000001",
+          "env": "RDF5qMYynEjU2WjigrQtA9CFKE-oRM6Uekunc_cI2CQ",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "wyxim75c6m5p4ywv22ywilqwee"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "_pW-u248lPbs810xY7AJFBkDUqRopj85RNfmNwCpoBcCRSItIqYAkLB6TkDC0mAhlr6cXBrURrnaYA2IhHgpDg"
+        }
+      },
+      "expect": {
+        "error": "signature_invalid"
+      }
+    }
+  ]
+}
