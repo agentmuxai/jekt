@@ -137,12 +137,6 @@ fn put_in_inbox(home: &Home, entry: &Value) {
         .unwrap();
 }
 
-/// Scenarios whose `context_empty` the vectors have wrong: a prompt with one verified notice and one that is not has the
-/// verified notice's marker in `context` (part 2, section 4.1), and these two expect it empty. The vectors are being
-/// corrected; remove this list when they are.
-const CONTEXT_EXPECTATION_UNDER_CORRECTION: [&str; 2] =
-    ["duplicate_in_one_prompt", "two_notices_one_forged"];
-
 fn status_name(status: Status) -> &'static str {
     status.as_str()
 }
@@ -183,28 +177,10 @@ fn verify_vectors() {
             if answer.rewritten != text(expect, "rewritten") {
                 failures.push(format!("rewritten {at}: {}", answer.rewritten));
             }
-            if answer.context.is_empty() != expect["context_empty"].as_bool().unwrap()
-                && !CONTEXT_EXPECTATION_UNDER_CORRECTION.contains(&name)
-            {
+            if answer.context.is_empty() != expect["context_empty"].as_bool().unwrap() {
                 failures.push(format!("context {at}: empty={}", answer.context.is_empty()));
             }
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
-    // Meanwhile the spec's reading is what this crate does: the verified notice's marker is in `context`.
-    for name in CONTEXT_EXPECTATION_UNDER_CORRECTION {
-        let scenario = doc["scenarios"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|s| text(s, "name") == name)
-            .unwrap();
-        let (_dir, home) = install(&["bob"]);
-        write_secret(&home.identity_dir().join("notice.key"), &key).unwrap();
-        for entry in scenario["inbox"].as_array().unwrap() {
-            put_in_inbox(&home, entry);
-        }
-        let answer = verify_prompt(&home, text(&scenario["steps"][0], "prompt")).unwrap();
-        assert!(answer.context.contains("[JEKT:V=2 "), "{name}");
-    }
 }
