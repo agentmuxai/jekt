@@ -14,7 +14,7 @@ pub fn write_secret(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     };
     let dir = path.parent().ok_or_else(bad)?;
     let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(bad)?;
-    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let tmp = dir.join(format!(".{name}.{}.tmp", unique()));
     let result = (|| {
         let mut file = OpenOptions::new()
             .write(true)
@@ -54,7 +54,7 @@ pub fn create_secret(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     };
     let dir = path.parent().ok_or_else(bad)?;
     let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(bad)?;
-    let tmp = dir.join(format!(".{name}.{}.new", std::process::id()));
+    let tmp = dir.join(format!(".{name}.{}.new", unique()));
     let result = (|| {
         let mut file = OpenOptions::new()
             .write(true)
@@ -90,4 +90,16 @@ pub(crate) fn lock_dir(dir: &Path) -> Result<std::fs::File, Error> {
         .map_err(io("opening", &path))?;
     file.lock().map_err(io("locking", &path))?;
     Ok(file)
+}
+
+/// A string no other call in this process, and no other process alive now, has made: the process id and a counter. A
+/// temporary file named with only the process id is shared by the threads of one process.
+pub(crate) fn unique() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "{}-{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    )
 }
