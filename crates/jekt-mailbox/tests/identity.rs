@@ -178,3 +178,77 @@ fn create_secret_leaves_an_existing_file_alone_and_no_temp_file_behind() {
         "{names:?}"
     );
 }
+
+#[test]
+fn a_run_that_died_before_the_key_is_redone_whole_and_a_repeat_writes_nothing() {
+    let (_guard, home) = made_home();
+    // What a run that died after the notice key and the public file, before the key, leaves behind.
+    fs::write(home.identity_dir().join("notice.key"), [5u8; 32]).unwrap();
+    fs::write(home.identity_dir().join("instance.pub"), "stale").unwrap();
+    let made = create_instance(&home).unwrap();
+    assert_eq!(load_instance(&home).unwrap().instance_id, made.instance_id);
+    assert_ne!(
+        load_notice_key(&home).unwrap(),
+        [5u8; 32],
+        "the leftover notice key was replaced"
+    );
+    let public = fs::read_to_string(home.identity_dir().join("instance.pub")).unwrap();
+    assert_eq!(
+        public,
+        jekt_core::keys::b64url(&made.signing.verifying_key().to_bytes())
+    );
+
+    let (notice, pub_before) = (load_notice_key(&home).unwrap(), public);
+    assert!(matches!(create_instance(&home), Err(Error::Exists { .. })));
+    assert_eq!(
+        load_notice_key(&home).unwrap(),
+        notice,
+        "a refused repeat leaves the notice key alone"
+    );
+    assert_eq!(
+        fs::read_to_string(home.identity_dir().join("instance.pub")).unwrap(),
+        pub_before
+    );
+}
+
+#[test]
+fn an_agent_run_that_died_before_the_key_is_redone_and_a_repeat_keeps_the_certificate() {
+    let (_guard, home) = made_home();
+    let instance = create_instance(&home).unwrap();
+    fs::write(home.agents_dir().join("builder.cert"), "{\"half\":true}").unwrap();
+    let agent = create_agent(&home, &instance, "builder", 7).unwrap();
+    assert_eq!(load_agent(&home, "builder").unwrap().cert, agent.cert);
+    let cert_before = fs::read(home.agents_dir().join("builder.cert")).unwrap();
+    assert!(matches!(
+        create_agent(&home, &instance, "builder", 8),
+        Err(Error::Exists { .. })
+    ));
+    assert_eq!(
+        fs::read(home.agents_dir().join("builder.cert")).unwrap(),
+        cert_before
+    );
+}
+
+#[test]
+fn many_runs_at_one_moment_make_one_identity() {
+    let (_guard, home) = made_home();
+    let home = std::sync::Arc::new(home);
+    let handles: Vec<_> = (0..12)
+        .map(|_| {
+            let home = std::sync::Arc::clone(&home);
+            std::thread::spawn(move || create_instance(&home).map(|i| i.instance_id))
+        })
+        .collect();
+    let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    let made: Vec<_> = results.iter().filter_map(|r| r.as_ref().ok()).collect();
+    assert_eq!(made.len(), 1, "{results:?}");
+    assert!(
+        results
+            .iter()
+            .filter(|r| matches!(r, Err(Error::Exists { .. })))
+            .count()
+            == 11,
+        "{results:?}"
+    );
+    assert_eq!(load_instance(&home).unwrap().instance_id, *made[0]);
+}

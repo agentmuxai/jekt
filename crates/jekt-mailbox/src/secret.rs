@@ -75,3 +75,19 @@ pub fn create_secret(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     let _ = fs::remove_file(&tmp);
     result
 }
+
+/// An exclusive lock on `dir/.lock`, held until the returned file is dropped: the steps that make an identity look
+/// before they write, so two `keygen` runs at one moment cannot both make it.
+pub(crate) fn lock_dir(dir: &Path) -> Result<std::fs::File, Error> {
+    let path = dir.join(".lock");
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .open(&path)
+        .map_err(io("opening", &path))?;
+    file.lock().map_err(io("locking", &path))?;
+    Ok(file)
+}

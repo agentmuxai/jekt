@@ -4,7 +4,7 @@ use jekt_core::keys::{b64url, b64url_decode, instance_id, key_id};
 use crate::cert::{make_cert, Cert};
 use crate::error::Error;
 use crate::random::random_bytes;
-use crate::secret::{create_secret, read_secret};
+use crate::secret::{create_secret, lock_dir, read_secret, write_secret};
 use crate::Home;
 
 /// The install: its key, its id, and the key of the notice lines (part 2, section 3.3).
@@ -32,18 +32,23 @@ pub fn valid_agent_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-/// Make the install's identity: `identity/instance.key` (the seed), `instance.pub` and `notice.key` (32 random bytes).
-/// An identity that is there is never replaced ([`Error::Exists`]).
+/// Make the install's identity: `identity/notice.key` (32 random bytes), `instance.pub`, and `instance.key` (the seed)
+/// last. The key goes last so that a run that dies half way leaves no key, and the next run makes everything again;
+/// once `instance.key` is there the identity is whole. An identity that is there is never replaced
+/// ([`Error::Exists`]), and nothing is written then.
 pub fn create_instance(home: &Home) -> Result<InstanceIdentity, Error> {
     let dir = home.identity_dir();
+    let _lock = lock_dir(&dir)?;
+    let key_path = dir.join("instance.key");
+    if std::fs::symlink_metadata(&key_path).is_ok() {
+        return Err(Error::Exists { path: key_path });
+    }
     let seed: [u8; 32] = random_bytes()?;
     let signing = SigningKey::from_bytes(&seed);
-    create_secret(&dir.join("instance.key"), b64url(&seed).as_bytes())?;
-    // A second file that is only public, written the same way so a half-made identity is never mistaken for a whole one:
-    // the key goes first, and a notice key or public file left over from a failed run is replaced by the next.
     let public = signing.verifying_key().to_bytes();
-    crate::secret::write_secret(&dir.join("instance.pub"), b64url(&public).as_bytes())?;
-    crate::secret::write_secret(&dir.join("notice.key"), &random_bytes::<32>()?)?;
+    write_secret(&dir.join("notice.key"), &random_bytes::<32>()?)?;
+    write_secret(&dir.join("instance.pub"), b64url(&public).as_bytes())?;
+    create_secret(&key_path, b64url(&seed).as_bytes())?;
     Ok(InstanceIdentity {
         instance_id: instance_id(&public),
         signing,
@@ -68,8 +73,9 @@ pub fn load_notice_key(home: &Home) -> Result<[u8; 32], Error> {
         .map_err(|_| Error::BadKey { path })
 }
 
-/// Make an agent's key and the certificate the install makes for it, as `identity/agents/<name>.key` and `.cert`.
-/// An agent that is there is never replaced.
+/// Make an agent's certificate and then its key, as `identity/agents/<name>.cert` and `.key`. The key goes last, so
+/// that a run that dies half way leaves no key and the next run makes both again. An agent whose key is there is never
+/// replaced ([`Error::Exists`]), and nothing is written then.
 pub fn create_agent(
     home: &Home,
     instance: &InstanceIdentity,
@@ -80,18 +86,20 @@ pub fn create_agent(
         return Err(Error::BadName);
     }
     let dir = home.agents_dir();
+    let _lock = lock_dir(&dir)?;
+    let key_path = dir.join(format!("{name}.key"));
+    if std::fs::symlink_metadata(&key_path).is_ok() {
+        return Err(Error::Exists { path: key_path });
+    }
     let seed: [u8; 32] = random_bytes()?;
     let signing = SigningKey::from_bytes(&seed);
     let public = signing.verifying_key().to_bytes();
     let cert = make_cert(&instance.signing, name, &public, issued);
-    create_secret(&dir.join(format!("{name}.key")), b64url(&seed).as_bytes())?;
-    if let Err(e) = crate::secret::write_secret(
+    write_secret(
         &dir.join(format!("{name}.cert")),
         cert.to_value().to_string().as_bytes(),
-    ) {
-        let _ = std::fs::remove_file(dir.join(format!("{name}.key")));
-        return Err(e);
-    }
+    )?;
+    create_secret(&key_path, b64url(&seed).as_bytes())?;
     Ok(AgentIdentity {
         name: name.to_string(),
         key_id: key_id(&public),
