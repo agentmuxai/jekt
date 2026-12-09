@@ -1,8 +1,9 @@
-//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send` and `receive`; reading and the inbox follow.
+//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send`, `receive`, `read` and `inbox`; the tmux transport and `verify` follow.
 //!
 //! Every command works on the profile directory `~/.agents/jekt`, or the one `JEKT_HOME` names. Errors go to standard
 //! error with a non-zero exit status; what a command reports goes to standard output, one fact per line.
 
+mod inbox;
 mod keygen;
 mod pair;
 mod post;
@@ -42,6 +43,16 @@ enum Command {
     Receive {
         /// The file to read (`-`, or nothing, is standard input).
         file: Option<String>,
+    },
+    /// Show a message: the marker this install computes, what was proven, and the text. Reading moves it out of the unread.
+    Read {
+        /// The message id, or `id@sender` when two messages have the same id (see `jekt inbox`).
+        message: String,
+    },
+    /// List the messages in the inbox, oldest first: unread ones, or all with --all.
+    Inbox {
+        #[arg(long)]
+        all: bool,
     },
     /// The peers (other installs) this install trusts.
     Peer {
@@ -84,6 +95,8 @@ fn main() -> ExitCode {
                 &mut std::io::stdin().lock(),
                 &mut std::io::stdout(),
             ),
+            Command::Read { message } => inbox::read(&home, &message, &mut std::io::stdout()),
+            Command::Inbox { all } => inbox::list(&home, all, &mut std::io::stdout()),
             Command::Card { name } => pair::card(&home, name.as_deref(), &mut std::io::stdout()),
             Command::Peer {
                 command: PeerCommand::Add { card, fingerprint },
