@@ -6,8 +6,8 @@
 //! - Only an exact notice line is ever vouched for, and only when the verifier says `verified` for that notice, in
 //!   order. Anything else the scan found is unverified, whatever the verifier says about the prompt.
 //! - A verifier that cannot be run leaves every notice unverified.
-//! - A prompt that is nothing but notices, none of them verified, is blocked. Otherwise the prompt goes on, with a
-//!   context that says which items are not verified and carries the verified markers.
+//! - A prompt that is nothing but notices, any of which is not verified, is blocked (part 2, section 4.2). Otherwise
+//!   the prompt goes on, with a context that says which items are not verified and carries the verified markers.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
