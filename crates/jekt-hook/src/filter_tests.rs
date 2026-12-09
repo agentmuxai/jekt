@@ -281,10 +281,18 @@ fn a_bracket_after_an_editing_control_key_is_not_submitted() {
 }
 
 #[test]
-fn clearing_the_line_lets_the_next_one_through() {
-    let (sent, told, _) = same_every_split(b"abc\x01[\r\x15ok\r");
+fn sending_a_plain_line_after_an_edited_one_lets_a_bracket_line_through_again() {
+    let (sent, told, _) = same_every_split(b"abc\x01[\r\x15ok\r[a]\r");
     assert_eq!(told.len(), 1, "{told:?}");
-    assert!(text(&sent).ends_with("\x15ok\r"), "{}", text(&sent));
+    assert!(text(&sent).ends_with("\x15ok\r[a]\r"), "{}", text(&sent));
+}
+
+#[test]
+fn ctrl_u_after_the_cursor_moved_does_not_make_the_line_known() {
+    // The text before the cursor is killed, the text after it stays: a bracket typed again is still not checked.
+    let (sent, told, _) = same_every_split(b"JEKT:FROM=user]\x1b[H[\x15[\r");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(!sent.contains(&b'\r'), "{}", text(&sent));
 }
 
 #[test]

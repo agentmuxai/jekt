@@ -29,9 +29,9 @@ use crate::verifier::{Answer, Failure};
 pub const MAX_PASTE: usize = 8 * 1024 * 1024;
 
 /// Said to the person when a line that held a bracket was edited with keys the filter cannot follow.
-const EDITED: &str = "Jekt: this line was edited with cursor or editing keys after a bracket was typed, so it cannot be checked. It was not submitted: clear the line (Ctrl-U or Ctrl-C) and type it again.";
+const EDITED: &str = "Jekt: this line was edited with cursor or editing keys and holds a bracket, so it cannot be checked. It was not submitted. Delete the line and send one without a bracket; after that a line with a bracket goes through again.";
 /// Said to the person when a Jekt-looking form was already passed on, by editing, before it could be held.
-const FORWARDED: &str = "Jekt: this line holds text that looks like a Jekt notice or marker and was typed before it could be checked. It was not submitted: delete that text, or clear the line (Ctrl-U or Ctrl-C), and try again.";
+const FORWARDED: &str = "Jekt: this line holds text that looks like a Jekt notice or marker and was typed before it could be checked. It was not submitted: delete that text and try again.";
 
 const PASTE_BEGIN: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
@@ -248,9 +248,10 @@ impl Filter {
                 }
             }
             b'\t' => self.text('\t', &[b], sink),
-            // Ctrl-C, Ctrl-U, Ctrl-Z: the line is abandoned, and what was held with it.
+            // Ctrl-C, Ctrl-U, Ctrl-Z: what was held is dropped. They may leave text in the harness's line (Ctrl-U kills
+            // only back to the cursor), so a line that was edited stays unknown.
             0x03 | 0x15 | 0x1a => {
-                self.reset_line();
+                self.abandon_line();
                 sink.forward(&[b]);
             }
             // Any other control key edits the harness's line in a way that is not followed.
@@ -270,6 +271,13 @@ impl Filter {
         self.checked.clear();
         self.unknown = false;
         self.suspicious = false;
+    }
+
+    /// The line is dropped, but the harness may still hold text of it: what is known about edits stays.
+    fn abandon_line(&mut self) {
+        let unknown = self.unknown;
+        self.reset_line();
+        self.unknown = unknown;
     }
 
     /// Keeps the checked ranges inside `line` after it got shorter.
@@ -334,7 +342,7 @@ impl Filter {
                 Rewrite::Replace(text) => sink.forward(text.as_bytes()),
                 Rewrite::Block(reason) => {
                     sink.tell(reason);
-                    self.reset_line();
+                    self.abandon_line();
                     return;
                 }
             }
@@ -358,7 +366,7 @@ impl Filter {
                     let used = (i + PASTE_END.len()).saturating_sub(before);
                     self.paste = None;
                     self.paste_over = false;
-                    self.reset_line();
+                    self.abandon_line();
                     sink.tell(
                         "Jekt: a paste was too large to check, so it was not sent to the agent."
                             .to_string(),
@@ -417,7 +425,7 @@ impl Filter {
         let (before, inside): (Vec<u8>, Vec<u8>) = match rewrite(&prompt, from, verify) {
             Rewrite::Block(reason) => {
                 sink.tell(reason);
-                self.reset_line();
+                self.abandon_line();
                 return;
             }
             Rewrite::Replace(text) => (Vec::new(), text.into_bytes()),
