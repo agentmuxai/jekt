@@ -1,0 +1,47 @@
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::path::Path;
+
+use crate::error::{io, Error};
+use crate::home::check_mode;
+
+/// Write a secret (a key seed, the notice key) to `path` so that only its owner can read it, and never half written:
+/// the bytes go to a new file made 0600, are synced, and are renamed over `path`.
+pub fn write_secret(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    let dir = path.parent().ok_or(Error::BadId)?;
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or(Error::BadId)?;
+    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let result = (|| {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&tmp)
+            .map_err(io("creating", &tmp))?;
+        file.write_all(bytes).map_err(io("writing", &tmp))?;
+        file.sync_all().map_err(io("syncing", &tmp))?;
+        fs::rename(&tmp, path).map_err(io("renaming to", path))
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+/// Read a secret, after checking that it is a regular file nobody but its owner can reach.
+pub fn read_secret(path: &Path) -> Result<Vec<u8>, Error> {
+    let meta = fs::symlink_metadata(path).map_err(io("reading", path))?;
+    if !meta.is_file() {
+        return Err(Error::Io {
+            what: "not a regular file:",
+            path: path.to_path_buf(),
+            source: std::io::Error::from(std::io::ErrorKind::InvalidInput),
+        });
+    }
+    check_mode(path, meta.mode(), 0o077)?;
+    fs::read(path).map_err(io("reading", path))
+}
