@@ -418,12 +418,7 @@ impl Filter {
                     let used = (i + PASTE_END.len()).saturating_sub(before);
                     self.paste = None;
                     self.paste_over = false;
-                    let from = self.held_from.take().unwrap_or(self.line.len());
-                    self.drop_unsent(from);
-                    sink.tell(
-                        "Jekt: a paste was too large to check, so it was not sent to the agent."
-                            .to_string(),
-                    );
+                    self.paste_too_large(sink);
                     Some(used)
                 }
                 None => {
@@ -460,8 +455,22 @@ impl Filter {
         }
     }
 
+    /// A paste over the limit ended: it is not passed on, and the line stays as the harness holds it.
+    fn paste_too_large(&mut self, sink: &mut Sink) {
+        let from = self.held_from.take().unwrap_or(self.line.len());
+        self.drop_unsent(from);
+        sink.tell(
+            "Jekt: a paste was too large to check, so it was not sent to the agent.".to_string(),
+        );
+    }
+
     /// A paste ended; `body` is what was pasted.
     fn finish_paste(&mut self, body: &[u8], sink: &mut Sink, verify: Verify<'_>) {
+        if body.len() > MAX_PASTE {
+            // The end of the paste came in the same read as the byte that went over the limit.
+            self.paste_too_large(sink);
+            return;
+        }
         if self.overflow {
             sink.tell(TOO_LONG.to_string());
             return;
