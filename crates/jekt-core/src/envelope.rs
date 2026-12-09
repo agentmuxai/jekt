@@ -469,10 +469,14 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
     if wire_sig.alg != "ed25519" {
         return Err(Refusal::Malformed);
     }
-    check_body_form(envelope_members)?;
-    let envelope: Envelope =
-        serde_json::from_value(envelope_value.clone()).map_err(|_| Refusal::Malformed)?;
-    if wire_sig.key != envelope.from.key || wire_sig.key != keys::key_id(&key.to_bytes()) {
+    // The key and the signature are checked on the JSON as received, before any field is read as a type (draft 5.3).
+    let from_key = envelope_members
+        .get("from")
+        .and_then(Value::as_object)
+        .and_then(|from| from.get("key"))
+        .and_then(Value::as_str)
+        .ok_or(Refusal::Malformed)?;
+    if wire_sig.key != from_key || wire_sig.key != keys::key_id(&key.to_bytes()) {
         return Err(Refusal::SignatureInvalid);
     }
     let bytes = signed_bytes(envelope_value).map_err(|_| Refusal::Malformed)?;
@@ -481,6 +485,9 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
         .ok_or(Refusal::SignatureInvalid)?;
     key.verify_strict(&bytes, &Signature::from_bytes(&sig_bytes))
         .map_err(|_| Refusal::SignatureInvalid)?;
+    check_body_form(envelope_members)?;
+    let envelope: Envelope =
+        serde_json::from_value(envelope_value.clone()).map_err(|_| Refusal::Malformed)?;
     envelope.validate_syntax()?;
     envelope.check_time(opts)?;
     Ok(envelope)
@@ -636,6 +643,14 @@ mod tests {
         signing_key(1).verifying_key()
     }
 
+    /// `wire` with its signature made again over its (altered) envelope, by the key of `key()`.
+    fn resigned(mut wire: Value) -> Value {
+        let bytes = signed_bytes(&wire["envelope"]).unwrap();
+        let sig = signing_key(1).sign(&bytes);
+        wire["sig"]["sig"] = json!(keys::b64url(&sig.to_bytes()));
+        wire
+    }
+
     #[test]
     fn a_signed_envelope_verifies_and_comes_back_unchanged() {
         let env = envelope(NOW);
@@ -728,10 +743,43 @@ mod tests {
         assert_eq!(verify(&no_alg, &key(), &opts()), Err(Refusal::Malformed));
         let mut bad_kind = wire.clone();
         bad_kind["envelope"]["kind"] = json!("shout");
+        let bad_kind = resigned(bad_kind);
         assert_eq!(verify(&bad_kind, &key(), &opts()), Err(Refusal::Malformed));
         assert_eq!(
             verify(&json!([1, 2]), &key(), &opts()),
             Err(Refusal::Malformed)
+        );
+    }
+
+    #[test]
+    fn a_bad_signature_is_reported_before_a_bad_field() {
+        // An unknown kind AND the wrong key: the signature comes first.
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["kind"] = json!("shout");
+        let other = SigningKey::from_bytes(&[9; 32]).verifying_key();
+        assert_eq!(
+            verify(&wire, &other, &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        // The same unknown kind with the right key but a signature made before the change: still the signature.
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        // A sealed body with a bad signature: the signature.
+        let mut sealed = signed(&envelope(NOW));
+        sealed["envelope"]["body"] = json!({"sealed": "AAAA"});
+        assert_eq!(
+            verify(&sealed, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        // A version other than 2 wins over everything after it.
+        let mut v4 = signed(&envelope(NOW));
+        v4["envelope"]["v"] = json!(4);
+        v4["envelope"]["kind"] = json!("shout");
+        assert_eq!(
+            verify(&v4, &key(), &opts()),
+            Err(Refusal::UnsupportedVersion)
         );
     }
 
@@ -765,6 +813,7 @@ mod tests {
     fn a_body_form_this_build_does_not_know_is_refused_as_such() {
         let mut wire = signed(&envelope(NOW));
         wire["envelope"]["body"] = json!({"sealed": "AAAA"});
+        let wire = resigned(wire);
         assert_eq!(
             verify(&wire, &key(), &opts()),
             Err(Refusal::UnsupportedBody)

@@ -71,7 +71,7 @@ A v1 message delivered by a v2 machine renders `V=1`, with the v1 fields only, a
 
 ### 5.1 Fields
 
-An envelope is one JSON object. All fields are inside the signature. Numbers are **integers** only (no fraction, no exponent); times are Unix seconds. Strings are UTF-8 with no control characters other than tab and newline in `body`.
+An envelope is one JSON object. All fields are inside the signature. Numbers are **integers** only (no fraction, no exponent, written as `0` or `-?[1-9][0-9]*`: `-0` is refused, not written as `0`), and a JSON value nests at most 32 levels deep; times are Unix seconds. Strings are UTF-8 with no control characters other than tab and newline in `body`.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -128,6 +128,8 @@ In this order, refusing at the first failure (section 9 lists the refusal reason
 5. `id` has not been delivered before from this sender (section 10.2).
 6. (checked before step 4, so a message with a malformed field answers `malformed` whatever its time) `kind`, `reply`, `priority` and `tier` are enumerated values; `expires`, if present, is later than `created` and no more than seven days after it; `reply_by` is present only with `reply: required` and is later than `created`; every name in `crit` is understood.
 7. The `to` names an agent on this machine.
+
+**Which reason is reported.** When more than one check would fail, a receiver reports the first of these, whatever the numbering above: (a) the wire object's shape, `v` (`unsupported_version` when `v` is an integer other than 2, `malformed` when it is missing or not an integer) and the signature object's shape: `malformed`; (b) the key and the signature, checked on the received JSON as it is, before any field is read as a type: `from.key` unreadable is `malformed`; `sig.key` different from `from.key` or from the id of the verifying key, or a signature that does not verify, is `signature_invalid`; (c) a body form that is not `{ "text": ... }`: `unsupported_body`; (d) every field rule (enumerations, identifier and length bounds, `expires` against `created`, `crit`): `malformed` or `unsupported_critical`; (e) the clock: `too_old` or `expired`. So which field is wrong tells a sender nothing unless the signature was good.
 
 Only after all of these does the receiving machine build the marker and hold or deliver the message. The agent never sees the envelope's raw fields as instructions.
 
