@@ -33,4 +33,4 @@ On Linux this is all. On Windows (MSVC) libFuzzer needs the AddressSanitizer run
 
 `differential` fails when one implementation accepts what the other refuses, or when both accept and give different results (canonical bytes, envelope hash, quote status). When both refuse but give different codes, it prints a `SOFT` line once and carries on: the draft's order of checks decides which code a receiver gives, and where the two differ is reported to the spec, not fixed here.
 
-Inputs nested deeper than 30 levels are not compared: the draft sets no depth limit (it says only that a receiver MUST bound what it parses), jekt-core stops at 32 and the Go implementation at 64.
+Nesting is compared like everything else: the draft allows 32 levels (5.1) and both implementations refuse a container that would be the 33rd.
