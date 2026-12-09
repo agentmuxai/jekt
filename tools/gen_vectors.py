@@ -930,10 +930,30 @@ def carriage_document():
     consistency("other_id", "the transport carries another message id", {"id": "msg-0000002", "sender": "alice", "target": "bob"}, False)
     consistency("other_sender", "the transport's sender is another agent", {"id": "msg-0000001", "sender": "mallory", "target": "bob"}, False)
     consistency("other_target", "the transport's target is another agent", {"id": "msg-0000001", "sender": "alice", "target": "carol"}, False)
+    mailbox_cases = []
+
+    def mailbox(name, description, cert_agent, cert_signer, local_agents, expect):
+        w = wire(base_envelope())
+        w["cert"] = make_cert(agent=cert_agent, signer=cert_signer)
+        mailbox_cases.append(
+            {
+                "name": name,
+                "description": description,
+                "text": CARRIAGE_PREFIX + json.dumps(w, separators=(",", ":"), ensure_ascii=False),
+                "local_agents": local_agents,
+                "expect": expect,
+            }
+        )
+
+    mailbox("matches", "the recipient is an agent of this install and the certificate names the sender", "alice", SENDER_INSTANCE, ["bob", "carol"], {"ok": True})
+    mailbox("recipient_not_here", "to.agent is not an agent of this install", "alice", SENDER_INSTANCE, ["carol"], {"refuse": "unknown_recipient"})
+    mailbox("certificate_names_another_agent", "the certificate is for another agent than from.agent", "mallory", SENDER_INSTANCE, ["bob"], {"refuse": "malformed"})
+    mailbox("certificate_from_another_install", "the certificate is from another install than from.instance", "alice", RECEIVER_INSTANCE, ["bob"], {"refuse": "malformed"})
     return {
-        "description": "Carriage (part 2, section 1): a v2 message as text, amx-jekt-v2: and the wire object on one line. unwrap_cases say what a receiver makes of a text; consistency_cases the checks of section 1.3 against what the transport says. The verdicts on the wire object itself are those of envelope.json.",
+        "description": "Carriage (part 2, section 1): a v2 message as text, amx-jekt-v2: and the wire object on one line. unwrap_cases say what a receiver makes of a text; consistency_cases the checks of section 1.3 against what the transport says. mailbox_cases the mailbox form of 1.3: the recipient is an agent of this install, and from.agent and from.instance are the certificate's. The verdicts on the wire object itself are those of envelope.json.",
         "unwrap_cases": unwrap_cases,
         "consistency_cases": consistency_cases,
+        "mailbox_cases": mailbox_cases,
     }
 
 

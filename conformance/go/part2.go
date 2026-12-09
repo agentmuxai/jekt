@@ -416,3 +416,38 @@ func CheckConsistency(wire Value, id, sender, target string) error {
 	}
 	return nil
 }
+
+// CheckMailboxConsistency is section 1.3 in the mailbox profile: the recipient is an agent of this install
+// (unknown_recipient otherwise), and from.agent and from.instance are the agent and instance the wire object's
+// certificate names (malformed otherwise).
+func CheckMailboxConsistency(wire Value, localAgents []string) error {
+	o, _ := asObject(wire)
+	env, ok := asObject(o.M["envelope"])
+	if !ok {
+		return fail("malformed")
+	}
+	from, _ := asObject(env.M["from"])
+	to, _ := asObject(env.M["to"])
+	toAgent, _ := str(to, "agent")
+	here := false
+	for _, a := range localAgents {
+		if a == toAgent {
+			here = true
+		}
+	}
+	if !here {
+		return fail("unknown_recipient")
+	}
+	cert, ok := asObject(o.M["cert"])
+	if !ok {
+		return fail("malformed")
+	}
+	fromAgent, _ := str(from, "agent")
+	fromInstance, _ := str(from, "instance")
+	certAgent, _ := str(cert, "agent")
+	certInstance, _ := str(cert, "instance")
+	if fromAgent != certAgent || fromInstance != certInstance {
+		return fail("malformed")
+	}
+	return nil
+}
