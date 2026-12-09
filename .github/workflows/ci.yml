@@ -49,3 +49,15 @@ jobs:
           python3 -m pip install --quiet cryptography
           python3 tools/gen_vectors.py
           git diff --exit-code -- vectors
+      - uses: actions/setup-go@v5
+        if: ${{ hashFiles('conformance/go/go.mod') != '' }}
+        with:
+          go-version-file: conformance/go/go.mod
+          cache: false
+      - name: The second implementation (Go) passes the vectors
+        if: ${{ hashFiles('conformance/go/go.mod') != '' }}
+        working-directory: conformance/go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -count=1 ./...
