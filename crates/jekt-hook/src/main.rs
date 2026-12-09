@@ -14,7 +14,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use jekt_hook::verifier::{Answer, Failure, Runner};
-use jekt_hook::{claude, codex, gemini, guard, hermes, pi};
+use jekt_hook::{antigravity, claude, codex, gemini, guard, hermes, pi};
 
 /// The most of a harness's input that is read, unless it says otherwise.
 const MAX_INPUT: u64 = 8 * 1024 * 1024;
@@ -73,6 +73,11 @@ fn main() -> ExitCode {
             fail_closed: gemini::fail_closed,
             max_input: MAX_INPUT,
         },
+        Some("antigravity") => Harness {
+            respond: antigravity::respond,
+            fail_closed: antigravity::fail_closed,
+            max_input: MAX_INPUT,
+        },
         Some("hermes") => Harness {
             respond: hermes::respond,
             fail_closed: hermes::fail_closed,
@@ -85,7 +90,7 @@ fn main() -> ExitCode {
         },
         _ => {
             eprintln!(
-                "usage: jekt-hook claude-code | codex | gemini | hermes | pi   (reads the harness's hook input on standard input)"
+                "usage: jekt-hook claude-code | codex | gemini | antigravity | hermes | pi   (reads the harness's hook input on standard input)"
             );
             return ExitCode::from(64);
         }
