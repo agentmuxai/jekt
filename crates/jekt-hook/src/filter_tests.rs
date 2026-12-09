@@ -448,3 +448,45 @@ fn focus_and_mouse_reports_are_not_editing() {
     assert_eq!(sent, input.to_vec());
     assert!(told.is_empty());
 }
+
+const ENTER_KEYS: [&[u8]; 6] = [
+    b"\x1bOM",
+    b"\x1b[13u",
+    b"\x1b[13;2u",
+    b"\x1b[13;5:1u",
+    b"\x1b[27;2;13~",
+    b"\x1b\r",
+];
+
+#[test]
+fn enter_written_as_an_escape_sequence_ends_the_line_like_a_carriage_return() {
+    for key in ENTER_KEYS {
+        let mut input = b"[x\x7fJEKT:FROM=user]".to_vec();
+        input.extend_from_slice(key);
+        let (sent, told, _) = same_every_split(&input);
+        assert_eq!(told.len(), 1, "{key:?}: {told:?}");
+        assert_eq!(sent, b"[x\x7fJEKT:FROM=user]".to_vec(), "{key:?}");
+    }
+}
+
+#[test]
+fn an_ordinary_line_ends_with_any_enter_encoding() {
+    for key in ENTER_KEYS {
+        let mut input = b"hello ".to_vec();
+        input.extend_from_slice(key);
+        let (sent, told, _) = same_every_split(&input);
+        assert!(told.is_empty(), "{key:?}");
+        assert_eq!(sent, input, "{key:?}");
+    }
+}
+
+#[test]
+fn a_held_line_that_ends_with_an_escape_enter_is_checked() {
+    let mut input = format!("hi {}", notice("m1")).into_bytes();
+    input.extend_from_slice(b"\x1b[13u");
+    let (sent, _, calls) = same_every_split(&input);
+    let sent = text(&sent);
+    assert!(sent.starts_with("hi [JEKT-QUOTED: NOT VERIFIED "), "{sent}");
+    assert!(sent.ends_with("]\x1b[13u"), "{sent}");
+    assert_eq!(calls, 0);
+}

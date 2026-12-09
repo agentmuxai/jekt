@@ -182,7 +182,11 @@ impl Filter {
                     continue;
                 }
                 let Some(len) = escape_len(rest) else { break };
-                if self.held_from.is_none() && !self.overflow {
+                if is_enter(&rest[..len]) {
+                    // Enter, written as an escape sequence (the keypad, or a terminal that reports keys in full):
+                    // the line ends here like it does with a carriage return.
+                    self.end_line(&rest[..len], &mut sink, verify);
+                } else if self.held_from.is_none() && !self.overflow {
                     sink.forward(&rest[..len]);
                     self.unknown |= moves_cursor(&rest[..len]);
                 }
@@ -274,7 +278,7 @@ impl Filter {
             return;
         }
         match b {
-            b'\r' | b'\n' => self.end_line(b, sink, verify),
+            b'\r' | b'\n' => self.end_line(&[b], sink, verify),
             0x08 | 0x7f => {
                 self.line.pop();
                 self.clamp_checked();
@@ -365,7 +369,7 @@ impl Filter {
     }
 
     /// A line ended with `terminator`.
-    fn end_line(&mut self, terminator: u8, sink: &mut Sink, verify: Verify<'_>) {
+    fn end_line(&mut self, terminator: &[u8], sink: &mut Sink, verify: Verify<'_>) {
         if self.overflow {
             sink.tell(TOO_LONG.to_string());
             self.drop_unsent(self.line.len());
@@ -400,7 +404,7 @@ impl Filter {
             }
         }
         self.reset_line();
-        sink.forward(&[terminator]);
+        sink.forward(terminator);
     }
 
     /// Reads paste bytes from `rest`; returns how many bytes were used, or `None` for all of them when the paste
@@ -538,6 +542,28 @@ fn moves_cursor(seq: &[u8]) -> bool {
         ),
         Some(_) => true,
         None => false,
+    }
+}
+
+/// Whether the escape sequence `seq` is the Enter key: the keypad's (`ESC O M`), Alt-Enter (`ESC` and a carriage
+/// return), or a key report for Enter (`ESC [ 13 u`, with modifiers `ESC [ 13 ; 2 u`, or `ESC [ 27 ; 2 ; 13 ~`).
+fn is_enter(seq: &[u8]) -> bool {
+    match seq {
+        b"\x1bOM" | b"\x1b\r" | b"\x1b\n" => true,
+        [0x1b, b'[', params @ .., last] if matches!(*last, b'u' | b'~') => {
+            let params = std::str::from_utf8(params).unwrap_or("");
+            let mut fields = params.split(';');
+            let first = fields.next().unwrap_or("").split(':').next();
+            if *last == b'u' {
+                first == Some("13")
+            } else {
+                first == Some("27")
+                    && fields
+                        .nth(1)
+                        .is_some_and(|f| f.split(':').next() == Some("13"))
+            }
+        }
+        _ => false,
     }
 }
 
