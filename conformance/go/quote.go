@@ -11,6 +11,9 @@ import (
 // FreshSecs is how old a quote may be and still be `person-attested` (spec 8.4).
 const FreshSecs = 24 * 3600
 
+// MaxQuoteTextBytes is the longest text a quote may carry.
+const MaxQuoteTextBytes = 16 * 1024
+
 // Quote statuses (spec 8.4).
 const (
 	QuoteAttested = "person-attested"
@@ -48,8 +51,13 @@ func CheckQuote(quote []byte, pub ed25519.PublicKey, msgID, toAgent string, now,
 	if !(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11) {
 		return QuoteInvalid
 	}
-	if typ != "person_message" || !noControl(text) {
+	if typ != "person_message" || !noControl(text) || text == "" || len(text) > MaxQuoteTextBytes || at < 0 {
 		return QuoteInvalid
+	}
+	for _, field := range []string{"person", "agent", "msg", "to"} {
+		if v, _ := str(q, field); !validName(v) {
+			return QuoteInvalid
+		}
 	}
 	if n, err := b64.DecodeString(nonce); err != nil || len(n) != 16 {
 		return QuoteInvalid

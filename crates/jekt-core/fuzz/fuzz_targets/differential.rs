@@ -3,8 +3,8 @@
 //! `jektdiff`), read as a canonical-JSON input, a wire message, a receipt and a quote. Any difference in the answers is a
 //! spec bug or a code bug in one of them. Set `JEKTDIFF_BIN` to the helper's path.
 //!
-//! Inputs nested deeper than `MAX_COMPARED_DEPTH` are skipped: the draft sets no depth limit (5.3 step 1 only says a
-//! receiver MUST bound what it parses), jekt-core stops at 32 and the Go implementation at 64.
+//! Nesting is compared like everything else: the draft allows a value 32 levels deep (5.1) and both implementations
+//! refuse a container that would be the 33rd, so depth 32 and 33 are inputs the differential covers.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -12,8 +12,6 @@ use std::sync::{Mutex, OnceLock};
 
 use jekt_core::{canonical, envelope};
 use libfuzzer_sys::fuzz_target;
-
-const MAX_COMPARED_DEPTH: usize = 30;
 
 struct Helper {
     _child: Child,
@@ -38,22 +36,6 @@ fn helper() -> &'static Mutex<Helper> {
             stdout,
         })
     })
-}
-
-/// How deep `[` and `{` nest in the raw bytes (strings with brackets only make this larger, which skips more).
-fn depth(data: &[u8]) -> usize {
-    let (mut now, mut max) = (0usize, 0usize);
-    for &b in data {
-        match b {
-            b'[' | b'{' => {
-                now += 1;
-                max = max.max(now);
-            }
-            b']' | b'}' => now = now.saturating_sub(1),
-            _ => {}
-        }
-    }
-    max
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -139,7 +121,7 @@ fn seen_soft() -> &'static Mutex<std::collections::HashSet<String>> {
 }
 
 fuzz_target!(|data: &[u8]| {
-    if data.len() > jekt_core::MAX_WIRE_BYTES || depth(data) > MAX_COMPARED_DEPTH {
+    if data.len() > jekt_core::MAX_WIRE_BYTES {
         return;
     }
     let (rust, go) = (rust_answer(data), go_answer(data));
