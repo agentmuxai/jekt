@@ -19,9 +19,10 @@ Covered: canonical bytes, envelope sign and verify (spec 5.2, 5.3 steps 1 to 4 a
 
 Left to the receiver's own state, so not in the vectors: certification chains (5.3 step 2, `not_certified`), replay (`replayed`, 10.2), and whether `to` names an agent on the machine (`unknown_recipient`, `not_permitted`).
 
-## Where the vectors fix a rule the draft text does not
+## Where the vectors and the draft meet
 
-- `expires` must be later than `created` (`expires_not_after_created` expects `malformed`), and that check comes before the check that `expires` is in the past, although 5.3 lists time (step 4) before field rules (step 6).
+- The order of refusal reasons is the one in the draft's "Which reason is reported" (5.3): the wire shape, version and signature object; then the key and the signature on the JSON as received; then the body form; then the field rules (including `expires` against `created`); then the clock. `envelope.json` has a pair of vectors for each step that could be mistaken for another.
+- A number that is not an integer (a fraction, an exponent, `-0`, beyond 2^53 - 1) and nesting beyond 32 levels make the canonical bytes impossible, which is `malformed` after the version and key checks (`ParseWire` keeps such a number as a value `Canonical` refuses, so those checks still run first).
 - Time limits are inclusive: a `created` exactly `window` seconds old or exactly `skew` seconds ahead is accepted, and `expires == now` is expired.
 - The skew and window values come from the vector file (`skew_secs`, `window_secs`); the draft says only that v1's windows apply.
 - The values `tier` may take are v1's; this implementation accepts `info`, `coord` and `sensitive`.
@@ -38,5 +39,3 @@ go test -run '^$' -fuzz '^FuzzCanonical$' -fuzztime 60s
 ## Differential fuzz
 
 `cmd/jektdiff` is a small helper that answers, for each input on standard input, what this implementation makes of it. [crates/jekt-core/fuzz](../../crates/jekt-core/fuzz) feeds the same bytes to jekt-core and to this helper and fails on a difference in outcome.
-
-The first run found one: `-0`. jekt-core refuses it (it has no integer form of its own); this implementation first read it as `0`. It now refuses it too (`negative_zero`) until the draft says which is right.

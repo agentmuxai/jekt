@@ -3,7 +3,10 @@
 
 package jektgo
 
-import "crypto/ed25519"
+import (
+	"crypto/ed25519"
+	"crypto/sha256"
+)
 
 var receiptStates = map[string]bool{"accepted": true, "delivered": true, "refused": true, "expired": true}
 
@@ -36,8 +39,12 @@ func VerifyReceipt(wire []byte, pub ed25519.PublicKey, instanceID, sentID, sentH
 	env, ok2 := str(r, "env")
 	state, ok3 := str(r, "state")
 	by, ok4 := str(r, "by")
-	_, ok5 := integer(r, "at")
+	at, ok5 := integer(r, "at")
 	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || !receiptStates[state] {
+		return fail("malformed")
+	}
+	// The bounds jekt-core holds a receipt to: a time from 1970, a 32-byte hash, an id of 8 to 64 characters.
+	if h, err := b64.DecodeString(env); at < 0 || err != nil || len(h) != sha256.Size || len(msg) < 8 || len(msg) > 64 {
 		return fail("malformed")
 	}
 	switch reason := r.M["reason"].(type) {

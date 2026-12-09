@@ -132,30 +132,39 @@ func decodeSig(s string) ([]byte, bool) {
 	return b, true
 }
 
-// VerifyEnvelope checks a wire message (the JSON text of {"envelope","sig"})
-// as a receiver does in spec 5.3, with pub the key the receiver holds for the
-// sender. It returns the hash of the signed bytes, or an error carrying a
-// refusal code. It does not check certification chains, the recipient, or
-// replay: those need receiver state the vectors do not carry.
+// VerifyEnvelope checks a wire message (the JSON text of {"envelope","sig"}, and
+// optionally "cert") as a receiver does in spec 5.3, with pub the key the receiver
+// holds for the sender, and reports the first refusal in the order of the draft's
+// "Which reason is reported": (a) the wire shape, the version and the signature
+// object, (b) the key and the signature, (c) the body form, (d) the field rules,
+// (e) the clock. It returns the hash of the signed bytes, or an error carrying a
+// refusal code. It does not check certification chains, the recipient, or replay:
+// those need receiver state the vectors do not carry.
 func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (string, error) {
-	w, err := ParseJSON(wire)
+	// (a) the wire object, the version, the signature object.
+	w, err := ParseWire(wire)
 	if err != nil {
 		return "", fail("malformed")
 	}
 	wo, ok := asObject(w)
-	if !ok || !exactMembers(wo, "envelope", "sig") {
+	if !ok {
+		return "", fail("malformed")
+	}
+	members := 2
+	if cert, has := wo.M["cert"]; has {
+		// The certificate is not covered by the signature and is checked by the caller.
+		if _, ok := asObject(cert); !ok {
+			return "", fail("malformed")
+		}
+		members = 3
+	}
+	if len(wo.M) != members {
 		return "", fail("malformed")
 	}
 	env, ok := asObject(wo.M["envelope"])
 	if !ok {
 		return "", fail("malformed")
 	}
-	sg, ok := asObject(wo.M["sig"])
-	if !ok || !exactMembers(sg, "alg", "key", "sig") {
-		return "", fail("malformed")
-	}
-
-	// Step 1: the version, then the shape of every field we read.
 	v, ok := integer(env, "v")
 	if !ok {
 		return "", fail("malformed")
@@ -163,26 +172,32 @@ func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (st
 	if v != 2 {
 		return "", fail("unsupported_version")
 	}
-	if err := checkShape(env); err != nil {
-		return "", err
-	}
-	if alg, _ := str(sg, "alg"); alg != "ed25519" {
+	sg, ok := asObject(wo.M["sig"])
+	if !ok {
 		return "", fail("malformed")
 	}
-	sigKey, ok1 := str(sg, "key")
-	sigText, ok2 := str(sg, "sig")
-	if !ok1 || !ok2 {
+	if !exactMembers(sg, "alg", "key", "sig") {
+		return "", fail("malformed")
+	}
+	alg, ok1 := str(sg, "alg")
+	sigKey, ok2 := str(sg, "key")
+	sigText, ok3 := str(sg, "sig")
+	if !ok1 || !ok2 || !ok3 || alg != "ed25519" {
 		return "", fail("malformed")
 	}
 
-	// Step 2: sig.key is from.key, and names the key this receiver holds for the sender.
-	from, _ := asObject(env.M["from"])
-	fromKey, _ := str(from, "key")
+	// (b) the key and the signature, on the JSON as received, before any field is read as a type.
+	from, ok := asObject(env.M["from"])
+	if !ok {
+		return "", fail("malformed")
+	}
+	fromKey, ok := str(from, "key")
+	if !ok {
+		return "", fail("malformed")
+	}
 	if sigKey != fromKey || sigKey != KeyID(pub) {
 		return "", fail("signature_invalid")
 	}
-
-	// Step 3: the signature over the signed bytes.
 	signed, err := SignedBytes(DomainEnvelope, env)
 	if err != nil {
 		return "", fail("malformed")
@@ -192,28 +207,41 @@ func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (st
 		return "", fail("signature_invalid")
 	}
 
-	// Step 4: time.
+	// (c) the body form.
+	if err := checkBodyForm(env); err != nil {
+		return "", err
+	}
+
+	// (d) the field rules.
+	if err := checkShape(env); err != nil {
+		return "", err
+	}
+	if err := checkValues(env); err != nil {
+		return "", err
+	}
+
+	// (e) the clock.
 	created, _ := integer(env, "created")
 	if created > now+p.Skew || created < now-p.Window {
 		return "", fail("too_old")
 	}
-	if exp, has := integer(env, "expires"); has {
-		// The vectors (expires_not_after_created) put the relation between
-		// expires and created before the past-expiry check, though spec 5.3
-		// lists time (step 4) before field rules (step 6).
-		if exp > created+MaxExpirySecs || exp <= created {
-			return "", fail("malformed")
-		}
-		if exp <= now {
-			return "", fail("expired")
-		}
-	}
-
-	// Step 6: enumerations and the rules between fields.
-	if err := checkValues(env); err != nil {
-		return "", err
+	if exp, has := integer(env, "expires"); has && exp <= now {
+		return "", fail("expired")
 	}
 	return HashOf(signed), nil
+}
+
+// checkBodyForm refuses a body that is not exactly {"text": <string>} (spec 5.1: a
+// receiver that does not know a body form refuses it).
+func checkBodyForm(env *Object) error {
+	body, ok := asObject(env.M["body"])
+	if !ok {
+		return fail("malformed")
+	}
+	if _, ok := str(body, "text"); !ok || len(body.M) != 1 {
+		return fail("unsupported_body")
+	}
+	return nil
 }
 
 // checkShape checks that the fields the draft types are present with the right types.
@@ -304,6 +332,9 @@ func checkValues(env *Object) error {
 	if rb, has := integer(env, "reply_by"); has && (reply != "required" || rb <= created) {
 		return fail("malformed")
 	}
+	if exp, has := integer(env, "expires"); has && (exp > created+MaxExpirySecs || exp <= created) {
+		return fail("malformed")
+	}
 	if task, has := str(env, "task"); has && utf8.RuneCountInString(task) > 64 {
 		return fail("malformed")
 	}
@@ -315,11 +346,7 @@ func checkValues(env *Object) error {
 		}
 	}
 	body, _ := asObject(env.M["body"])
-	text, hasText := str(body, "text")
-	if !hasText || len(body.M) != 1 {
-		return fail("unsupported_body")
-	}
-	if !noControl(text) {
+	if text, _ := str(body, "text"); !noControl(text) {
 		return fail("malformed")
 	}
 	return nil

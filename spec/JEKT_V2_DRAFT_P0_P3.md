@@ -71,7 +71,7 @@ A v1 message delivered by a v2 machine renders `V=1`, with the v1 fields only, a
 
 ### 5.1 Fields
 
-An envelope is one JSON object. All fields are inside the signature. Numbers are **integers** only (no fraction, no exponent); times are Unix seconds. Strings are UTF-8 with no control characters other than tab and newline in `body`.
+An envelope is one JSON object. All fields are inside the signature. Numbers are **integers** only (no fraction, no exponent, written as `0` or `-?[1-9][0-9]*`: `-0` is refused, not written as `0`), and a JSON value nests at most 32 levels deep; times are Unix seconds. Strings are UTF-8 with no control characters other than tab and newline in `body`.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -129,6 +129,8 @@ In this order, refusing at the first failure (section 9 lists the refusal reason
 6. (checked before step 4, so a message with a malformed field answers `malformed` whatever its time) `kind`, `reply`, `priority` and `tier` are enumerated values; `expires`, if present, is later than `created` and no more than seven days after it; `reply_by` is present only with `reply: required` and is later than `created`; every name in `crit` is understood.
 7. The `to` names an agent on this machine.
 
+**Which reason is reported.** When more than one check would fail, a receiver reports the first of these, whatever the numbering above: (a) the wire object's shape, `v` (`unsupported_version` when `v` is any integer other than 2 within plus or minus 2^53 - 1, a negative one included, `malformed` when it is missing, not an integer or an integer beyond that range) and the signature object's shape: `malformed`; (b) the key and the signature, checked on the received JSON as it is, before any field is read as a type: `from.key` unreadable is `malformed`; an envelope that cannot be written in canonical bytes (a number that is not an integer, a `-0`, nesting deeper than 32 levels) is `malformed`, the canonical bytes being needed to check the signature; `sig.key` different from `from.key` or from the id of the verifying key, or a signature that does not verify, is `signature_invalid`; (c) a body form that is not `{ "text": ... }`: `unsupported_body`; (d) every field rule (enumerations, identifier and length bounds, `expires` against `created`, `crit`): `malformed` or `unsupported_critical`, and when several field rules fail at once a receiver may report any one of them (the vectors never combine two); (e) the clock: `too_old` or `expired`. So which field is wrong tells a sender nothing unless the signature was good.
+
 Only after all of these does the receiving machine build the marker and hold or deliver the message. The agent never sees the envelope's raw fields as instructions.
 
 ### 5.4 Reference implementation and vectors
@@ -184,7 +186,9 @@ with the domain prefix `amx-jekt-v2-receipt` and the same canonicalisation. `sta
 
 A message has at most one terminal receipt (`delivered`, `refused` or `expired`), after at most one `accepted`. A sender's machine verifies each receipt against the receiving instance's key, checks that `env` is the hash of the message it sent, and shows the latest state to the sending agent; a receipt that does not verify, or names a message the machine did not send, is dropped without effect.
 
-When more than one check would fail, a sender's machine reports the first of: the shape, then `by` and the signature against the receiving instance's key, then that `msg` and `env` name the message it sent.
+A receipt's fields are bounded: `v` is 2; `msg` is 8 to 64 bytes (a message id, which is ASCII); `env` is unpadded base64url that decodes to exactly 32 bytes (a SHA-256 hash); `at` is an integer of 0 or more; `state` is one of the four above; and `reason` is a code from section 9 when `state` is `refused` and `null` otherwise. A receipt that fails any of these is malformed.
+
+When more than one check would fail, a sender's machine reports the first of: the shape (including the bounds above), then `by` and the signature against the receiving instance's key, then that `msg` and `env` name the message it sent. A malformed receipt is therefore reported as malformed even when its signature is also wrong.
 
 **A hop MUST pass receipts and MUST NOT answer for the receiving machine.** What a hop says on its own (for example, that it took the message) is not a receipt and MUST NOT be presented to the sending agent as `accepted` or `delivered`; the sender's result reads "taken by <hop>, not confirmed by the receiver" until a receipt arrives. A name that exists nowhere is answered `refused` with `unknown_recipient` when the receiving machine is reachable, and never as "unconfirmed".
 

@@ -8,6 +8,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::message::{classify, Chain};
 use crate::peer::list_peers;
+use crate::target::Target;
 use crate::{Error, Home, Mailbox};
 
 /// A message ready to show.
@@ -77,8 +78,15 @@ pub fn render(home: &Home, id: &str) -> Result<Rendered, ReadError> {
         plain(&peer_name(&envelope.from.instance))
     );
     let sensitive = envelope.tier == Tier::Sensitive;
-    let proven_chain = matches!(chain, Chain::PeerVerified { .. });
+    // A pane that nothing verifies is a pane where a notice could have been typed by anyone: its messages are shown
+    // no higher than `self-declared` (part 2, section 4.3).
+    let unverified_pane = matches!(
+        Target::load(home, &envelope.to.agent),
+        Ok(Some(t)) if t.tmux.is_some() && !t.verifier
+    );
+    let proven_chain = matches!(chain, Chain::PeerVerified { .. }) && !unverified_pane;
     let trust = match &chain {
+        Chain::PeerVerified { .. } if unverified_pane => "self-declared",
         Chain::PeerVerified { .. } => "peer-verified",
         Chain::Unverified => "unverified",
         Chain::SelfDeclared => "self-declared",
@@ -104,6 +112,9 @@ pub fn render(home: &Home, id: &str) -> Result<Rendered, ReadError> {
     fields.push(format!("PRIORITY={}", envelope.priority.as_str()));
     fields.push(format!("TS={}", envelope.created));
     let proven = match &chain {
+        Chain::PeerVerified { by } if unverified_pane => format!(
+            "not proven here: the signature checks against {by}, but this agent's pane has no verifier (see `jekt target`), so the delivery is shown as self-declared"
+        ),
         Chain::PeerVerified { by } => format!(
             "proven: the signature checks against the key of {}, which {by} certified, and {by} is an install pinned here",
             plain(&envelope.from.agent)
