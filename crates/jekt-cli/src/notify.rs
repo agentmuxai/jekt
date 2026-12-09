@@ -62,7 +62,8 @@ pub fn notify(home: &Home, reference: &str, out: &mut dyn Write) -> Result<(), S
     .map_err(|e| e.to_string())
 }
 
-/// `jekt target set AGENT (--tmux SESSION:WINDOW.PANE | --mailbox) [--submit] [--verifier]`.
+/// `jekt target set AGENT [--tmux SESSION:WINDOW.PANE] [--submit] [--verifier]`; without `--tmux` the agent is reached
+/// by the mailbox alone.
 pub fn target_set(
     home: &Home,
     agent: &str,

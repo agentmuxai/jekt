@@ -15,9 +15,23 @@ pub struct Pane {
 }
 
 impl Pane {
-    /// The pane the way tmux's `-t` names it: `session:window.pane`.
+    /// The pane the way tmux's `-t` names it: `session:window.pane`, as written in the target file.
     pub fn spec(&self) -> String {
         format!("{}:{}.{}", self.session, self.window, self.pane)
+    }
+
+    /// The same pane for tmux's `-t`, with the session (and a window given by name) matched exactly. tmux otherwise
+    /// takes the closest session whose name starts with the one given, which would put a notice in another agent's
+    /// pane when this one's session is gone.
+    pub fn exact(&self) -> String {
+        let by_index_or_id =
+            self.window.bytes().all(|b| b.is_ascii_digit()) || self.window.starts_with('@');
+        let window = if by_index_or_id {
+            self.window.clone()
+        } else {
+            format!("={}", self.window)
+        };
+        format!("={}:{}.{}", self.session, window, self.pane)
     }
 }
 

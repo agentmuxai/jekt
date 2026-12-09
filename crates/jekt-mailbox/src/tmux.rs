@@ -84,7 +84,7 @@ pub fn type_line(pane: &Pane, line: &str, submit: bool) -> Result<(), TypeError>
         "-b",
         &buffer,
         "-t",
-        &pane.spec(),
+        &pane.exact(),
     ]);
     if let Err(e) = run(paste, None) {
         let mut drop = tmux();
@@ -94,7 +94,7 @@ pub fn type_line(pane: &Pane, line: &str, submit: bool) -> Result<(), TypeError>
     }
     if submit {
         let mut enter = tmux();
-        enter.args(["send-keys", "-t", &pane.spec(), "Enter"]);
+        enter.args(["send-keys", "-t", &pane.exact(), "Enter"]);
         run(enter, None)?;
     }
     Ok(())

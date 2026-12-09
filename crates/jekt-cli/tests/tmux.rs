@@ -496,3 +496,38 @@ fn verify_fails_loudly_when_it_cannot_answer() {
     assert_eq!(none["rewritten"], "just a prompt");
     assert_eq!(none["context"], "");
 }
+
+#[test]
+fn a_session_that_is_gone_does_not_send_the_notice_to_another_whose_name_starts_the_same() {
+    let Some(s) = setup(&["--verifier", "--submit"], "hello") else {
+        return;
+    };
+    // The reviewer's pane is `rv`. Take it away and leave `rv2`: tmux alone would take `rv2` for `rv`.
+    s.server.pane("rv2");
+    assert!(s
+        .server
+        .tmux(&["kill-session", "-t", "=rv"])
+        .status
+        .success());
+    let out = s.server.jekt(&s.reviewer, &["receive"], Some(&s.text));
+    assert!(out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("not typed"),
+        "{out:?}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let screen = String::from_utf8_lossy(
+        &s.server
+            .tmux(&["capture-pane", "-p", "-J", "-t", "=rv2:0.0"])
+            .stdout,
+    )
+    .into_owned();
+    assert!(!screen.contains("JEKT"), "{screen}");
+    // The notice was not consumed either: it is still to be had.
+    let id = ok(jekt(&s.reviewer, &["inbox"], None))
+        .split(' ')
+        .next()
+        .unwrap()
+        .to_string();
+    assert!(ok(jekt(&s.reviewer, &["notice", &id], None)).starts_with("[JEKT-NOTICE"));
+}
