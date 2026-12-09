@@ -1,0 +1,11 @@
+{
+  "jekt": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "jekt-hook antigravity",
+        "timeout": 10
+      }
+    ]
+  }
+}

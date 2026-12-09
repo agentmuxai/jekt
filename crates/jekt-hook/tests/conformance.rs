@@ -7,7 +7,7 @@
 use std::cell::Cell;
 
 use jekt_hook::verifier::{Answer, Failure};
-use jekt_hook::{claude, codex, gemini, hermes};
+use jekt_hook::{antigravity, claude, codex, gemini, hermes};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -33,12 +33,21 @@ fn pre_llm_call(prompt: &str) -> String {
     .to_string()
 }
 
+fn pre_invocation(prompt: &str) -> String {
+    json!({
+        "hookEventName": "PreInvocation", "conversationId": "c", "cwd": "/x", "invocationNum": 0,
+        "initialNumSteps": 1, "lastUserInput": prompt,
+    })
+    .to_string()
+}
+
 /// The harnesses whose hook is in this crate: its name, what it is sent, its answer, and whether the hook can stop
 /// a prompt (Hermes's cannot: it says in its context that the prompt is not verified).
-const HARNESSES: [(&str, Input, Respond, bool); 4] = [
+const HARNESSES: [(&str, Input, Respond, bool); 5] = [
     ("claude-code", user_prompt_submit, claude::respond, true),
     ("codex", user_prompt_submit, codex::respond, true),
     ("gemini", before_agent, gemini::respond, true),
+    ("antigravity", pre_invocation, antigravity::respond, true),
     ("hermes", pre_llm_call, hermes::respond, false),
 ];
 
@@ -101,6 +110,17 @@ fn spoken(output: &str) -> (bool, String) {
     let value: Value = serde_json::from_str(output).expect("the hook writes JSON");
     if let Some(context) = value["context"].as_str() {
         return (false, context.to_string());
+    }
+    // Antigravity: an instruction for the agent, or an error shown to the person that ends the turn.
+    if let Some(step) = value["injectSteps"].get(0) {
+        if value["terminationBehavior"] == "terminate" {
+            let shown = step["errorMessage"]["userMessage"].as_str().unwrap_or("");
+            return (true, shown.to_string());
+        }
+        let text = step["systemMessage"]["systemMessage"]
+            .as_str()
+            .unwrap_or("");
+        return (false, text.to_string());
     }
     if value["decision"] == "block" || value["decision"] == "deny" {
         return (true, value["reason"].as_str().unwrap_or("").to_string());
