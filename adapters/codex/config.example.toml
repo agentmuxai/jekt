@@ -1,0 +1,7 @@
+# The same hook, inline in Codex's config.toml instead of a hooks.json file.
+[[hooks.UserPromptSubmit]]
+
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = "jekt-hook codex"
+timeout = 10
