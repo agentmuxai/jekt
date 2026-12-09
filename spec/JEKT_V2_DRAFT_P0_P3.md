@@ -104,6 +104,8 @@ The **signed bytes** are the ASCII string `amx-jekt-v2` followed by one line fee
 { "envelope": { ... }, "sig": { "alg": "ed25519", "key": "<agent key id>", "sig": "<base64url, no padding>" } }
 ```
 
+The wire object MAY also carry a `cert` member (an object), which the envelope signature does not cover: a transport whose receiver has no other way to find the chain from the signing key to a key it trusts puts the certificate there, and the receiver checks it on its own. A receiver that has no use for it ignores its content; a wire object has no other members.
+
 The signature is made with the sender agent's key. `sig.key` MUST equal `envelope.from.key`. Because numbers are integers and every string is UTF-8, RFC 8785's number and string rules reduce to simple, testable ones; an implementation that needs a float or a non-UTF-8 byte in an envelope has found a bug in the sender.
 
 A **domain prefix** separates this signature from every v1 signature and from the receipts and quotes below (each has its own prefix): a signature made for one purpose is never valid for another.
@@ -119,7 +121,7 @@ A **domain prefix** separates this signature from every v1 signature and from th
 
 In this order, refusing at the first failure (section 9 lists the refusal reasons):
 
-1. `v` is 2, the wire object has exactly the members above, and the envelope is within the size limits of the transport (this draft sets no limit of its own; a receiver MUST bound what it parses).
+1. `v` is 2, the wire object has exactly the members above (`envelope`, `sig`, and optionally `cert`), and the envelope is within the size limits of the transport (this draft sets no limit of its own; a receiver MUST bound what it parses).
 2. `sig.key` equals `from.key`, and that key is certified for `from.agent` by `from.instance`'s key, by the same chain v1 checks for the tier the message arrived on. A message whose chain cannot be checked is not refused for v2's sake alone: it is delivered with the `TRUST` value v1 would give it, and `V=2` describes the envelope, not the sender.
 3. The signature verifies over the signed bytes.
 4. `created` is at most the skew allowance ahead of the receiver's clock and at most the signature window behind it (both limits are inclusive: `created` equal to `now + skew` or to `now - window` is accepted; the v1 windows apply); `expires`, if present, is strictly later than the receiver's clock (`expires` equal to now is `expired`).
