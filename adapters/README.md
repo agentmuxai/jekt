@@ -6,7 +6,7 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 |---|---|---|
 | Claude Code | [claude-code/](claude-code/) (`jekt-hook claude-code`) | first version |
 | Codex | [codex/](codex/) (`jekt-hook codex`) | first version |
-| A harness with no hook | a generic wrapper | planned |
+| A harness with no hook | [generic/](generic/) (`jekt-wrap`) | first version, Unix terminals |
 
 A harness with no hook is not unprotected, only less protected: the command that types a notice into its pane labels it `[JEKT-UNVERIFIED-TRANSPORT`, and the instruction file the command installs tells the agent what that means.
 
