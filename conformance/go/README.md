@@ -1,0 +1,36 @@
+# Jekt v2 conformance: a second implementation, in Go
+
+This is an independent implementation of the Jekt v2 draft ([spec/JEKT_V2_DRAFT_P0_P3.md](../../spec/JEKT_V2_DRAFT_P0_P3.md)): RFC 8785 canonical bytes for the draft's integer-only subset, envelope signing and verification, receipts, and attested quotes. It exists because the draft's release conditions ask for an implementation other than the reference crate that passes the vectors (spec section 12 and 13).
+
+**Provenance.** It was written from the specification text and the files in [vectors/](../../vectors) only. It does not read or copy `crates/jekt-core` or `tools/gen_vectors.py`, and it uses only the Go standard library, so a disagreement with the reference crate is a spec bug or a code bug, not a shared mistake.
+
+## Run
+
+```text
+cd conformance/go
+go test ./...
+```
+
+`vectors_test.go` runs every case of `vectors/canonical.json`, `envelope.json`, `receipt.json` and `quote.json`, signing cases included (Ed25519 is deterministic, so the signature itself must match), and checks how the vectors' key ids and instance ids derive from the keys.
+
+## What it covers, and what it leaves out
+
+Covered: canonical bytes, envelope sign and verify (spec 5.2, 5.3 steps 1 to 4 and 6), receipts (7.4), quotes (8.2 to 8.4).
+
+Left to the receiver's own state, so not in the vectors: certification chains (5.3 step 2, `not_certified`), replay (`replayed`, 10.2), and whether `to` names an agent on the machine (`unknown_recipient`, `not_permitted`).
+
+## Where the vectors fix a rule the draft text does not
+
+- `expires` must be later than `created` (`expires_not_after_created` expects `malformed`), and that check comes before the check that `expires` is in the past, although 5.3 lists time (step 4) before field rules (step 6).
+- Time limits are inclusive: a `created` exactly `window` seconds old or exactly `skew` seconds ahead is accepted, and `expires == now` is expired.
+- The skew and window values come from the vector file (`skew_secs`, `window_secs`); the draft says only that v1's windows apply.
+- The values `tier` may take are v1's; this implementation accepts `info`, `coord` and `sensitive`.
+
+## Fuzz and property tests
+
+`fuzz_test.go` has one Go fuzz target for each parser and verifier: `FuzzCanonical` (parse, canonicalise, and check the canonical bytes parse back to the same value and are stable), `FuzzVerifyEnvelope`, `FuzzVerifyReceipt` and `FuzzCheckQuote` (nothing panics, and every refusal is a code the draft defines). Plain `go test` runs each over a seed corpus made of every input in `vectors/`. To fuzz one:
+
+```text
+cd conformance/go
+go test -run '^$' -fuzz '^FuzzCanonical$' -fuzztime 60s
+```

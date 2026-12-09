@@ -78,15 +78,15 @@ An envelope is one JSON object. All fields are inside the signature. Numbers are
 | `v` | integer | yes | `2` |
 | `id` | string | yes | Message id: 8 to 64 characters of `A-Z a-z 0-9 . _ -`; unique per sender |
 | `from` | object | yes | `{ "agent": name, "key": agent key id, "instance": instance id }` |
-| `to` | object | yes | `{ "agent": name }`, and `"instance"` when known |
+| `to` | object | yes | `{ "agent": name }`, and `"instance"` (an instance id, below) when known; no other member |
 | `created` | integer | yes | Time the sender's machine made it |
 | `expires` | integer | no | Time after which it MUST NOT be delivered (7.1) |
 | `kind` | string | yes | `work`, `info`, `question`, `result` or `status` (7.2) |
 | `reply` | string | yes | `none`, `optional` or `required` |
 | `reply_by` | integer | no | Time by which a reply is wanted; only with `reply: required` |
 | `priority` | string | yes | `normal` or `urgent` |
-| `tier` | string | yes | The tier the sender declares; as in v1, a receiver takes only `sensitive` from it |
-| `task` | string | no | An opaque reference, at most 64 characters (a task number, for example) |
+| `tier` | string | yes | `info`, `coord` or `sensitive`: the tier the sender declares; as in v1, a receiver takes only `sensitive` from it |
+| `task` | string | no | An opaque reference, 1 to 64 characters (Unicode scalar values, not bytes) with no control character (a task number, for example) |
 | `thread` | string | no | A message id naming the first message of a conversation |
 | `in_reply_to` | string | no | The `id` of the message this one answers |
 | `body` | object | yes | `{ "text": string }` in this draft. A later part adds a sealed form; a receiver that does not know a body form MUST refuse the message |
@@ -94,7 +94,7 @@ An envelope is one JSON object. All fields are inside the signature. Numbers are
 | `quote` | object | no | An attested quote (section 8) |
 | `crit` | array of strings | no | Names of fields the receiver MUST understand, or refuse the message |
 
-A receiver MUST ignore a field it does not know unless the field's name is in `crit`, and MUST refuse the message if it is. A sender MUST NOT put a name in `crit` that its own machine does not implement.
+A receiver MUST ignore a field it does not know unless the field's name is in `crit`, and MUST refuse the message if it is. A name in `crit` is understood when it is one of the field names of this table, `crit` itself and the required fields included (naming a required field changes nothing, since a receiver already needs it). A sender MUST NOT put a name in `crit` that its own machine does not implement.
 
 ### 5.2 Canonical bytes and signature
 
@@ -104,20 +104,29 @@ The **signed bytes** are the ASCII string `amx-jekt-v2` followed by one line fee
 { "envelope": { ... }, "sig": { "alg": "ed25519", "key": "<agent key id>", "sig": "<base64url, no padding>" } }
 ```
 
+The wire object MAY also carry a `cert` member (an object), which the envelope signature does not cover: a transport whose receiver has no other way to find the chain from the signing key to a key it trusts puts the certificate there, and the receiver checks it on its own. A receiver that has no use for it ignores its content; a wire object has no other members.
+
 The signature is made with the sender agent's key. `sig.key` MUST equal `envelope.from.key`. Because numbers are integers and every string is UTF-8, RFC 8785's number and string rules reduce to simple, testable ones; an implementation that needs a float or a non-UTF-8 byte in an envelope has found a bug in the sender.
 
 A **domain prefix** separates this signature from every v1 signature and from the receipts and quotes below (each has its own prefix): a signature made for one purpose is never valid for another.
+
+### 5.2.1 Identifiers
+
+- **Key id.** The SHA-256 digest of the 32-byte Ed25519 public key, encoded as unpadded base64url (43 characters). `from.key` and `sig.key` are key ids.
+- **Instance id.** The first 16 bytes of the SHA-256 digest of the instance's 32-byte Ed25519 public key, encoded as lower-case base32 (RFC 4648 alphabet, no padding): 26 characters from `a-z` and `2-7`.
+- **Base64url** in this document is always the unpadded alphabet of RFC 4648 section 5, and a decoder MUST refuse a string that is not the one canonical encoding of its bytes.
+- **The verifying key.** The receiver finds the public key for `sig.key` by key id, among the agent keys whose chain it has checked (step 2 below). A test vector supplies that set as a `keys` object that maps a key id to the base64url public key; a receiver in production takes it from the chain its transport defines.
 
 ### 5.3 What the receiver checks
 
 In this order, refusing at the first failure (section 9 lists the refusal reasons):
 
-1. `v` is 2, the wire object has exactly the members above, and the envelope is within the size limits of the transport (this draft sets no limit of its own; a receiver MUST bound what it parses).
+1. `v` is 2, the wire object has exactly the members above (`envelope`, `sig`, and optionally `cert`), and the envelope is within the size limits of the transport (this draft sets no limit of its own; a receiver MUST bound what it parses).
 2. `sig.key` equals `from.key`, and that key is certified for `from.agent` by `from.instance`'s key, by the same chain v1 checks for the tier the message arrived on. A message whose chain cannot be checked is not refused for v2's sake alone: it is delivered with the `TRUST` value v1 would give it, and `V=2` describes the envelope, not the sender.
 3. The signature verifies over the signed bytes.
-4. `created` is not further in the future than the receiver's clock-skew allowance and not older than the receiver's signature window (the v1 windows apply); `expires`, if present, is in the future.
+4. `created` is at most the skew allowance ahead of the receiver's clock and at most the signature window behind it (both limits are inclusive: `created` equal to `now + skew` or to `now - window` is accepted; the limits are the transport's v1 windows, and the reference implementation and the test vectors use the loosest of them: skew 300 seconds, window 2100 seconds); `expires`, if present, is strictly later than the receiver's clock (`expires` equal to now is `expired`).
 5. `id` has not been delivered before from this sender (section 10.2).
-6. `kind`, `reply`, `priority` and `tier` are enumerated values; `reply_by` is present only with `reply: required` and is later than `created`; every name in `crit` is understood.
+6. (checked before step 4, so a message with a malformed field answers `malformed` whatever its time) `kind`, `reply`, `priority` and `tier` are enumerated values; `expires`, if present, is later than `created` and no more than seven days after it; `reply_by` is present only with `reply: required` and is later than `created`; every name in `crit` is understood.
 7. The `to` names an agent on this machine.
 
 Only after all of these does the receiving machine build the marker and hold or deliver the message. The agent never sees the envelope's raw fields as instructions.
@@ -174,6 +183,8 @@ with the domain prefix `amx-jekt-v2-receipt` and the same canonicalisation. `sta
 - `expired`: it was accepted and expired before delivery.
 
 A message has at most one terminal receipt (`delivered`, `refused` or `expired`), after at most one `accepted`. A sender's machine verifies each receipt against the receiving instance's key, checks that `env` is the hash of the message it sent, and shows the latest state to the sending agent; a receipt that does not verify, or names a message the machine did not send, is dropped without effect.
+
+When more than one check would fail, a sender's machine reports the first of: the shape, then `by` and the signature against the receiving instance's key, then that `msg` and `env` name the message it sent.
 
 **A hop MUST pass receipts and MUST NOT answer for the receiving machine.** What a hop says on its own (for example, that it took the message) is not a receipt and MUST NOT be presented to the sending agent as `accepted` or `delivered`; the sender's result reads "taken by <hop>, not confirmed by the receiver" until a receipt arrives. A name that exists nowhere is answered `refused` with `unknown_recipient` when the receiving machine is reachable, and never as "unconfirmed".
 
