@@ -48,8 +48,9 @@ Fields appear in this order. Those in brackets are present only when they apply:
 
 ```text
 V=2 FROM=<from> TO=<to> TIER=<tier> DELIVERY=<delivery> TRUST=<trust>
+    [the v1 fields that apply, in their v1 order: SIG, ESCALATE, FILES and the rest]
     [KIND=<kind>] REPLY=<reply> [EXPIRES=<unix>] [QUOTE=<quote-status>]
-    [SIG=...] [ESCALATE=...] [FILES=<n>] MSGID=<id> PRIORITY=<priority> TS=<unix>
+    MSGID=<id> PRIORITY=<priority> TS=<unix>
 ```
 
 `FROM`, `TO`, `TIER`, `DELIVERY`, `TRUST`, `SIG`, `ESCALATE`, `FILES`, `MSGID` and `TS` keep their v1 meaning, values and escaping. `KIND`, `EXPIRES` and `QUOTE` are defined in sections 7 and 8; they appear only for messages that came as v2 envelopes. A receiver MUST compute every field itself; it MUST NOT copy any of them from the body or from a field of the envelope the sender chose, with the single exception of the values the envelope's signature proves (`FROM`, `TO`, `KIND`, `REPLY`, `PRIORITY`, `EXPIRES`).
