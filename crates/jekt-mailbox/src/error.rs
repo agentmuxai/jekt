@@ -18,6 +18,12 @@ pub enum Error {
     BadTime,
     /// A path with no parent directory or no file name that is text.
     BadPath { path: PathBuf },
+    /// A key or certificate file that is there already: it is never replaced.
+    Exists { path: PathBuf },
+    /// An agent name that could not be a file name: 1 to 64 characters of `A-Z a-z 0-9 . _ -`, not starting with a dot.
+    BadName,
+    /// A key file whose text is not a key, or a certificate that does not check.
+    BadKey { path: PathBuf },
     /// A message with this id is already in the inbox.
     Duplicate,
     /// No message with this id.
@@ -41,6 +47,9 @@ impl fmt::Display for Error {
             Error::BadId => write!(f, "a message id is 8 to 64 characters of A-Z a-z 0-9 . _ -"),
             Error::BadTime => write!(f, "a message's created time cannot be before 1970"),
             Error::BadPath { path } => write!(f, "{} has no parent directory or no file name that is text", path.display()),
+            Error::Exists { path } => write!(f, "{} is there already; it is not replaced", path.display()),
+            Error::BadName => write!(f, "an agent name is 1 to 64 characters of A-Z a-z 0-9 . _ -, and does not start with a dot"),
+            Error::BadKey { path } => write!(f, "{} is not a valid key file", path.display()),
             Error::Duplicate => write!(f, "a message with this id is already in the inbox"),
             Error::NotFound => write!(f, "no message with this id"),
             Error::TooLarge => write!(f, "the message is larger than {} bytes", crate::MAX_MESSAGE_BYTES),

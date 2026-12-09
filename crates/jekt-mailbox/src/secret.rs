@@ -45,3 +45,33 @@ pub fn read_secret(path: &Path) -> Result<Vec<u8>, Error> {
     check_mode(path, meta.mode(), 0o077)?;
     fs::read(path).map_err(io("reading", path))
 }
+
+/// Make a secret file that is not there yet: like [`write_secret`], but an existing file is [`Error::Exists`] and is
+/// left as it is (the new file is linked into place, which fails rather than replaces).
+pub fn create_secret(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    let bad = || Error::BadPath {
+        path: path.to_path_buf(),
+    };
+    let dir = path.parent().ok_or_else(bad)?;
+    let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(bad)?;
+    let tmp = dir.join(format!(".{name}.{}.new", std::process::id()));
+    let result = (|| {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&tmp)
+            .map_err(io("creating", &tmp))?;
+        file.write_all(bytes).map_err(io("writing", &tmp))?;
+        file.sync_all().map_err(io("syncing", &tmp))?;
+        match fs::hard_link(&tmp, path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(Error::Exists {
+                path: path.to_path_buf(),
+            }),
+            Err(e) => Err(io("linking", path)(e)),
+        }
+    })();
+    let _ = fs::remove_file(&tmp);
+    result
+}
