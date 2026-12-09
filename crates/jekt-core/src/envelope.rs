@@ -452,6 +452,9 @@ impl VerifyOptions {
 pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<Envelope, Refusal> {
     let members = wire.as_object().ok_or(Refusal::Malformed)?;
     // `envelope` and `sig`, and optionally `cert` (not covered by the signature, checked by the caller).
+    if members.get("cert").is_some_and(|cert| !cert.is_object()) {
+        return Err(Refusal::Malformed);
+    }
     let extra = usize::from(members.contains_key("cert"));
     if members.len() != 2 + extra {
         return Err(Refusal::Malformed);
@@ -459,20 +462,26 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
     let envelope_value = members.get("envelope").ok_or(Refusal::Malformed)?;
     let sig_value = members.get("sig").ok_or(Refusal::Malformed)?;
     let envelope_members = envelope_value.as_object().ok_or(Refusal::Malformed)?;
-    match envelope_members.get("v").and_then(Value::as_u64) {
-        Some(ENVELOPE_VERSION) => {}
-        Some(_) => return Err(Refusal::UnsupportedVersion),
-        None => return Err(Refusal::Malformed),
+    match envelope_members.get("v") {
+        Some(v) if v.as_u64() == Some(ENVELOPE_VERSION) => {}
+        // Any other integer in range (the range envelopes are written in), a negative one included, is a version this build
+        // does not implement; one beyond it is not an integer this protocol has.
+        Some(v) if in_safe_range(v) => return Err(Refusal::UnsupportedVersion),
+        _ => return Err(Refusal::Malformed),
     }
     let wire_sig: WireSignature =
         serde_json::from_value(sig_value.clone()).map_err(|_| Refusal::Malformed)?;
     if wire_sig.alg != "ed25519" {
         return Err(Refusal::Malformed);
     }
-    check_body_form(envelope_members)?;
-    let envelope: Envelope =
-        serde_json::from_value(envelope_value.clone()).map_err(|_| Refusal::Malformed)?;
-    if wire_sig.key != envelope.from.key || wire_sig.key != keys::key_id(&key.to_bytes()) {
+    // The key and the signature are checked on the JSON as received, before any field is read as a type (draft 5.3).
+    let from_key = envelope_members
+        .get("from")
+        .and_then(Value::as_object)
+        .and_then(|from| from.get("key"))
+        .and_then(Value::as_str)
+        .ok_or(Refusal::Malformed)?;
+    if wire_sig.key != from_key || wire_sig.key != keys::key_id(&key.to_bytes()) {
         return Err(Refusal::SignatureInvalid);
     }
     let bytes = signed_bytes(envelope_value).map_err(|_| Refusal::Malformed)?;
@@ -481,6 +490,9 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
         .ok_or(Refusal::SignatureInvalid)?;
     key.verify_strict(&bytes, &Signature::from_bytes(&sig_bytes))
         .map_err(|_| Refusal::SignatureInvalid)?;
+    check_body_form(envelope_members)?;
+    let envelope: Envelope =
+        serde_json::from_value(envelope_value.clone()).map_err(|_| Refusal::Malformed)?;
     envelope.validate_syntax()?;
     envelope.check_time(opts)?;
     Ok(envelope)
@@ -498,6 +510,12 @@ fn check_body_form(envelope: &Map<String, Value>) -> Result<(), Refusal> {
     } else {
         Err(Refusal::UnsupportedBody)
     }
+}
+
+/// Whether `v` is an integer within +/- (2^53 - 1), the range envelopes are written in.
+fn in_safe_range(v: &Value) -> bool {
+    let max = canonical::MAX_SAFE_INTEGER;
+    v.as_i64().is_some_and(|n| n.unsigned_abs() <= max) || v.as_u64().is_some_and(|n| n <= max)
 }
 
 /// Parse a message from the wire, refusing one that is too large, is not JSON, or repeats a member name (a repeated name
@@ -636,6 +654,14 @@ mod tests {
         signing_key(1).verifying_key()
     }
 
+    /// `wire` with its signature made again over its (altered) envelope, by the key of `key()`.
+    fn resigned(mut wire: Value) -> Value {
+        let bytes = signed_bytes(&wire["envelope"]).unwrap();
+        let sig = signing_key(1).sign(&bytes);
+        wire["sig"]["sig"] = json!(keys::b64url(&sig.to_bytes()));
+        wire
+    }
+
     #[test]
     fn a_signed_envelope_verifies_and_comes_back_unchanged() {
         let env = envelope(NOW);
@@ -728,6 +754,7 @@ mod tests {
         assert_eq!(verify(&no_alg, &key(), &opts()), Err(Refusal::Malformed));
         let mut bad_kind = wire.clone();
         bad_kind["envelope"]["kind"] = json!("shout");
+        let bad_kind = resigned(bad_kind);
         assert_eq!(verify(&bad_kind, &key(), &opts()), Err(Refusal::Malformed));
         assert_eq!(
             verify(&json!([1, 2]), &key(), &opts()),
@@ -736,15 +763,79 @@ mod tests {
     }
 
     #[test]
+    fn a_bad_signature_is_reported_before_a_bad_field() {
+        // An unknown kind AND the wrong key: the signature comes first.
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["kind"] = json!("shout");
+        let other = SigningKey::from_bytes(&[9; 32]).verifying_key();
+        assert_eq!(
+            verify(&wire, &other, &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        // The same unknown kind with the right key but a signature made before the change: still the signature.
+        assert_eq!(
+            verify(&wire, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        // A sealed body with a bad signature: the signature.
+        let mut sealed = signed(&envelope(NOW));
+        sealed["envelope"]["body"] = json!({"sealed": "AAAA"});
+        assert_eq!(
+            verify(&sealed, &key(), &opts()),
+            Err(Refusal::SignatureInvalid)
+        );
+        // A version other than 2 wins over everything after it.
+        let mut v4 = signed(&envelope(NOW));
+        v4["envelope"]["v"] = json!(4);
+        v4["envelope"]["kind"] = json!("shout");
+        assert_eq!(
+            verify(&v4, &key(), &opts()),
+            Err(Refusal::UnsupportedVersion)
+        );
+        for other in [json!(-1), json!(0), json!(3)] {
+            let mut wire = signed(&envelope(NOW));
+            wire["envelope"]["v"] = other.clone();
+            assert_eq!(
+                verify(&wire, &key(), &opts()),
+                Err(Refusal::UnsupportedVersion),
+                "{other}"
+            );
+        }
+        for not_an_integer in [
+            json!("2"),
+            json!(2.5),
+            json!(null),
+            json!(9_007_199_254_740_993_u64),
+            json!(-9_007_199_254_740_993_i64),
+        ] {
+            let mut wire = signed(&envelope(NOW));
+            wire["envelope"]["v"] = not_an_integer.clone();
+            assert_eq!(
+                verify(&wire, &key(), &opts()),
+                Err(Refusal::Malformed),
+                "{not_an_integer}"
+            );
+        }
+    }
+
+    #[test]
     fn a_cert_member_is_allowed_and_not_covered_by_the_signature() {
         let mut wire = signed(&envelope(NOW));
         wire["cert"] = json!({"anything": "the caller checks"});
         assert!(verify(&wire, &key(), &opts()).is_ok());
-        wire["cert"] = json!(null);
+        wire["cert"] = json!({});
         assert!(
             verify(&wire, &key(), &opts()).is_ok(),
             "its content is not read here"
         );
+        for not_an_object in [json!(null), json!(1), json!("c"), json!([])] {
+            wire["cert"] = not_an_object.clone();
+            assert_eq!(
+                verify(&wire, &key(), &opts()),
+                Err(Refusal::Malformed),
+                "{not_an_object}"
+            );
+        }
         let mut two_more = signed(&envelope(NOW));
         two_more["cert"] = json!(1);
         two_more["other"] = json!(1);
@@ -765,6 +856,7 @@ mod tests {
     fn a_body_form_this_build_does_not_know_is_refused_as_such() {
         let mut wire = signed(&envelope(NOW));
         wire["envelope"]["body"] = json!({"sealed": "AAAA"});
+        let wire = resigned(wire);
         assert_eq!(
             verify(&wire, &key(), &opts()),
             Err(Refusal::UnsupportedBody)

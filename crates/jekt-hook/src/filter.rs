@@ -27,11 +27,22 @@ use crate::verifier::{Answer, Failure};
 
 /// The most of one paste that is read; more is not passed on.
 pub const MAX_PASTE: usize = 8 * 1024 * 1024;
+/// The most of a typed line that is held for checking; a line that goes past it is not submitted.
+pub const MAX_HELD: usize = 64 * 1024;
+/// The most of a line that is remembered; past it the line is no longer known.
+const MAX_LINE: usize = 1024 * 1024;
+/// How much of a held line is looked at again for each character typed. Whether a line can still turn out to be a
+/// notice is settled in the first few characters (a bracket, two spaces, `jekt` and a word), so past this nothing
+/// changes and the check is not repeated.
+const SETTLED: usize = 256;
+/// Said to the person when a line was too long to check.
+const TOO_LONG: &str =
+    "Jekt: this line is too long to check for a Jekt notice or marker, so it was not submitted.";
 
 /// Said to the person when a line that held a bracket was edited with keys the filter cannot follow.
-const EDITED: &str = "Jekt: this line was edited with cursor or editing keys after a bracket was typed, so it cannot be checked. It was not submitted: clear the line (Ctrl-U or Ctrl-C) and type it again.";
+const EDITED: &str = "Jekt: this line was edited with cursor or editing keys and holds a bracket, so it cannot be checked. It was not submitted. Delete the line and send one without a bracket; after that a line with a bracket goes through again.";
 /// Said to the person when a Jekt-looking form was already passed on, by editing, before it could be held.
-const FORWARDED: &str = "Jekt: this line holds text that looks like a Jekt notice or marker and was typed before it could be checked. It was not submitted: delete that text, or clear the line (Ctrl-U or Ctrl-C), and try again.";
+const FORWARDED: &str = "Jekt: this line holds text that looks like a Jekt notice or marker and was typed before it could be checked. It was not submitted: delete that text and try again.";
 
 const PASTE_BEGIN: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
@@ -72,18 +83,27 @@ fn front(buf: &[u8]) -> Front {
     }
 }
 
-/// How long the escape sequence at the front of `rest` is, or `None` when more bytes are needed.
+/// How long the escape sequence at the front of `rest` is, or `None` when more bytes are needed. A control byte
+/// (a carriage return, a line feed, another escape) inside a sequence ends it before that byte, as a terminal's own
+/// parser runs it: the byte is then read as it would be anywhere else.
 fn escape_len(rest: &[u8]) -> Option<usize> {
     match *rest.get(1)? {
         b'[' => {
             for (i, &c) in rest.iter().enumerate().skip(2) {
+                if c < 0x20 {
+                    return Some(i);
+                }
                 if (0x40..=0x7e).contains(&c) || i > 64 {
                     return Some(i + 1);
                 }
             }
             None
         }
-        b'O' => (rest.len() >= 3).then_some(3),
+        b'O' => match rest.get(2) {
+            None => None,
+            Some(&c) if c < 0x20 => Some(2),
+            Some(_) => Some(3),
+        },
         _ => Some(2),
     }
 }
@@ -123,6 +143,11 @@ pub struct Filter {
     unknown: bool,
     /// An opener (a bracket, a look-alike of one, an invisible character) was typed on this line.
     suspicious: bool,
+    /// The held line went past [`MAX_HELD`]: it is dropped, and so is the rest of the line.
+    overflow: bool,
+    /// Byte ranges of `line` that came from a paste that was checked (and rewritten where it had to be). What
+    /// `scan` flags inside one is a label this filter wrote, or a verified notice: not a form that slipped past.
+    checked: Vec<(usize, usize)>,
     /// The paste being read.
     paste: Option<Vec<u8>>,
     /// Bytes of the paste already looked through for its end.
@@ -166,7 +191,11 @@ impl Filter {
                     continue;
                 }
                 let Some(len) = escape_len(rest) else { break };
-                if self.held_from.is_none() {
+                if is_enter(&rest[..len]) {
+                    // Enter, written as an escape sequence (the keypad, or a terminal that reports keys in full):
+                    // the line ends here like it does with a carriage return.
+                    self.end_line(&rest[..len], &mut sink, verify);
+                } else if self.held_from.is_none() && !self.overflow {
                     sink.forward(&rest[..len]);
                     self.unknown |= moves_cursor(&rest[..len]);
                 }
@@ -212,7 +241,22 @@ impl Filter {
 
     /// A character of text. `raw` is the bytes it came as.
     fn text(&mut self, c: char, raw: &[u8], sink: &mut Sink) {
+        if self.overflow {
+            return;
+        }
         if let Some(from) = self.held_from {
+            let held = self.line.len() - from;
+            if held > MAX_HELD {
+                self.line.truncate(from);
+                self.clamp_checked();
+                self.held_from = None;
+                self.overflow = true;
+                return;
+            }
+            if held > SETTLED {
+                self.line.push(c);
+                return;
+            }
             let mut candidate = self.line[from..].to_string();
             candidate.push(c);
             if could_become(&candidate) {
@@ -228,15 +272,25 @@ impl Filter {
         } else {
             self.line.push(c);
             sink.forward(raw);
+            if self.line.len() > MAX_LINE {
+                // Too long to remember: what the harness holds is no longer known.
+                self.line.clear();
+                self.checked.clear();
+                self.unknown = true;
+            }
         }
     }
 
     /// A control byte: a line end, a backspace, or something that abandons the line.
     fn control(&mut self, b: u8, sink: &mut Sink, verify: Verify<'_>) {
+        if self.overflow && !matches!(b, b'\r' | b'\n' | 0x03 | 0x15 | 0x1a) {
+            return;
+        }
         match b {
-            b'\r' | b'\n' => self.end_line(b, sink, verify),
+            b'\r' | b'\n' => self.end_line(&[b], sink, verify),
             0x08 | 0x7f => {
                 self.line.pop();
+                self.clamp_checked();
                 match self.held_from {
                     Some(from) if self.line.len() <= from => self.held_from = None,
                     Some(_) => {}
@@ -244,9 +298,10 @@ impl Filter {
                 }
             }
             b'\t' => self.text('\t', &[b], sink),
-            // Ctrl-C, Ctrl-U, Ctrl-Z: the line is abandoned, and what was held with it.
+            // Ctrl-C, Ctrl-U, Ctrl-Z: what was held is dropped. They may leave text in the harness's line (Ctrl-U kills
+            // only back to the cursor), so a line that was edited stays unknown.
             0x03 | 0x15 | 0x1a => {
-                self.reset_line();
+                self.abandon_line();
                 sink.forward(&[b]);
             }
             // Any other control key edits the harness's line in a way that is not followed.
@@ -263,47 +318,102 @@ impl Filter {
     fn reset_line(&mut self) {
         self.held_from = None;
         self.line.clear();
+        self.checked.clear();
+        self.overflow = false;
         self.unknown = false;
         self.suspicious = false;
     }
 
+    /// The line is dropped, but the harness may still hold text of it: what is known about edits stays.
+    fn abandon_line(&mut self) {
+        let unknown = self.unknown;
+        self.reset_line();
+        self.unknown = unknown;
+    }
+
+    /// Something was not passed on (a blocked line, a paste, a line that was too long): what had already gone on
+    /// stays in the harness's line, so `line` keeps it, and so do `unknown` and `suspicious`.
+    fn drop_unsent(&mut self, from: usize) {
+        self.held_from = None;
+        self.overflow = false;
+        self.line.truncate(from);
+        self.clamp_checked();
+    }
+
+    /// Keeps the checked ranges inside `line` after it got shorter.
+    fn clamp_checked(&mut self) {
+        let len = self.line.len();
+        self.checked.retain_mut(|r| {
+            r.1 = r.1.min(len);
+            r.0 < r.1
+        });
+    }
+
+    /// `line` with every flagged form that lies wholly inside a checked range blanked out (same length), so that
+    /// the labels this filter wrote, and verified notices, are not judged again. A form that starts in a checked
+    /// range and goes on past it is not blanked.
+    fn masked(&self) -> String {
+        if self.checked.is_empty() {
+            return self.line.clone();
+        }
+        let mut out = String::with_capacity(self.line.len());
+        let mut at = 0;
+        for f in scan(&self.line) {
+            if self.checked.iter().any(|r| r.0 <= f.start && f.end <= r.1) && f.start >= at {
+                out.push_str(&self.line[at..f.start]);
+                out.push_str(&"x".repeat(f.end - f.start));
+                at = f.end;
+            }
+        }
+        out.push_str(&self.line[at..]);
+        out
+    }
+
     /// Whether a Jekt-looking form that starts with an opener lies in the part of the line before `from`, which
     /// has already gone on and cannot be quoted any more.
-    fn unretractable(&self, from: usize) -> bool {
-        scan(&self.line)
+    fn unretractable(&self, masked: &str, from: usize) -> bool {
+        scan(masked)
             .iter()
-            .any(|f| f.start < from && self.line[f.start..].chars().next().is_some_and(opens))
+            .any(|f| f.start < from && masked[f.start..].chars().next().is_some_and(opens))
     }
 
     /// A line ended with `terminator`.
-    fn end_line(&mut self, terminator: u8, sink: &mut Sink, verify: Verify<'_>) {
+    fn end_line(&mut self, terminator: &[u8], sink: &mut Sink, verify: Verify<'_>) {
+        if self.overflow {
+            sink.tell(TOO_LONG.to_string());
+            self.drop_unsent(self.line.len());
+            return;
+        }
         let held = self.held_from.take();
         let from = held.unwrap_or(self.line.len());
         // A line that held a bracket and was then edited with keys that are not followed is not known: it is not
         // submitted, and what was held is dropped. The same when editing let a form past the hold.
         if self.unknown && self.suspicious {
             self.line.truncate(from);
+            self.clamp_checked();
             sink.tell(EDITED.to_string());
             return;
         }
-        if self.unretractable(from) {
+        let masked = self.masked();
+        if self.unretractable(&masked, from) {
             self.line.truncate(from);
+            self.clamp_checked();
             sink.tell(FORWARDED.to_string());
             return;
         }
         if held.is_some() {
-            match rewrite(&self.line, from, verify) {
+            match rewrite(&masked, from, verify) {
                 Rewrite::Untouched => sink.forward(&self.line.as_bytes()[from..]),
                 Rewrite::Replace(text) => sink.forward(text.as_bytes()),
                 Rewrite::Block(reason) => {
                     sink.tell(reason);
-                    self.reset_line();
+                    self.drop_unsent(from);
                     return;
                 }
             }
         }
         self.reset_line();
-        sink.forward(&[terminator]);
+        sink.forward(terminator);
     }
 
     /// Reads paste bytes from `rest`; returns how many bytes were used, or `None` for all of them when the paste
@@ -321,11 +431,7 @@ impl Filter {
                     let used = (i + PASTE_END.len()).saturating_sub(before);
                     self.paste = None;
                     self.paste_over = false;
-                    self.reset_line();
-                    sink.tell(
-                        "Jekt: a paste was too large to check, so it was not sent to the agent."
-                            .to_string(),
-                    );
+                    self.paste_too_large(sink);
                     Some(used)
                 }
                 None => {
@@ -362,48 +468,111 @@ impl Filter {
         }
     }
 
+    /// A paste over the limit ended: it is not passed on, and the line stays as the harness holds it.
+    fn paste_too_large(&mut self, sink: &mut Sink) {
+        let from = self.held_from.take().unwrap_or(self.line.len());
+        self.drop_unsent(from);
+        sink.tell(
+            "Jekt: a paste was too large to check, so it was not sent to the agent.".to_string(),
+        );
+    }
+
     /// A paste ended; `body` is what was pasted.
     fn finish_paste(&mut self, body: &[u8], sink: &mut Sink, verify: Verify<'_>) {
+        if body.len() > MAX_PASTE {
+            // The end of the paste came in the same read as the byte that went over the limit.
+            self.paste_too_large(sink);
+            return;
+        }
+        if self.overflow {
+            sink.tell(TOO_LONG.to_string());
+            return;
+        }
         let pasted = String::from_utf8_lossy(body).into_owned();
+        // An opener that arrives in a paste counts as one that was typed: where the harness put the paste is not
+        // known once the cursor has moved.
+        if pasted.chars().any(opens) {
+            self.suspicious = true;
+        }
         let from = self.held_from.take().unwrap_or(self.line.len());
-        let prompt = format!("{}{pasted}", self.line);
-        let result = rewrite(&prompt, from, verify);
-        match result {
+        let masked = self.masked();
+        // A form that was typed and has already gone on cannot be quoted: the paste is not applied either, so that
+        // cutting the line at the paste's last line break cannot hide it.
+        if self.unretractable(&masked, from) {
+            self.line.truncate(from);
+            self.clamp_checked();
+            sink.tell(FORWARDED.to_string());
+            return;
+        }
+        let prompt = format!("{masked}{pasted}");
+        // What goes on before the paste (text that was being typed) and inside it.
+        let (before, inside): (Vec<u8>, Vec<u8>) = match rewrite(&prompt, from, verify) {
             Rewrite::Block(reason) => {
                 sink.tell(reason);
-                self.reset_line();
+                self.drop_unsent(from);
                 return;
             }
-            Rewrite::Replace(text) => {
-                sink.forward(PASTE_BEGIN);
-                sink.forward(text.as_bytes());
-                sink.forward(PASTE_END);
-            }
-            Rewrite::Untouched => {
-                sink.forward(&self.line.as_bytes()[from..]);
-                sink.forward(PASTE_BEGIN);
-                sink.forward(body);
-                sink.forward(PASTE_END);
-            }
-        }
-        // The line goes on from the end of the paste, so a notice typed after it is judged by what is before it.
-        self.line = match prompt.rfind(['\n', '\r']) {
-            Some(i) => prompt[i + 1..].to_string(),
-            None => prompt,
+            Rewrite::Replace(text) => (Vec::new(), text.into_bytes()),
+            Rewrite::Untouched => (self.line.as_bytes()[from..].to_vec(), body.to_vec()),
         };
+        sink.forward(&before);
+        sink.forward(PASTE_BEGIN);
+        sink.forward(&inside);
+        sink.forward(PASTE_END);
+        let delivered = format!(
+            "{}{}",
+            String::from_utf8_lossy(&before),
+            String::from_utf8_lossy(&inside)
+        );
+        // The line goes on from the end of the paste, as the harness now holds it, so that a notice typed after it
+        // is judged by what is before it. Everything from `from` on was checked.
+        let full = format!("{}{delivered}", &self.line[..from]);
+        let start = full.rfind(['\n', '\r']).map_or(0, |i| i + 1);
+        let mut ranges: Vec<(usize, usize)> = self
+            .checked
+            .iter()
+            .filter(|r| r.1 > start)
+            .map(|r| (r.0.saturating_sub(start), r.1 - start))
+            .collect();
+        ranges.push((from.saturating_sub(start), full.len() - start));
+        self.line = full[start..].to_string();
+        self.checked = ranges;
     }
 }
 
-/// Whether the escape sequence `seq` moves the cursor or changes the line (arrow keys, Home, End, Delete, an Alt
-/// key); focus and mouse reports and the like do not.
+/// Whether the escape sequence `seq` may move the cursor or change the line: every key report (arrow keys, Home,
+/// End, Delete, a Ctrl or Alt key in any of the terminal's encodings, such as `ESC [ 97 ; 5 u`) except the few that
+/// are known to report something else (focus, a mouse event, a cursor position, device attributes).
 fn moves_cursor(seq: &[u8]) -> bool {
     match seq.get(1).copied() {
-        Some(b'[' | b'O') => matches!(
+        Some(b'[') => !matches!(
             seq.last().copied(),
-            Some(b'A' | b'B' | b'C' | b'D' | b'H' | b'F' | b'~')
+            Some(b'I' | b'O' | b'M' | b'm' | b'R' | b'c')
         ),
         Some(_) => true,
         None => false,
+    }
+}
+
+/// Whether the escape sequence `seq` is the Enter key: the keypad's (`ESC O M`), Alt-Enter (`ESC` and a carriage
+/// return), or a key report for Enter (`ESC [ 13 u`, with modifiers `ESC [ 13 ; 2 u`, or `ESC [ 27 ; 2 ; 13 ~`).
+fn is_enter(seq: &[u8]) -> bool {
+    match seq {
+        b"\x1bOM" | b"\x1b\r" | b"\x1b\n" => true,
+        [0x1b, b'[', params @ .., last] if matches!(*last, b'u' | b'~') => {
+            let params = std::str::from_utf8(params).unwrap_or("");
+            let mut fields = params.split(';');
+            let first = fields.next().unwrap_or("").split(':').next();
+            if *last == b'u' {
+                first == Some("13")
+            } else {
+                first == Some("27")
+                    && fields
+                        .nth(1)
+                        .is_some_and(|f| f.split(':').next() == Some("13"))
+            }
+        }
+        _ => false,
     }
 }
 
