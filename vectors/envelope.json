@@ -309,6 +309,64 @@
       }
     },
     {
+      "name": "receipt_true",
+      "description": "the sender's machine takes receipts: `receipt: true`, inside the signature (draft 5.1, 7.4)",
+      "signing_key": "agent",
+      "envelope": {
+        "v": 2,
+        "id": "msg-0000001",
+        "from": {
+          "agent": "alice",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "instance": "wyxim75c6m5p4ywv22ywilqwee"
+        },
+        "to": {
+          "agent": "bob"
+        },
+        "created": 1790000000,
+        "kind": "work",
+        "reply": "optional",
+        "priority": "normal",
+        "tier": "info",
+        "body": {
+          "text": "please review the draft"
+        },
+        "receipt": true
+      },
+      "expect": {
+        "signed_bytes_utf8": "amx-jekt-v2\n{\"body\":{\"text\":\"please review the draft\"},\"created\":1790000000,\"from\":{\"agent\":\"alice\",\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"key\":\"NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4\"},\"id\":\"msg-0000001\",\"kind\":\"work\",\"priority\":\"normal\",\"receipt\":true,\"reply\":\"optional\",\"tier\":\"info\",\"to\":{\"agent\":\"bob\"},\"v\":2}",
+        "envelope_hash": "mEpFewJCUVyXwj-bOYX1Vn6uGPObepLnBjkC8H7bakk",
+        "wire": {
+          "envelope": {
+            "v": 2,
+            "id": "msg-0000001",
+            "from": {
+              "agent": "alice",
+              "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+              "instance": "wyxim75c6m5p4ywv22ywilqwee"
+            },
+            "to": {
+              "agent": "bob"
+            },
+            "created": 1790000000,
+            "kind": "work",
+            "reply": "optional",
+            "priority": "normal",
+            "tier": "info",
+            "body": {
+              "text": "please review the draft"
+            },
+            "receipt": true
+          },
+          "sig": {
+            "alg": "ed25519",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "sig": "bjRZtMD8je2ypYJOZEsDKIgePv4OqvMhXrzhcyhMmh6KTcNCwA9aD2sOvGfPGsQd99u9SvDHvDZrk3xO7mQcAw"
+          }
+        }
+      }
+    },
+    {
       "name": "all_fields",
       "description": "every optional field present, a quote kept as an opaque object, a manifest entry",
       "signing_key": "agent",
@@ -3108,6 +3166,159 @@
       "expect": {
         "ok": true,
         "envelope_hash": "fkXVy5M_fD_jU_9G56ebABaSqFU9dgtV8CzqrQMS1oQ"
+      }
+    },
+    {
+      "name": "receipt_true_signed",
+      "description": "a message whose sender's machine takes receipts, `receipt: true`, signed",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "receipt": true
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "bjRZtMD8je2ypYJOZEsDKIgePv4OqvMhXrzhcyhMmh6KTcNCwA9aD2sOvGfPGsQd99u9SvDHvDZrk3xO7mQcAw"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "envelope_hash": "mEpFewJCUVyXwj-bOYX1Vn6uGPObepLnBjkC8H7bakk"
+      }
+    },
+    {
+      "name": "crit_names_receipt",
+      "description": "a crit that names receipt, a field this build understands",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "receipt": true,
+          "crit": [
+            "receipt"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "-YBwvjxjjdUlcGsxV76paL_2LJrOqK1SL8VpNIVoXiPfg6oVLrXXFAPNCVjyKFJ4sZpfjsJSAxJ2OlgeQp4nDA"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "envelope_hash": "pCpcUss5cdBKh83Gh9zRqbEDaZoDtRM1qXWvujPRVAw"
+      }
+    },
+    {
+      "name": "receipt_not_a_boolean",
+      "description": "a receipt that is a string, signed",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "receipt": "yes"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "JYRZTu05Efe8H8jaBzIZgCvRM3UYiJ-tPRsOJh68LF5hgj1t0adee8DZHWw8N0ASq-dsNLkAPk9vwdveTLrYAQ"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "receipt_changed",
+      "description": "the receipt flag altered after signing",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "receipt": false
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "bjRZtMD8je2ypYJOZEsDKIgePv4OqvMhXrzhcyhMmh6KTcNCwA9aD2sOvGfPGsQd99u9SvDHvDZrk3xO7mQcAw"
+        }
+      },
+      "expect": {
+        "refuse": "signature_invalid"
       }
     },
     {
