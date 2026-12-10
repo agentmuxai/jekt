@@ -298,6 +298,11 @@ func checkShape(env *Object) error {
 			}
 		}
 	}
+	if x, has := env.M["receipt"]; has {
+		if _, ok := x.(bool); !ok {
+			return fail("malformed")
+		}
+	}
 	if _, ok := asObject(env.M["body"]); !ok {
 		return fail("malformed")
 	}

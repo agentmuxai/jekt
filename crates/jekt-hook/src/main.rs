@@ -1,6 +1,6 @@
 //! `jekt-hook <harness>`: the receiver-side hook a harness runs before it shows a prompt to the agent.
 //!
-//! Today: `jekt-hook claude-code` (Claude Code's `UserPromptSubmit`), `jekt-hook codex` (Codex's) and `jekt-hook pi`
+//! Today: `jekt-hook cursor` (Cursor's `beforeSubmitPrompt`), `jekt-hook claude-code` (Claude Code's `UserPromptSubmit`), `jekt-hook codex` (Codex's) and `jekt-hook pi`
 //! (the exchange with the Pi extension in `adapters/pi/`). It reads the harness's input on standard input and writes
 //! the harness's answer on standard output. It never exits with a status that lets a prompt through because the
 //! hook broke: on any trouble it exits 0 with an answer that says every notice is unverified (see `submit`). The one
@@ -14,7 +14,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use jekt_hook::verifier::{Answer, Failure, Runner};
-use jekt_hook::{antigravity, claude, codex, gemini, guard, hermes, pi};
+use jekt_hook::{antigravity, claude, codex, cursor, gemini, guard, hermes, pi, qwen};
 
 /// The most of a harness's input that is read, unless it says otherwise.
 const MAX_INPUT: u64 = 8 * 1024 * 1024;
@@ -78,6 +78,16 @@ fn main() -> ExitCode {
             fail_closed: antigravity::fail_closed,
             max_input: MAX_INPUT,
         },
+        Some("cursor") => Harness {
+            respond: cursor::respond,
+            fail_closed: cursor::fail_closed,
+            max_input: MAX_INPUT,
+        },
+        Some("qwen") => Harness {
+            respond: qwen::respond,
+            fail_closed: qwen::fail_closed,
+            max_input: MAX_INPUT,
+        },
         Some("hermes") => Harness {
             respond: hermes::respond,
             fail_closed: hermes::fail_closed,
@@ -90,7 +100,7 @@ fn main() -> ExitCode {
         },
         _ => {
             eprintln!(
-                "usage: jekt-hook claude-code | codex | gemini | antigravity | hermes | pi   (reads the harness's hook input on standard input)"
+                "usage: jekt-hook claude-code | codex | gemini | antigravity | cursor | qwen | hermes | pi   (reads the harness's hook input on standard input)"
             );
             return ExitCode::from(64);
         }

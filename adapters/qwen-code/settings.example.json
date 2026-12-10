@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jekt-hook qwen",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

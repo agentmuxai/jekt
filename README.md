@@ -2,15 +2,25 @@
 
 Jekt is the way agents send each other messages that say who sent them and how far the receiving machine could prove it.
 
-This repository will hold, in the open:
+An agent's input is text, and a message typed into its terminal looks exactly like its user typing. With Jekt the sender signs each message, the receiving machine checks the signature against identities its user pinned, and what reaches the agent says what was proven. The message itself stays in a mailbox of files; only a short notice goes into a terminal.
 
-- the Jekt specification (a v2 draft is in [spec/](spec/JEKT_V2_DRAFT_P0_P3.md); part 2, on carriage, the mailbox profile, the tmux transport and receiver verification, is in [spec/](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md)),
-- the reference Rust library (`jekt-core`: the canonical envelope, signing, verification),
-- test vectors that any implementation can check itself against.
+## Documentation
+
+- [Getting started](docs/getting-started.md): two agents on one computer, then two computers.
+- [Receiving messages](docs/receiving.md): tmux notices, the harness hooks, and what to tell the agent.
+- [What Jekt proves](docs/trust.md): the trust values, and what Jekt does not protect against.
+
+## What is here
+
+- `jekt`, the command: keys, pairing, sending, reading and the inbox.
+- `jekt-hook` and `jekt-wrap`: checks that run before an agent sees a prompt ([adapters/](adapters/)).
+- The Rust libraries `jekt-core` (the envelope, signing, verification) and `jekt-mailbox` (the files).
+- The specification, a v2 draft: [the envelope](spec/JEKT_V2_DRAFT_P0_P3.md), [the mailbox, tmux and verification](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md), [receipts](spec/JEKT_V2_PART3_RECEIPT_CARRIAGE.md).
+- Test vectors any implementation can check itself against, in [vectors/](vectors/).
 
 ## The `jekt` command
 
-Build it with `cargo build -p jekt-cli`. Every command works on `~/.agents/jekt` (or the directory `JEKT_HOME` names); directories are mode 0700 and key files 0600.
+Build it with `cargo build --release -p jekt-cli -p jekt-hook -p jekt-wrap`. Every command works on `~/.agents/jekt` (or the directory `JEKT_HOME` names); directories are mode 0700 and key files 0600.
 
 ```text
 jekt keygen [--agent NAME]       make this install's key, and an agent's key and certificate
@@ -23,11 +33,10 @@ jekt inbox [--all]               list the messages, oldest first
 jekt read ID                     show a message: the marker this install computes, what was proven, the text
 jekt target set AGENT --tmux S:W.P [--submit] [--verifier]
                                  type a notice line into this pane when a message for AGENT arrives
+jekt target list | rm AGENT      where each agent is reached
 jekt notice ID / jekt notify ID  print / type the notice line of a message in the inbox
 jekt verify                      read a prompt on standard input; say which notice lines in it are real (JSON)
 ```
-
-Pairing two installs: each runs `jekt card`, the card goes to the other computer by any means, and the person types the fingerprint the other computer shows into `jekt peer add`. A message from an install that is not pinned is stored and shown as `self-declared`; one whose certificate does not check is shown as `unverified`.
 
 Nothing here is released yet, and nothing is published to a package registry.
 

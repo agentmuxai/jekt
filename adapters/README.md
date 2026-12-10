@@ -7,11 +7,16 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 | Claude Code | [claude-code/](claude-code/) (`jekt-hook claude-code`) | first version |
 | Codex | [codex/](codex/) (`jekt-hook codex`) | first version |
 | Antigravity CLI | [antigravity/](antigravity/) (`jekt-hook antigravity`) | first version |
+| Qwen Code | [qwen-code/](qwen-code/) (`jekt-hook qwen`) | first version |
+| Factory Droid | [droid/](droid/) (`jekt-hook claude-code`, Droid's hook is Claude Code's) | first version |
+| Cursor | [cursor/](cursor/) (`jekt-hook cursor`; cannot add context, stops a prompt with anything unverified) | first version |
 | Gemini CLI | [gemini-cli/](gemini-cli/) (`jekt-hook gemini`) | first version |
 | Hermes Agent | [hermes/](hermes/) (`jekt-hook hermes`; cannot block) | first version |
 | Pi | [pi/](pi/) (an extension and `jekt-hook pi`) | first version |
 | OpenCode | [opencode/](opencode/) (a plugin; asks `jekt-hook pi`) | first version |
 | A harness with no hook | [generic/](generic/) (`jekt-wrap`) | first version, Unix terminals |
+
+No usable hook: Cline, Copilot CLI, Windsurf, Kiro, Aider; use `jekt-wrap`. (Cline's hooks run only inside its own process, Copilot CLI's prompt hook can neither block nor add context, Windsurf and Kiro do not document a prompt hook's input and output well enough to rely on, and Aider has no hook. Revisit when their documentation changes.)
 
 A harness with no hook is not unprotected, only less protected: the command that types a notice into its pane labels it `[JEKT-UNVERIFIED-TRANSPORT`, and the instruction file the command installs tells the agent what that means.
 
