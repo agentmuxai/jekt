@@ -28,6 +28,7 @@ identity/instance.pub        its public key; the install id is the first 16 byte
 identity/agents/<name>.key   an agent's key seed
 identity/agents/<name>.cert  { "instance": id, "agent": name, "key": key id, "public": the agent public key (base64url), "issued": unix, "sig": ... } (`key` is the id of `public`; the signature covers the five other members), signed by the install key under the domain  amx-jekt-v2-cert
 identity/notice.key          32 random bytes: the key of section 3.3
+config.json                  this install's settings: {"require_sealed": true|false} (P5 section 3); absent means on, and a file that cannot be read or understood is an error, never "off"
 peers/<name>@<id8>.json      a pinned peer: name, install id, install public key, agent keys, pinned_at, how it was pinned
 targets/<name>.json          where an agent is reached: {"tmux": {"session":..,"window":..,"pane":..}} or {"mailbox": true}
 inbox/tmp  inbox/new  inbox/cur
