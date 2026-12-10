@@ -16,6 +16,8 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 | OpenCode | [opencode/](opencode/) (a plugin; asks `jekt-hook pi`) | first version |
 | A harness with no hook | [generic/](generic/) (`jekt-wrap`) | first version, Unix terminals |
 
+No usable hook: Cline, Copilot CLI, Windsurf, Kiro, Aider; use `jekt-wrap`. (Cline's hooks run only inside its own process, Copilot CLI's prompt hook can neither block nor add context, Windsurf and Kiro do not document a prompt hook's input and output well enough to rely on, and Aider has no hook. Revisit when their documentation changes.)
+
 A harness with no hook is not unprotected, only less protected: the command that types a notice into its pane labels it `[JEKT-UNVERIFIED-TRANSPORT`, and the instruction file the command installs tells the agent what that means.
 
 The hook code is the `jekt-hook` crate (`crates/jekt-hook`). It depends on one thing from the rest of Jekt: the `jekt verify` contract (a prompt on standard input, one JSON object on standard output, exit status 0 when it answered).
