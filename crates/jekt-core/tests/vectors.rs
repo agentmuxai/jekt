@@ -223,3 +223,73 @@ fn quote_vectors() {
         assert_eq!(status.as_str(), case["expect"].as_str().unwrap(), "{name}");
     }
 }
+
+#[test]
+fn seal_vectors() {
+    use jekt_core::keys::{b64url, b64url_decode};
+    use jekt_core::seal::{self, Binding, Sealed};
+    let doc = load("seal.json");
+    assert_eq!(doc["alg"], seal::ALG);
+    assert_eq!(doc["info_ascii"].as_str().unwrap().as_bytes(), seal::INFO);
+    assert_eq!(doc["bucket"].as_u64().unwrap() as usize, seal::BUCKET);
+    let keys = &doc["keys"];
+    // The key an install is sealed to is what the vectors derive from the seed.
+    for name in ["install", "other_install"] {
+        let key = signing_key(keys, name);
+        assert_eq!(
+            b64url(&seal::seal_key_of(&key.verifying_key())),
+            keys[name]["seal_public_b64url"],
+            "{name}"
+        );
+    }
+    let cases = doc["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let input = &case["input"];
+        let sealed = Sealed::from_value(&input["sealed"])
+            .unwrap_or_else(|| panic!("{name}: a sealed object"));
+        let b = &input["binding"];
+        let binding = Binding {
+            created: b["created"].as_i64().unwrap(),
+            from_key: b["from_key"].as_str().unwrap(),
+            id: b["id"].as_str().unwrap(),
+            to_agent: b["to_agent"].as_str().unwrap(),
+            to_instance: b["to_instance"].as_str().unwrap(),
+        };
+        let secret: [u8; 32] = hex(
+            keys[input["recipient"].as_str().unwrap()]["seal_secret_hex"]
+                .as_str()
+                .unwrap(),
+        )
+        .try_into()
+        .unwrap();
+        let derived = seal::secret_of(&signing_key(keys, "install"));
+        let got = seal::open(&sealed, &binding, &secret);
+        if input["recipient"] == "install" {
+            // The crate's own secret is the same scalar reduced; it opens exactly what the clamped bytes of the vectors open.
+            assert_eq!(
+                seal::open(&sealed, &binding, &derived),
+                got,
+                "{name}: secret_of"
+            );
+        }
+        let expect = &case["expect"];
+        match (expect.get("text"), expect.get("refuse")) {
+            (Some(text), None) => {
+                assert_eq!(got.as_deref(), Ok(text.as_str().unwrap()), "{name}");
+                if let Some(len) = expect.get("ciphertext_bytes") {
+                    assert_eq!(
+                        b64url_decode(&sealed.ct).unwrap().len() as u64,
+                        len.as_u64().unwrap(),
+                        "{name}"
+                    );
+                }
+            }
+            (None, Some(code)) => {
+                assert_eq!(got.unwrap_err().code(), code.as_str().unwrap(), "{name}")
+            }
+            _ => panic!("{name}: an expectation has either `text` or `refuse`"),
+        }
+    }
+}
