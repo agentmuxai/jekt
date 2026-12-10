@@ -72,8 +72,9 @@ pub fn target_set(
     verifier: bool,
     out: &mut dyn Write,
 ) -> Result<(), String> {
+    let mut note = None;
     let pane = match tmux {
-        Some(spec) => Some(Pane::parse(spec).map_err(|e| e.to_string())?),
+        Some(spec) => Some(resolve_pane(spec, &mut note)?),
         None => None,
     };
     if pane.is_none() && submit {
@@ -85,7 +86,41 @@ pub fn target_set(
         verifier,
     };
     target.save(home, agent).map_err(|e| e.to_string())?;
+    if let Some(note) = note {
+        writeln!(out, "{note}").map_err(|e| e.to_string())?;
+    }
     writeln!(out, "{}", describe(agent, &target)).map_err(|e| e.to_string())
+}
+
+/// `SESSION[:WINDOW[.PANE]]` as a pane. A window or pane left out is the first one tmux has (its numbers start at
+/// `base-index`, which may be 1), not the number 0; when tmux cannot say, 0 is kept and `note` says so.
+fn resolve_pane(spec: &str, note: &mut Option<String>) -> Result<Pane, String> {
+    let (session, rest) = match spec.split_once(':') {
+        Some((s, r)) => (s, Some(r)),
+        None => (spec, None),
+    };
+    let (window, pane) =
+        match rest.map(|r| r.split_once('.').map_or((r, None), |(w, p)| (w, Some(p)))) {
+            Some((w, p)) => (Some(w), p),
+            None => (None, None),
+        };
+    if window.is_some() && pane.is_some() {
+        return Pane::parse(spec).map_err(|e| e.to_string());
+    }
+    // Check the parts are plain before tmux is asked anything.
+    let plain = Pane::parse(spec).map_err(|e| e.to_string())?;
+    match jekt_mailbox::first_pane(session, window) {
+        Some((w, p)) => Pane::new(session, window.unwrap_or(&w), &p).map_err(|e| e.to_string()),
+        None => {
+            *note = Some(format!(
+                "tmux could not say which pane is first in {session}{}; taking window {} pane {}",
+                window.map(|w| format!(":{w}")).unwrap_or_default(),
+                plain.window,
+                plain.pane
+            ));
+            Ok(plain)
+        }
+    }
 }
 
 /// `jekt target rm AGENT`.

@@ -45,7 +45,7 @@ pub use random::random_bytes;
 pub use read::{render, safe_text, ReadError, Rendered};
 pub use secret::{create_secret, read_secret, write_secret};
 pub use target::{Pane, Target, TargetError};
-pub use tmux::{type_line, TypeError};
+pub use tmux::{first_pane, type_line, TypeError};
 pub use verify::{verify_prompt, Answer, Status};
 
 /// The most bytes of one message file this crate stores: the wire bound of `jekt-core` and the `amx-jekt-v2:` prefix.

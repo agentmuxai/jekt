@@ -84,8 +84,8 @@ enum TargetCommand {
     /// Set where an agent is reached.
     Set {
         agent: String,
-        /// A tmux pane, as `session:window.pane` (window and pane default to 0). Without it the agent is reached by
-        /// the mailbox alone.
+        /// A tmux pane, as `session:window.pane`. A window or pane left out is the first tmux has (1, where its
+        /// configuration numbers from 1). Without it the agent is reached by the mailbox alone.
         #[arg(long)]
         tmux: Option<String>,
         /// Press Enter after the notice line.
