@@ -1,7 +1,7 @@
 //! Jekt v2 reference implementation (see `spec/JEKT_V2_DRAFT_P0_P3.md`).
 //!
 //! What is here: RFC 8785 canonical bytes ([`canonical`]), key and instance identifiers ([`keys`]), the envelope with its
-//! signature and the checks a receiver makes ([`envelope`]), receipts ([`receipt`]), attested quotes ([`quote`]) and the certificate an install makes for an agent key ([`cert`]).
+//! signature and the checks a receiver makes ([`envelope`]), receipts ([`receipt`]), attested quotes ([`quote`]), the certificate an install makes for an agent key ([`cert`]) and service identities ([`service`]).
 //! What is not: conversations, storage, transports, the marker text. A caller supplies the key that goes with a message
 //! (after checking the chain v1 checks), the clock, and its own record of ids it has already delivered.
 
@@ -12,6 +12,7 @@ pub mod error;
 pub mod keys;
 pub mod quote;
 pub mod receipt;
+pub mod service;
 
 pub use error::Refusal;
 
