@@ -1,4 +1,4 @@
-//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send`, `receive`, `read`, `inbox`, `target`, `notice`, `notify`, `instructions` and `verify`.
+//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `config`, `send`, `receive`, `read`, `inbox`, `target`, `notice`, `notify`, `instructions` and `verify`.
 //!
 //! Every command works on the profile directory `~/.agents/jekt`, or the one `JEKT_HOME` names. Errors go to standard
 //! error with a non-zero exit status; what a command reports goes to standard output, one fact per line.
@@ -85,6 +85,11 @@ enum Command {
         #[arg(long, requires = "harness")]
         dir: Option<std::path::PathBuf>,
     },
+    /// This install's settings.
+    Config {
+        #[command(subcommand)]
+        command: ConfigCommand,
+    },
     /// The peers (other installs) this install trusts.
     Peer {
         #[command(subcommand)]
@@ -127,6 +132,20 @@ enum PeerCommand {
     },
     /// List the pinned peers.
     List,
+    /// Forget a pinned peer (to pin its new card after it changed, or to stop trusting it).
+    Remove {
+        /// Its name, or its install id.
+        peer: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum ConfigCommand {
+    /// Whether a message that would leave this computer must be sealed (on by default). Without a value, say what it is.
+    RequireSealed {
+        #[arg(value_parser = ["on", "off"])]
+        value: Option<String>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -197,6 +216,14 @@ fn main() -> ExitCode {
             Command::Peer {
                 command: PeerCommand::List,
             } => pair::list(&home, &mut std::io::stdout()),
+            Command::Peer {
+                command: PeerCommand::Remove { peer },
+            } => pair::remove(&home, &peer, &mut std::io::stdout()),
+            Command::Config {
+                command: ConfigCommand::RequireSealed { value },
+            } => {
+                pair::config_require_sealed(&home, value.map(|v| v == "on"), &mut std::io::stdout())
+            }
         });
     match result {
         Ok(()) => ExitCode::SUCCESS,

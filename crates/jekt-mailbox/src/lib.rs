@@ -17,6 +17,7 @@ mod mailbox;
 mod message;
 mod notice;
 mod peer;
+mod policy;
 mod random;
 mod read;
 mod secret;
@@ -39,7 +40,8 @@ pub use notice::{
     make_line, notice_line, notice_mac, notice_text, parse_notice, same_mac, Notice, NoticeError,
     NoticeLine, MAX_NOTICE_CHARS, NOTICE_LABEL, UNVERIFIED_LABEL,
 };
-pub use peer::{list_peers, pin_peer, same_fingerprint, Card, Peer};
+pub use peer::{list_peers, pin_peer, same_fingerprint, unpin_peer, Card, Peer};
+pub use policy::{require_sealed, set_require_sealed};
 pub use random::random_bytes;
 pub use read::{render, safe_text, ReadError, Rendered};
 pub use secret::{create_secret, read_secret, write_secret};

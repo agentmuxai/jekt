@@ -158,8 +158,27 @@ pub fn pin_peer(home: &Home, card: &Card, how: &str, now: i64) -> Result<PathBuf
     Ok(path)
 }
 
+/// Forget the peer with install id `instance`. [`Error::NotFound`] when none is pinned.
+pub fn unpin_peer(home: &Home, instance: &str) -> Result<(), Error> {
+    let mut found = false;
+    for (path, peer) in peer_files(home)? {
+        if peer.card.instance == instance {
+            fs::remove_file(&path).map_err(io("removing", &path))?;
+            found = true;
+        }
+    }
+    found.then_some(()).ok_or(Error::NotFound)
+}
+
 /// Every pinned peer, by file name.
 pub fn list_peers(home: &Home) -> Result<Vec<Peer>, Error> {
+    Ok(peer_files(home)?
+        .into_iter()
+        .map(|(_, peer)| peer)
+        .collect())
+}
+
+fn peer_files(home: &Home) -> Result<Vec<(PathBuf, Peer)>, Error> {
     let dir = home.peers_dir();
     let mut names = Vec::new();
     for entry in fs::read_dir(&dir).map_err(io("listing", &dir))? {
@@ -184,8 +203,8 @@ pub fn list_peers(home: &Home) -> Result<Vec<Peer>, Error> {
             let card = Card::parse(card.to_string().as_bytes())?;
             Some(Peer { card, pinned_at: value.get("pinned_at")?.as_i64()?, how: text("how")? })
         })()
-        .ok_or(Error::BadKey { path })?;
-        peers.push(peer);
+        .ok_or(Error::BadKey { path: path.clone() })?;
+        peers.push((path, peer));
     }
     Ok(peers)
 }

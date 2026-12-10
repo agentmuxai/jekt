@@ -2,7 +2,8 @@ use std::io::{BufRead, Read, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jekt_mailbox::{
-    list_peers, load_instance, pin_peer, same_fingerprint, valid_agent_name, Card, Home,
+    list_peers, load_instance, pin_peer, require_sealed, same_fingerprint, set_require_sealed,
+    unpin_peer, valid_agent_name, Card, Home, Peer,
 };
 
 /// `jekt card [--name NAME]`: the card on the first lines of standard output as JSON, then its fingerprint.
@@ -88,13 +89,75 @@ pub fn add(
         .map_or(0, |d| d.as_secs() as i64);
     home.ensure().map_err(|e| e.to_string())?;
     pin_peer(home, &card, "card, fingerprint confirmed", now).map_err(|e| match e {
-        jekt_mailbox::Error::Exists { .. } => format!(
-            "{} is pinned already; it is not pinned again",
-            card.instance
-        ),
+        jekt_mailbox::Error::Exists { .. } => pinned_already(home, &card),
         other => other.to_string(),
     })?;
     writeln!(out, "pinned {} ({})", card.name, card.instance).map_err(|e| e.to_string())
+}
+
+/// What to say about a card whose install is pinned: when the card has changed, both fingerprints and the way to
+/// pin the new one.
+fn pinned_already(home: &Home, card: &Card) -> String {
+    let pinned = list_peers(home)
+        .ok()
+        .and_then(|peers| peers.into_iter().find(|p| p.card.instance == card.instance));
+    match pinned {
+        Some(pinned) if pinned.card != *card => format!(
+            "{} is pinned already with another card (pinned fingerprint {}, this card {}); it is not replaced. \
+             To pin this card, run `jekt peer remove {}` first",
+            card.instance,
+            pinned.card.fingerprint(),
+            card.fingerprint(),
+            card.instance
+        ),
+        _ => format!("{} is pinned already; it is not pinned again", card.instance),
+    }
+}
+
+/// The one pinned peer `wanted` names: its install id, or its name when only one pinned peer has it.
+pub fn find(home: &Home, wanted: &str) -> Result<Peer, String> {
+    let mut found: Vec<Peer> = list_peers(home)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .filter(|p| p.card.instance == wanted || p.card.name == wanted)
+        .collect();
+    if found.len() > 1 {
+        let ids: Vec<&str> = found.iter().map(|p| p.card.instance.as_str()).collect();
+        return Err(format!(
+            "more than one pinned peer is named {wanted}; give the install id instead: {}",
+            ids.join(", ")
+        ));
+    }
+    found
+        .pop()
+        .ok_or_else(|| format!("no pinned peer named {wanted}; see `jekt peer list`"))
+}
+
+/// `jekt peer remove PEER`: forget a pinned peer, saying which one and its fingerprint.
+pub fn remove(home: &Home, wanted: &str, out: &mut dyn Write) -> Result<(), String> {
+    let peer = find(home, wanted)?;
+    unpin_peer(home, &peer.card.instance).map_err(|e| e.to_string())?;
+    writeln!(
+        out,
+        "removed {} ({}) fingerprint {}",
+        peer.card.name,
+        peer.card.instance,
+        peer.card.fingerprint()
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// `jekt config require-sealed [on|off]`: set it, or say what it is.
+pub fn config_require_sealed(
+    home: &Home,
+    value: Option<bool>,
+    out: &mut dyn Write,
+) -> Result<(), String> {
+    if let Some(on) = value {
+        set_require_sealed(home, on).map_err(|e| e.to_string())?;
+    }
+    let now = require_sealed(home).map_err(|e| e.to_string())?;
+    writeln!(out, "require-sealed {}", if now { "on" } else { "off" }).map_err(|e| e.to_string())
 }
 
 /// `jekt peer list`: one line per pinned peer.

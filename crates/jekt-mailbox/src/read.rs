@@ -2,10 +2,11 @@
 //! was proven, and the body after it has been made safe to show.
 
 use jekt_core::envelope::{Envelope, Tier};
+use jekt_core::seal::secret_of;
 use jekt_core::Refusal;
-use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
 
+use crate::identity::load_instance;
 use crate::message::{classify, Chain};
 use crate::peer::list_peers;
 use crate::target::Target;
@@ -132,7 +133,7 @@ pub fn render(home: &Home, id: &str) -> Result<Rendered, ReadError> {
         marker: format!("[JEKT:{}]", fields.join(" ")),
         proven,
         warning,
-        body: safe_text(body_of(&wire)),
+        body: safe_text(&body_of(home, &envelope)?),
         chain,
     })
 }
@@ -146,8 +147,15 @@ fn tier_name(tier: Tier) -> &'static str {
     }
 }
 
-fn body_of(wire: &Value) -> &str {
-    wire["envelope"]["body"]["text"].as_str().unwrap_or("")
+/// The text of the body, opened with this install's key when it was sealed to it.
+fn body_of(home: &Home, envelope: &Envelope) -> Result<String, ReadError> {
+    if envelope.body.sealed.is_none() {
+        return Ok(envelope.body.text.clone());
+    }
+    let own = load_instance(home)?;
+    envelope
+        .open_body(&secret_of(&own.signing))
+        .map_err(ReadError::Damaged)
 }
 
 /// A name in the characters a marker value may have; any other character is `?`.

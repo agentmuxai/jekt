@@ -48,7 +48,11 @@ jekt send --from builder --to reviewer --to-peer server --body "Build 42 passed.
   | ssh server jekt receive
 ```
 
-`--to-peer` takes the name on the pinned card. `jekt receive` says the message id and how far it was proven, or refuses it with a reason, which it also writes to `log/refusals.log` in the Jekt directory.
+`--to-peer` takes the name on the pinned card, or its install id. `jekt receive` says the message id and how far it was proven, or refuses it with a reason, which it also writes to `log/refusals.log` in the Jekt directory.
+
+The text is sealed to the receiving computer, so the carrier sees who the message is from and to, but not what it says. `jekt` refuses to send a message to another computer when it has no key to seal it to (no `--to-peer`), rather than send it in the clear. `jekt config require-sealed off` allows plain messages.
+
+If a peer's card changes, `jekt peer add` refuses the new one and shows both fingerprints. Check the new fingerprint on that computer, then `jekt peer remove PEER` and add the card again.
 
 ## What a message can say about itself
 

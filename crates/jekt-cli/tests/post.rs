@@ -43,6 +43,11 @@ fn install(dir: &Path, name: &str, agent: &str) -> PathBuf {
     home
 }
 
+/// Turn `require_sealed` off, for a test that sends to an install nobody pinned.
+fn plain_allowed(home: &Path) {
+    ok(jekt(home, &["config", "require-sealed", "off"], None));
+}
+
 /// Each install pins the other by the fingerprint it shows.
 fn pair(dir: &Path, a: (&Path, &str), b: (&Path, &str)) {
     for (me, other) in [(a, b), (b, a)] {
@@ -106,6 +111,7 @@ fn a_message_from_an_install_nobody_paired_is_stored_as_self_declared() {
         install(dir.path(), "a", "builder"),
         install(dir.path(), "b", "reviewer"),
     );
+    plain_allowed(&a);
     let text = ok(jekt(
         &a,
         &[
@@ -187,6 +193,7 @@ fn a_recipient_on_another_install_is_not_received_here_even_if_a_local_agent_has
 fn the_text_can_come_from_a_file_or_standard_input_and_a_message_needs_some() {
     let dir = tempfile::tempdir().unwrap();
     let a = install(dir.path(), "a", "builder");
+    plain_allowed(&a);
     let file = dir.path().join("body.txt");
     std::fs::write(&file, "from a file\nsecond line").unwrap();
     let from_file = ok(jekt(
@@ -339,6 +346,7 @@ fn a_file_or_input_over_the_bound_is_a_size_error_and_not_a_cut_off_text() {
 fn a_recipient_name_that_is_a_path_is_never_looked_for_among_this_installs_agents() {
     let dir = tempfile::tempdir().unwrap();
     let a = install(dir.path(), "a", "builder");
+    plain_allowed(&a);
     // A file that a path-like name would reach from agents/: `agents/../instance.key` is `identity/instance.key`.
     let out = jekt(
         &a,
@@ -430,6 +438,7 @@ fn a_message_from_nobody_pinned_is_read_as_not_proven_and_a_sensitive_one_stops_
         install(dir.path(), "a", "builder"),
         install(dir.path(), "b", "reviewer"),
     );
+    plain_allowed(&a);
     let text = ok(jekt(
         &a,
         &[
@@ -497,4 +506,88 @@ fn reading_an_id_that_is_not_there_is_an_error_and_an_empty_inbox_lists_nothing(
     assert!(err(&jekt(&b, &["read", "../x"], None)).contains("message id"));
     assert!(ok(jekt(&b, &["inbox"], None)).is_empty());
     assert!(ok(jekt(&b, &["inbox", "--all"], None)).is_empty());
+}
+
+#[test]
+fn a_message_to_a_paired_install_crosses_the_carrier_sealed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (
+        install(dir.path(), "a", "builder"),
+        install(dir.path(), "b", "reviewer"),
+    );
+    pair(dir.path(), (&a, "alpha"), (&b, "bravo"));
+    let text = ok(jekt(
+        &a,
+        &[
+            "send",
+            "--from",
+            "builder",
+            "--to",
+            "reviewer",
+            "--to-peer",
+            "bravo",
+            "--body",
+            "only for bravo",
+        ],
+        None,
+    ));
+    assert!(text.contains("\"sealed\""), "{text}");
+    assert!(!text.contains("only for bravo"), "{text}");
+    let said = ok(jekt(&b, &["receive"], Some(&text)));
+    let id = said.split_whitespace().nth(1).unwrap().to_string();
+    assert!(ok(jekt(&b, &["read", &id], None)).contains("only for bravo"));
+}
+
+#[test]
+fn with_no_key_the_command_refuses_and_prints_nothing_until_the_setting_is_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = install(dir.path(), "a", "builder");
+    let send = [
+        "send", "--from", "builder", "--to", "reviewer", "--body", "plain?",
+    ];
+    assert_eq!(
+        ok(jekt(&a, &["config", "require-sealed"], None)),
+        "require-sealed on\n"
+    );
+    let refused = jekt(&a, &send, None);
+    assert!(err(&refused).contains("nothing was sent"));
+    assert!(refused.stdout.is_empty());
+    assert_eq!(std::fs::read_dir(a.join("outbox")).unwrap().count(), 0);
+    assert_eq!(
+        ok(jekt(&a, &["config", "require-sealed", "off"], None)),
+        "require-sealed off\n"
+    );
+    assert!(ok(jekt(&a, &send, None)).contains("plain?"));
+}
+
+#[test]
+fn a_peer_can_be_removed_and_a_changed_card_pinned_after() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (
+        install(dir.path(), "a", "builder"),
+        install(dir.path(), "b", "reviewer"),
+    );
+    pair(dir.path(), (&a, "alpha"), (&b, "bravo"));
+    let renamed = ok(jekt(&b, &["card", "--name", "bravo2"], None));
+    let (card, fingerprint) = renamed.split_once("fingerprint ").unwrap();
+    let file = dir.path().join("renamed.card");
+    std::fs::write(&file, card).unwrap();
+    let add = [
+        "peer",
+        "add",
+        file.to_str().unwrap(),
+        "--fingerprint",
+        fingerprint.trim(),
+    ];
+    let refused = err(&jekt(&a, &add, None));
+    assert!(
+        refused.contains("another card") && refused.contains("jekt peer remove"),
+        "{refused}"
+    );
+    assert!(refused.contains(fingerprint.trim()), "{refused}");
+    assert!(ok(jekt(&a, &["peer", "remove", "bravo"], None)).starts_with("removed bravo ("));
+    assert_eq!(ok(jekt(&a, &["peer", "list"], None)), "");
+    assert!(err(&jekt(&a, &["peer", "remove", "bravo"], None)).contains("no pinned peer"));
+    ok(jekt(&a, &add, None));
+    assert!(ok(jekt(&a, &["peer", "list"], None)).starts_with("bravo2 "));
 }

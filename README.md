@@ -27,6 +27,9 @@ jekt keygen [--agent NAME]       make this install's key, and an agent's key and
 jekt card [--name NAME]          show this install's identity card and its fingerprint
 jekt peer add CARD               pin another install, after you type the fingerprint its computer shows
 jekt peer list                   the pinned installs
+jekt peer remove PEER            forget a pinned install (by name or install id)
+jekt config require-sealed [on|off]
+                                 whether a message that leaves this computer must be sealed (on by default)
 jekt send --from A --to B ...    make and sign a message; prints text any carrier can move
 jekt receive [FILE]              check a message that arrived and store it in the inbox
 jekt inbox [--all]               list the messages, oldest first

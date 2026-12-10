@@ -2,7 +2,7 @@ use std::io::{BufRead, Read, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jekt_core::envelope::{Kind, Priority, Reply, Tier};
-use jekt_mailbox::{list_peers, load_instance, valid_agent_name, Chain, Draft, Home};
+use jekt_mailbox::{load_instance, valid_agent_name, Chain, Draft, Home};
 
 /// What `jekt send` was told, as the command line gives it.
 #[derive(clap::Args)]
@@ -13,8 +13,8 @@ pub struct SendArgs {
     /// The agent that receives it.
     #[arg(long)]
     pub to: String,
-    /// The pinned peer (by name) the receiving agent is on. Without it, an agent of this install with that name also
-    /// receives the message here at once.
+    /// The pinned peer (by name or install id) the receiving agent is on; the text is sealed to it. Without it, an agent
+    /// of this install with that name receives the message here at once.
     #[arg(long)]
     pub to_peer: Option<String>,
     /// work, info, question, result or status.
@@ -72,13 +72,7 @@ pub fn send(
     draft.in_reply_to = args.in_reply_to;
     draft.expires_in = args.expires;
     if let Some(peer) = &args.to_peer {
-        let found = list_peers(home)
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .find(|p| &p.card.name == peer);
-        let found =
-            found.ok_or_else(|| format!("no pinned peer named {peer}; see `jekt peer list`"))?;
-        draft.to_instance = Some(found.card.instance);
+        draft.to_instance = Some(crate::pair::find(home, peer)?.card.instance);
     }
     let now = clock();
     let sent = jekt_mailbox::send(home, &args.from, &draft, now).map_err(|e| e.to_string())?;
