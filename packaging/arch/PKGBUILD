@@ -16,6 +16,7 @@ checkdepends=('tmux')
 optdepends=('tmux: type a notice into an agent pane when a message arrives (jekt target set --tmux)')
 provides=('jekt')
 conflicts=('jekt')
+options=('!debug')
 source=('jekt::git+https://github.com/agentmuxai/jekt.git')
 sha256sums=('SKIP')
 
