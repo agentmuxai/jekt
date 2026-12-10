@@ -213,6 +213,71 @@ fn every_hook_handles_every_case() {
     }
 }
 
+/// Cursor's hook can only send a prompt or stop it, so it cannot say which notices are verified: it stops a prompt
+/// whenever the others would block or flag it, and sends every other prompt as it is.
+#[test]
+fn the_cursor_hook_handles_every_case() {
+    for case in cases() {
+        let who = format!("cursor: {}", case.name);
+        let called = Cell::new(0usize);
+        let verify = |_: &str| {
+            called.set(called.get() + 1);
+            answer(&case)
+        };
+        let input = json!({
+            "hook_event_name": "beforeSubmitPrompt", "conversation_id": "c", "generation_id": "g", "model": "m",
+            "prompt": case.prompt, "attachments": [],
+        })
+        .to_string();
+        let output =
+            jekt_hook::cursor::respond(input.as_bytes(), &verify).expect("an answer for the event");
+        assert_eq!(
+            called.get(),
+            usize::from(case.expect.verifier_called),
+            "{who}: the verifier is asked exactly when expected"
+        );
+        let value: Value = serde_json::from_str(&output).expect("the hook writes JSON");
+        let stopped = value["continue"] == false;
+        assert!(
+            stopped || value["continue"] == true,
+            "{who}: continue is a boolean
+{output}"
+        );
+        assert_eq!(
+            stopped,
+            case.expect.block || case.expect.flagged,
+            "{who}: stopped exactly when the others would block or flag
+{output}"
+        );
+        if stopped {
+            let shown = value["user_message"].as_str().unwrap_or("");
+            assert!(
+                shown.starts_with("Jekt"),
+                "{who}: the person is told
+{output}"
+            );
+            assert!(
+                !shown.to_lowercase().contains("[jekt"),
+                "{who}: the hook's words hold a marker
+{output}"
+            );
+        } else {
+            assert!(
+                value.get("user_message").is_none(),
+                "{who}: nothing to say
+{output}"
+            );
+        }
+        for absent in &case.expect.absent {
+            assert!(
+                !output.contains(absent.as_str()),
+                "{who}: {absent}
+{output}"
+            );
+        }
+    }
+}
+
 /// The wrapper's filter takes the prompt as a paste: what goes on, and what the person is told.
 fn filtered(case: &Case, chunk: usize) -> (Vec<u8>, usize, usize) {
     use jekt_hook::filter::{Filter, Out};
