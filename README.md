@@ -31,6 +31,16 @@ Pairing two installs: each runs `jekt card`, the card goes to the other computer
 
 Nothing here is released yet, and nothing is published to a package registry.
 
+### Install on Arch Linux
+
+```sh
+git clone https://github.com/agentmuxai/jekt.git
+cd jekt/packaging/arch
+makepkg -si
+```
+
+This builds the current main and installs `jekt`, `jekt-hook` and `jekt-wrap` in `/usr/bin`. The files each harness's hook needs are under `/usr/share/jekt/adapters`; see [adapters/](adapters/).
+
 Jekt v1, as AgentMux uses it today, is described at <https://docs.agentmux.ai/internals/jekt-protocol/>.
 
 ## Licence

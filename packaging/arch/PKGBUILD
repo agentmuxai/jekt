@@ -1,0 +1,60 @@
+# Maintainer: AgentMux Corp <noreply@agentmux.ai>
+#
+# The Arch Linux package of the Jekt command and its receiver hooks, built from the current main: nothing is released
+# yet, so there is no version to pin. Build and install it with `makepkg -si` in this directory.
+
+pkgname=jekt-git
+pkgver=r0
+pkgrel=1
+pkgdesc='Messages between agents that say who sent them and how far that was proven'
+arch=('x86_64' 'aarch64')
+url='https://github.com/agentmuxai/jekt'
+license=('MIT')
+depends=('gcc-libs' 'glibc')
+makedepends=('cargo' 'git')
+checkdepends=('tmux')
+optdepends=('tmux: type a notice into an agent pane when a message arrives (jekt target set --tmux)')
+provides=('jekt')
+conflicts=('jekt')
+source=('jekt::git+https://github.com/agentmuxai/jekt.git')
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$srcdir/jekt"
+    printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+    cd "$srcdir/jekt"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd "$srcdir/jekt"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    cargo build --frozen --release -p jekt-cli -p jekt-hook -p jekt-wrap
+}
+
+check() {
+    cd "$srcdir/jekt"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    cargo test --frozen --workspace
+}
+
+package() {
+    cd "$srcdir/jekt"
+    install -Dm755 -t "$pkgdir/usr/bin" target/release/jekt target/release/jekt-hook target/release/jekt-wrap
+    # The hook settings, the Pi extension and the OpenCode plugin, each with its README, for a person to copy from.
+    local adapter file
+    for adapter in adapters/*/; do
+        adapter=$(basename "$adapter")
+        [[ $adapter == conformance ]] && continue
+        for file in "adapters/$adapter"/*; do
+            [[ $file == *.test.mjs ]] && continue
+            install -Dm644 -t "$pkgdir/usr/share/jekt/adapters/$adapter" "$file"
+        done
+    done
+    install -Dm644 -t "$pkgdir/usr/share/jekt/adapters" adapters/README.md
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+}
