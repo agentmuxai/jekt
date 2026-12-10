@@ -19,6 +19,23 @@ pub fn card(home: &Home, name: Option<&str>, out: &mut dyn Write) -> Result<(), 
 
 /// `jekt peer add CARD [--fingerprint FP]`.
 ///
+/// The card in `text`. `jekt card > FILE` writes the card and then a `fingerprint ...` line, so a file may be the card
+/// line alone or the card line followed by exactly that one line. The fingerprint line is never read: the person types
+/// the fingerprint the other computer shows, and a line travelling in the same file proves nothing.
+fn card_line(text: &[u8]) -> Option<&[u8]> {
+    let end = text.iter().position(|b| *b == b'\n').unwrap_or(text.len());
+    let (card, rest) = text.split_at(end);
+    let rest = rest.strip_prefix(b"\n").unwrap_or(rest);
+    let rest = rest.strip_suffix(b"\n").unwrap_or(rest);
+    let after_card_ok = rest.is_empty()
+        || (rest.starts_with(b"fingerprint ")
+            && !rest.contains(&b'\n')
+            && rest[b"fingerprint ".len()..]
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || *b == b'-'));
+    after_card_ok.then_some(card)
+}
+
 /// Shows the card and its fingerprint, and pins the peer only when the person has typed the fingerprint the OTHER
 /// computer shows for its card: typing it (not answering yes) is the proof that someone compared. With `--fingerprint`
 /// the typed value is the one given.
@@ -41,8 +58,9 @@ pub fn add(
             .read_to_end(&mut text)
             .map_err(|e| format!("cannot read {source}: {e}"))?;
     }
-    let card =
-        Card::parse(&text).ok_or("that is not an identity card (or its id is not its key's)")?;
+    let card = card_line(&text)
+        .and_then(Card::parse)
+        .ok_or("that is not an identity card (or its id is not its key's)")?;
     let shown = card.fingerprint();
     writeln!(out, "name {}", card.name).map_err(|e| e.to_string())?;
     writeln!(out, "instance {}", card.instance).map_err(|e| e.to_string())?;

@@ -229,3 +229,90 @@ fn a_card_needs_a_key_and_a_name_that_could_be_a_file_name() {
         "{out}"
     );
 }
+
+#[test]
+fn what_card_prints_can_be_saved_whole_and_pinned_but_its_fingerprint_line_is_not_the_proof() {
+    let (dir, a, b) = two_installs();
+    let shown = text(&jekt(&b, &["card", "--name", "bee"], None).stdout);
+    let (_, fingerprint) = shown.split_once("fingerprint ").unwrap();
+    let file = dir.path().join("whole.card");
+    std::fs::write(&file, &shown).unwrap();
+    // The fingerprint line is in the file; a wrong typed fingerprint still refuses, so the line is not what is trusted.
+    let wrong = jekt(
+        &a,
+        &[
+            "peer",
+            "add",
+            file.to_str().unwrap(),
+            "--fingerprint",
+            "aaaaa-aaaaa-aaaaa-aaaaa-aaaaa",
+        ],
+        None,
+    );
+    assert!(!wrong.status.success(), "{}", text(&wrong.stdout));
+    let ok = jekt(
+        &a,
+        &[
+            "peer",
+            "add",
+            file.to_str().unwrap(),
+            "--fingerprint",
+            fingerprint.trim(),
+        ],
+        None,
+    );
+    assert!(ok.status.success(), "{}", text(&ok.stderr));
+    assert!(text(&ok.stdout).contains("pinned bee"));
+}
+
+#[test]
+fn a_card_file_with_anything_else_after_the_card_is_refused() {
+    let (dir, a, b) = two_installs();
+    let shown = text(&jekt(&b, &["card", "--name", "bee"], None).stdout);
+    let (_, fingerprint) = shown.split_once("fingerprint ").unwrap();
+    let card_only = shown.lines().next().unwrap().to_string();
+    for (n, extra) in ["{}", "fingerprint a b", "fingerprint x\nmore", "# comment"]
+        .iter()
+        .enumerate()
+    {
+        let file = dir.path().join(format!("extra{n}.card"));
+        std::fs::write(&file, format!("{card_only}\n{extra}\n")).unwrap();
+        let out = jekt(
+            &a,
+            &[
+                "peer",
+                "add",
+                file.to_str().unwrap(),
+                "--fingerprint",
+                fingerprint.trim(),
+            ],
+            None,
+        );
+        assert!(!out.status.success(), "{extra}: {}", text(&out.stdout));
+        assert!(
+            text(&out.stderr).contains("not an identity card"),
+            "{extra}"
+        );
+    }
+    // The card alone, with or without its newline, is still accepted.
+    for (n, body) in [card_only.clone(), format!("{card_only}\n")]
+        .iter()
+        .enumerate()
+    {
+        let (_dir2, a2, _b2) = two_installs();
+        let file = dir.path().join(format!("alone{n}.card"));
+        std::fs::write(&file, body).unwrap();
+        let out = jekt(
+            &a2,
+            &[
+                "peer",
+                "add",
+                file.to_str().unwrap(),
+                "--fingerprint",
+                fingerprint.trim(),
+            ],
+            None,
+        );
+        assert!(out.status.success(), "{}", text(&out.stderr));
+    }
+}
