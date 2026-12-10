@@ -8,6 +8,7 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 | Codex | [codex/](codex/) (`jekt-hook codex`) | first version |
 | Antigravity CLI | [antigravity/](antigravity/) (`jekt-hook antigravity`) | first version |
 | Qwen Code | [qwen-code/](qwen-code/) (`jekt-hook qwen`) | first version |
+| Factory Droid | [droid/](droid/) (`jekt-hook claude-code`, Droid's hook is Claude Code's) | first version |
 | Cursor | [cursor/](cursor/) (`jekt-hook cursor`; cannot add context, stops a prompt with anything unverified) | first version |
 | Gemini CLI | [gemini-cli/](gemini-cli/) (`jekt-hook gemini`) | first version |
 | Hermes Agent | [hermes/](hermes/) (`jekt-hook hermes`; cannot block) | first version |
