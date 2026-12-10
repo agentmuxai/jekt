@@ -12,12 +12,14 @@ use jekt_core::envelope::{
     self, Envelope, Kind, Priority, Recipient, Reply, Sender, SignedMessage, Tier, VerifyOptions,
 };
 use jekt_core::keys::{b64url_decode, sha256_b64url};
+use jekt_core::seal::{secret_of, Sealed, ALG};
 use jekt_core::{Refusal, MAX_EXPIRY_SECS};
 use serde_json::Value;
 
 use crate::error::Error;
 use crate::identity::{load_agent, load_instance, valid_agent_name};
 use crate::peer::list_peers;
+use crate::policy::require_sealed;
 use crate::random::random_bytes;
 use crate::secret::create_secret;
 use crate::{Home, Mailbox, MAX_MESSAGE_BYTES};
@@ -89,6 +91,10 @@ pub enum SendError {
     Refused(Refusal),
     /// Signing failed (the key and the envelope disagree).
     Sign(String),
+    /// The message would leave this install, no key is known to seal it to, and `require_sealed` is on.
+    NoSealKey,
+    /// The receiving install's seal key cannot be sealed to.
+    Unsealable,
 }
 
 impl std::fmt::Display for SendError {
@@ -101,6 +107,16 @@ impl std::fmt::Display for SendError {
                 r.code()
             ),
             SendError::Sign(e) => write!(f, "could not sign: {e}"),
+            SendError::NoSealKey => write!(
+                f,
+                "nothing was sent: the message would cross a carrier this install does not run, and no key is known to \
+                 seal it to. Pin the receiving computer's card (`jekt peer add`) and name it with `--to-peer`, or allow \
+                 plain messages with `jekt config require-sealed off`"
+            ),
+            SendError::Unsealable => write!(
+                f,
+                "nothing was sent: the receiving install's seal key cannot be used"
+            ),
         }
     }
 }
@@ -113,8 +129,11 @@ impl From<Error> for SendError {
     }
 }
 
-/// Make a message from `from_agent` of this install: sign it with the agent's key, add the agent's certificate, and
-/// write it to `outbox/<created>-<id>.json`. `now` is the clock.
+/// Make a message from `from_agent` of this install: seal it when it leaves this install, sign it with the agent's key,
+/// add the agent's certificate, and write it to `outbox/<created>-<id>.json`. `now` is the clock.
+///
+/// A message that leaves this install is sealed to the pinned peer `draft.to_instance` names. With no such peer it is
+/// [`SendError::NoSealKey`] while [`require_sealed`] is on, and plain when it is off (part 5, section 3).
 pub fn send(home: &Home, from_agent: &str, draft: &Draft, now: i64) -> Result<Sent, SendError> {
     if !valid_agent_name(from_agent) {
         return Err(Error::BadName.into());
@@ -148,6 +167,9 @@ pub fn send(home: &Home, from_agent: &str, draft: &Draft, now: i64) -> Result<Se
     envelope.expires = draft
         .expires_in
         .map(|secs| now.saturating_add(secs.clamp(1, MAX_EXPIRY_SECS)));
+    if !stays_here(home, draft, &instance.instance_id) {
+        seal_for_peer(home, &mut envelope)?;
+    }
     let mut signed = envelope::sign(&envelope, &agent.signing).map_err(|e| match e {
         envelope::SignError::Invalid(refusal) => SendError::Refused(refusal),
         other => SendError::Sign(other.to_string()),
@@ -164,6 +186,40 @@ pub fn send(home: &Home, from_agent: &str, draft: &Draft, now: i64) -> Result<Se
         created: now,
         wire,
     })
+}
+
+/// Whether the recipient is an agent of this install, so that no carrier is involved.
+fn stays_here(home: &Home, draft: &Draft, own_instance: &str) -> bool {
+    match draft.to_instance.as_deref() {
+        Some(instance) => instance == own_instance,
+        None => {
+            valid_agent_name(&draft.to_agent)
+                && home
+                    .agents_dir()
+                    .join(format!("{}.key", draft.to_agent))
+                    .is_file()
+        }
+    }
+}
+
+/// Seal the body to the pinned peer the envelope names, or apply `require_sealed` when there is none.
+fn seal_for_peer(home: &Home, envelope: &mut Envelope) -> Result<(), SendError> {
+    let peer = match &envelope.to.instance {
+        Some(instance) => list_peers(home)?
+            .into_iter()
+            .find(|p| &p.card.instance == instance),
+        None => None,
+    };
+    let Some(peer) = peer else {
+        return match require_sealed(home)? {
+            true => Err(SendError::NoSealKey),
+            false => Ok(()),
+        };
+    };
+    // The bounds are checked first, so a text outside them is refused for what it is and not as a bad key.
+    envelope.validate_syntax().map_err(SendError::Refused)?;
+    let key = peer.card.seal_recipient().ok_or(SendError::Unsealable)?;
+    envelope.seal_body(&key).ok_or(SendError::Unsealable)
 }
 
 /// How far a received message got along the chain of section 2.2.
@@ -292,6 +348,10 @@ fn receive_checked(home: &Home, input: &[u8], now: i64) -> Result<Received, Refu
     }
     check_cert_names(&wire, &envelope)?;
     let chain = classify(home, &wire)?;
+    // Whether a sealed body opens is checked now and the text is dropped: what is stored is what was signed.
+    if envelope.body.sealed.is_some() {
+        envelope.open_body(&secret_of(&own.signing))?;
+    }
     // Replay is per sender: the same id from another install or agent is another message. The inbox refuses a repeat of
     // an id from one sender while the message is in it; the mark in `receipts/seen/` is what remembers it after the
     // message has been taken out. The mark is looked at first and made last, so a crash between storing and marking
@@ -354,13 +414,18 @@ pub fn sender_token(instance: &str, agent: &str) -> String {
     digest[..4].iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The body must be `{ "text": <string> }`: another form is one this build does not implement.
+/// The body must be `{ "text": <string> }` or a sealed form with an `alg` this build implements (part 5): another form
+/// is one this build does not implement.
 fn check_body_form(envelope: &Value) -> Result<(), Refusal> {
     let body = envelope
         .get("body")
         .and_then(Value::as_object)
         .ok_or(Refusal::Malformed)?;
-    if body.len() == 1 && body.get("text").is_some_and(Value::is_string) {
+    let sealed_known = body
+        .get("sealed")
+        .and_then(Sealed::from_value)
+        .is_some_and(|s| s.alg == ALG);
+    if body.len() == 1 && (body.get("text").is_some_and(Value::is_string) || sealed_known) {
         Ok(())
     } else {
         Err(Refusal::UnsupportedBody)

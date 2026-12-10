@@ -6,8 +6,8 @@ use std::os::unix::fs::PermissionsExt;
 use jekt_core::envelope::{Kind, Priority, Reply, Tier};
 use jekt_core::Refusal;
 use jekt_mailbox::{
-    classify, create_agent, create_instance, load_instance, pin_peer, receive, send, Card, Chain,
-    Draft, Home, Mailbox, CARRIAGE_PREFIX,
+    classify, create_agent, create_instance, load_instance, pin_peer, receive, send,
+    set_require_sealed, Card, Chain, Draft, Home, Mailbox, CARRIAGE_PREFIX,
 };
 use serde_json::Value;
 
@@ -23,6 +23,8 @@ fn install(name: &'static str, agents: &[&str]) -> Install {
     let dir = tempfile::tempdir().unwrap();
     let home = Home::at(dir.path().join("jekt"));
     home.ensure().unwrap();
+    // These tests are about the plain form; `tests/sealed.rs` covers the default.
+    set_require_sealed(&home, false).unwrap();
     let instance = create_instance(&home).unwrap();
     for agent in agents {
         create_agent(&home, &instance, agent, NOW).unwrap();
@@ -113,7 +115,10 @@ fn what_the_sender_said_is_in_the_envelope() {
     assert_eq!(e["expires"], NOW + 600);
     assert_eq!(e["to"]["instance"], instance_id(&b).as_str());
     assert_eq!(e["from"]["instance"], instance_id(&a).as_str());
-    assert_eq!(e["body"]["text"], "please look");
+    assert!(
+        e["body"]["sealed"].is_object(),
+        "to a pinned install it is sealed, whatever the setting"
+    );
     assert!(
         wire["cert"].is_object(),
         "the certificate rides beside the envelope"

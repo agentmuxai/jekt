@@ -32,6 +32,8 @@ pub enum Error {
     NotFound,
     /// A message larger than [`crate::MAX_MESSAGE_BYTES`].
     TooLarge,
+    /// A `config.json` that is not what [`crate::require_sealed`] reads.
+    BadConfig { path: PathBuf },
     /// No home directory: neither `JEKT_HOME` nor `HOME` is set.
     NoHome,
 }
@@ -56,6 +58,7 @@ impl fmt::Display for Error {
             Error::Ambiguous => write!(f, "more than one message has this id; add the sender, as id@sender (see `jekt inbox`)"),
             Error::NotFound => write!(f, "no message with this id"),
             Error::TooLarge => write!(f, "the message is larger than {} bytes", crate::MAX_MESSAGE_BYTES),
+            Error::BadConfig { path } => write!(f, "{} is not a valid settings file", path.display()),
             Error::NoHome => write!(f, "neither JEKT_HOME nor HOME is set"),
         }
     }

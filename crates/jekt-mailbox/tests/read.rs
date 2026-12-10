@@ -4,8 +4,8 @@ use std::fs;
 
 use jekt_core::envelope::{Kind, Reply, Tier};
 use jekt_mailbox::{
-    create_agent, create_instance, load_instance, pin_peer, receive, render, safe_text, send, Card,
-    Chain, Draft, Home, Mailbox, ReadError,
+    create_agent, create_instance, load_instance, pin_peer, receive, render, safe_text, send,
+    set_require_sealed, Card, Chain, Draft, Home, Mailbox, ReadError,
 };
 use serde_json::Value;
 
@@ -21,6 +21,8 @@ fn install(name: &'static str, agents: &[&str]) -> Install {
     let dir = tempfile::tempdir().unwrap();
     let home = Home::at(dir.path().join("jekt"));
     home.ensure().unwrap();
+    // These tests are about the plain form; `tests/sealed.rs` covers the default.
+    set_require_sealed(&home, false).unwrap();
     let instance = create_instance(&home).unwrap();
     for agent in agents {
         create_agent(&home, &instance, agent, NOW).unwrap();
