@@ -156,3 +156,34 @@ fn a_peer_file_that_is_open_to_others_or_is_not_a_peer_stops_the_listing() {
     fs::write(&path, "{\"name\":\"laptop\"}").unwrap();
     assert!(matches!(list_peers(&home), Err(Error::BadKey { .. })));
 }
+
+#[test]
+fn a_body_is_sealed_to_the_cards_own_seal_key_when_it_has_one() {
+    let install = SigningKey::from_bytes(&[1; 32]);
+    let plain = card("laptop", 1);
+    assert_eq!(
+        plain.seal_recipient(),
+        Some(jekt_core::seal::seal_key_of(&install.verifying_key()))
+    );
+    let own = Card {
+        seal_key: Some(jekt_core::keys::b64url(&[9; 32])),
+        ..plain.clone()
+    };
+    assert_eq!(own.seal_recipient(), Some([9; 32]));
+    assert_ne!(own.fingerprint(), plain.fingerprint(), "the seal key");
+    assert_eq!(Card::parse(own.to_json().as_bytes()), Some(own));
+}
+
+#[test]
+fn a_pinned_peer_keeps_its_seal_key() {
+    let (_dir, home) = made_home();
+    let own = Card {
+        seal_key: Some(jekt_core::keys::b64url(&[9; 32])),
+        ..card("laptop", 1)
+    };
+    pin_peer(&home, &own, "card, fingerprint confirmed", 5).unwrap();
+    let peers = list_peers(&home).unwrap();
+    assert_eq!(peers.len(), 1);
+    assert_eq!(peers[0].card, own);
+    assert_eq!(peers[0].card.fingerprint(), own.fingerprint());
+}

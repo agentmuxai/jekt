@@ -82,6 +82,7 @@ fn fingerprint_vectors() {
             name: text(&case["card"], "name").to_string(),
             instance: text(&case["card"], "instance").to_string(),
             key: text(&case["card"], "key").to_string(),
+            seal_key: case["card"]["seal_key"].as_str().map(str::to_string),
         };
         assert_eq!(
             card.to_json(),

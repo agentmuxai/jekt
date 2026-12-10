@@ -684,6 +684,8 @@ def fingerprint_document():
     fp("other_name", "another name on the same install", card_for("alice-desktop"))
     fp("name_characters", "the characters a name may have: letters, digits, dot, underscore, dash", card_for("Build_Host-01.lan"))
     fp("longest_name", "a 64-character name", card_for("n" * 64))
+    own_seal_key = b64url(bytes(range(1, 33)))
+    fp("with_seal_key", "a card with a seal_key of its own (part 5, section 2): the fingerprint covers it", dict(card_for("alice-laptop"), seal_key=own_seal_key))
 
     parse_cases = []
 
@@ -692,7 +694,13 @@ def fingerprint_document():
 
     good = card_for("alice-laptop")
     parse("valid", "a card of exactly name, instance and key", json.dumps(good), True)
-    parse("extra_member", "a fourth member", json.dumps(dict(good, agents=[])), False)
+    parse("extra_member", "a fourth member that is not seal_key", json.dumps(dict(good, agents=[])), False)
+    parse("seal_key", "the optional seal_key of 32 bytes", json.dumps(dict(good, seal_key=own_seal_key)), True)
+    parse("seal_key_31_bytes", "a seal_key of 31 bytes", json.dumps(dict(good, seal_key=b64url(bytes(31)))), False)
+    parse("seal_key_padded", "a seal_key written with base64 padding", json.dumps(dict(good, seal_key=own_seal_key + "=")), False)
+    parse("seal_key_not_a_string", "a seal_key that is a number", json.dumps(dict(good, seal_key=1)), False)
+    parse("seal_key_null", "a seal_key that is null", json.dumps(dict(good, seal_key=None)), False)
+    parse("seal_key_and_another_member", "seal_key and a fifth member", json.dumps(dict(good, seal_key=own_seal_key, agents=[])), False)
     parse("missing_member", "no name", json.dumps({k: v for k, v in good.items() if k != "name"}), False)
     parse("instance_not_the_id_of_key", "an install id that is not the id of the key", json.dumps(card_for("alice-laptop", instance=instance_id(RECEIVER_INSTANCE))), False)
     parse("key_31_bytes", "a key of 31 bytes", json.dumps(card_for("alice-laptop", key=b64url(public_bytes(SENDER_INSTANCE)[:31]))), False)
