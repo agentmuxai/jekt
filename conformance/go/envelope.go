@@ -54,7 +54,7 @@ func HashOf(signed []byte) string {
 	return B64(h[:])
 }
 
-var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "body", "files", "quote", "crit"}
+var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "service", "body", "files", "quote", "crit"}
 
 // Tiers are the values `tier` may take. The draft says only that a receiver
 // takes `sensitive` from the sender; the rest are v1's.
@@ -303,6 +303,11 @@ func checkShape(env *Object) error {
 			return fail("malformed")
 		}
 	}
+	if x, has := env.M["service"]; has {
+		if _, ok := x.(string); !ok {
+			return fail("malformed")
+		}
+	}
 	if _, ok := asObject(env.M["body"]); !ok {
 		return fail("malformed")
 	}
@@ -403,6 +408,9 @@ func checkValues(env *Object) error {
 				return fail("malformed")
 			}
 		}
+	}
+	if err := checkServiceFields(env); err != nil {
+		return err
 	}
 	// A name in crit this implementation does not implement is reported last, after every other field rule.
 	if list, has := env.M["crit"].([]Value); has {

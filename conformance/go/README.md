@@ -15,7 +15,7 @@ go test ./...
 
 ## What it covers, and what it leaves out
 
-Covered: canonical bytes, envelope sign and verify (spec 5.2, 5.3 steps 1 to 4 and 6), receipts (7.4), quotes (8.2 to 8.4), opening a sealed body (part 5, section 4; `seal.go`, which uses the standard library's `crypto/hpke`, so it needs Go 1.26).
+Covered: canonical bytes, envelope sign and verify (spec 5.2, 5.3 steps 1 to 4 and 6), receipts (7.4), quotes (8.2 to 8.4), service envelopes against a registry (part 4, sections 2 to 4; `service.go`), opening a sealed body (part 5, section 4; `seal.go`, which uses the standard library's `crypto/hpke`, so it needs Go 1.26).
 
 Left to the receiver's own state, so not in the vectors: certification chains (5.3 step 2, `not_certified`), replay (`replayed`, 10.2), and whether `to` names an agent on the machine (`unknown_recipient`, `not_permitted`).
 

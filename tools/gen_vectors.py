@@ -1138,6 +1138,94 @@ def seal_document():
     }
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# service.json (part 4, service identities)
+
+SERVICE_KEY = signing_key(7)  # the key the default registry holds for `ci`
+ROTATED_KEY = signing_key(9)  # the key that replaces it, or that no registry holds
+
+
+def registry_entry(name, keys, kinds=("info", "status", "result"), max_tier="info", to=("*",)):
+    return {"name": name, "keys": [b64url(public_bytes(k)) for k in keys], "kinds": list(kinds), "max_tier": max_tier, "to": list(to)}
+
+
+def service_envelope(name="ci", key=SERVICE_KEY, **changes):
+    """An envelope as part 4 section 2 has a service send it: from.agent is the name, `service` is in `crit`, no reply asked."""
+    env = base_envelope(
+        id="svc-0000001",
+        kind="status",
+        reply="none",
+        body={"text": "build 1234 passed"},
+        service=name,
+        crit=["service"],
+    )
+    env["from"] = {"agent": name, "key": key_id(key), "instance": instance_id(SENDER_INSTANCE)}
+    env.update(changes)
+    return env
+
+
+def service_document():
+    registries = {
+        "default": [registry_entry("ci", [SERVICE_KEY])],
+        "coord": [registry_entry("ci", [SERVICE_KEY], max_tier="coord")],
+        "rotated": [registry_entry("ci", [SERVICE_KEY, ROTATED_KEY])],
+        "narrow": [registry_entry("ci", [SERVICE_KEY], to=["bob"])],
+        "shared_key": [registry_entry("ci", [SERVICE_KEY]), registry_entry("review", [SERVICE_KEY])],
+        "empty": [],
+    }
+    cases = []
+
+    def case(name, description, envelope, registry="default", key=SERVICE_KEY, seen=(), expect=None, sign_first=None, now=NOW + 5):
+        """`sign_first`: the envelope is signed as it is here, then replaced by `envelope` (an alteration after signing)."""
+        signed_envelope = sign_first if sign_first is not None else envelope
+        w = wire(signed_envelope, key=key)
+        w["envelope"] = envelope
+        cases.append({"name": name, "description": description, "registry": registry, "seen_ids": list(seen), "now": now, "wire": w, "expect": expect})
+
+    def admitted(name="ci", tier="info"):
+        return {"admitted": {"name": name, "tier": tier}}
+
+    def refuse(code):
+        return {"refuse": code}
+
+    for kind in ("info", "status", "result"):
+        case(f"admitted_{kind}", f"a `{kind}` notice from the registered key, to an entry that allows it", service_envelope(kind=kind), expect=admitted())
+    case("kind_work_refused", "the entry allows info, status and result; a `work` notice is not permitted", service_envelope(kind="work"), expect=refuse("not_permitted"))
+    case("tier_follows_the_entry_info", "the envelope declares `coord` and the entry's max_tier is info: the receiver gives `info`", service_envelope(tier="coord"), expect=admitted(tier="info"))
+    case("tier_follows_the_entry_coord", "the envelope declares `info` and the entry's max_tier is coord: the receiver gives `coord`", service_envelope(), registry="coord", expect=admitted(tier="coord"))
+    case("declared_sensitive_stays_sensitive", "a service may make its own notice more careful", service_envelope(tier="sensitive"), expect=admitted(tier="sensitive"))
+    case("declared_sensitive_with_coord_entry", "sensitive over an entry whose max_tier is coord", service_envelope(tier="sensitive"), registry="coord", expect=admitted(tier="sensitive"))
+    case("key_rotated_old_key", "a key being replaced keeps working: the old key, both listed", service_envelope(), registry="rotated", expect=admitted())
+    case("key_rotated_new_key", "the new key beside the old one", service_envelope(key=ROTATED_KEY), registry="rotated", key=ROTATED_KEY, expect=admitted())
+    case("key_not_listed", "signed by a key the registry does not list for the service", service_envelope(key=ROTATED_KEY), key=ROTATED_KEY, expect=refuse("not_certified"))
+    case("service_not_in_the_registry", "the service name is not an entry (a valid signature by a listed key of another entry is no help)", service_envelope(name="review"), expect=refuse("not_certified"))
+    case("empty_registry_accepts_no_service", "a machine with an empty registry accepts no service", service_envelope(), registry="empty", expect=refuse("not_certified"))
+    case("the_same_key_for_two_services", "a registry that lists one key for two services: the notice is the service its signed `service` names", service_envelope(name="review"), registry="shared_key", expect=admitted(name="review"))
+    renamed = service_envelope(name="review")
+    case("service_name_changed_after_signing", "the envelope was signed as `ci` and `service` and `from.agent` now say `review`: the signature fails", renamed, registry="shared_key", sign_first=service_envelope(), expect=refuse("signature_invalid"))
+    case("service_not_in_crit", "`service` is not named in `crit` (part 4 section 2)", service_envelope(crit=[]), expect=refuse("malformed"))
+    case("reply_optional", "a service asks for nothing back: `reply` is not `none`", service_envelope(reply="optional"), expect=refuse("malformed"))
+    case("reply_required", "`reply` is `required`", service_envelope(reply="required"), expect=refuse("malformed"))
+    case("receipt_present", "a service notice takes no receipt", service_envelope(receipt=True), expect=refuse("malformed"))
+    case("quote_present", "a service notice carries no person's words", service_envelope(quote={"type": "person_message"}), expect=refuse("malformed"))
+    case("from_agent_is_not_the_service", "`from.agent` is not the service name", service_envelope(**{"from": {"agent": "alice", "key": key_id(SERVICE_KEY), "instance": instance_id(SENDER_INSTANCE)}}), expect=refuse("malformed"))
+    case("recipient_outside_to", "the entry lists `bob` only and the notice is for `carol`", service_envelope(to={"agent": "carol"}), registry="narrow", expect=refuse("not_permitted"))
+    case("recipient_listed", "the entry lists `bob` and the notice is for `bob`", service_envelope(), registry="narrow", expect=admitted())
+    case("replayed_id", "this service's id was delivered before", service_envelope(), seen=["svc-0000001"], expect=refuse("replayed"))
+    case("another_id_seen", "another id was delivered before: this one is new", service_envelope(), seen=["svc-0000002"], expect=admitted())
+    altered = service_envelope()
+    altered["body"] = {"text": "build 1234 failed"}
+    case("body_altered_after_signing", "the words changed after signing", altered, sign_first=service_envelope(), expect=refuse("signature_invalid"))
+    case("created_too_long_ago", "`created` is older than the window", service_envelope(created=NOW - 5000), expect=refuse("too_old"))
+    return {
+        "description": "Service identities (part 4, section 6). A case is one wire message, the registry it arrives at (`registries`, by name) and the ids already delivered; `expect` is what the receiver admits (`admitted`: the service name and the tier it gives) or the refusal. The steps, in this order: (1) `envelope.service` names a registry entry and `from.key` is the id of one of its keys, otherwise `not_certified`; (2) the envelope is verified with that key, signature, field rules (part 4 section 2 included) and clock, with the refusals of envelope.json; (3) its kind is one of the entry's `kinds` and `to.agent` one of its `to` (or `*`), otherwise `not_permitted`; (4) its id was not delivered before from this service, otherwise `replayed`. The tier is `sensitive` when the envelope declares it, else the entry's `max_tier`.",
+        "skew_secs": 300,
+        "window_secs": 2100,
+        "registries": registries,
+        "cases": cases,
+    }
+
+
 if __name__ == "__main__":
     write("canonical.json", canonical_cases())
     write("envelope.json", envelope_documents())
@@ -1149,4 +1237,5 @@ if __name__ == "__main__":
     write("verify.json", verify_document())
     write("carriage.json", carriage_document())
     write("seal.json", seal_document())
+    write("service.json", service_document())
     print("wrote", sorted(p.name for p in OUT.glob("*.json")))

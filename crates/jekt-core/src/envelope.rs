@@ -16,7 +16,7 @@ use crate::keys;
 use crate::{domain_bytes, ENVELOPE_VERSION, MAX_EXPIRY_SECS, MAX_WIRE_BYTES, SIGN_DOMAIN};
 
 /// Fields this implementation understands: a name in `crit` that is not one of these is refused.
-pub const KNOWN_FIELDS: [&str; 19] = [
+pub const KNOWN_FIELDS: [&str; 20] = [
     "v",
     "id",
     "from",
@@ -32,6 +32,7 @@ pub const KNOWN_FIELDS: [&str; 19] = [
     "thread",
     "in_reply_to",
     "receipt",
+    "service",
     "body",
     "files",
     "quote",
@@ -229,6 +230,9 @@ pub struct Envelope {
     /// `true`: the sender's machine takes receipts for this message (draft 7.4), so the receiving machine may send them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receipt: Option<bool>,
+    /// The name of the service that sent this (part 4): the sender is that service and not an agent a person works with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
     pub body: Body,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files: Option<Vec<FileEntry>>,
@@ -266,6 +270,7 @@ impl Envelope {
             thread: None,
             in_reply_to: None,
             receipt: None,
+            service: None,
             body: Body {
                 text: text.to_string(),
                 sealed: None,
@@ -385,6 +390,25 @@ impl Envelope {
             if !KNOWN_FIELDS.contains(&name.as_str()) {
                 return Err(Refusal::UnsupportedCritical);
             }
+        }
+        self.validate_service()
+    }
+
+    /// Part 4 section 2: what an envelope from a service must and must not say.
+    fn validate_service(&self) -> Result<(), Refusal> {
+        let Some(name) = &self.service else {
+            return Ok(());
+        };
+        if !crate::service::valid_name(name)
+            || self.from.agent != *name
+            || self.reply != Reply::Never
+            || self.receipt.is_some()
+            || self.quote.is_some()
+        {
+            return Err(Refusal::Malformed);
+        }
+        if !self.crit.iter().flatten().any(|c| c == "service") {
+            return Err(Refusal::Malformed);
         }
         Ok(())
     }
