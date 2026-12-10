@@ -189,6 +189,7 @@ def envelope_documents():
 
     for kind, reply in [("work", "optional"), ("info", "none"), ("question", "required"), ("result", "none"), ("status", "none")]:
         sign_case(f"kind_{kind}", f"a {kind} envelope with its default reply", base_envelope(kind=kind, reply=reply))
+    sign_case("receipt_true", "the sender's machine takes receipts: `receipt: true`, inside the signature (draft 5.1, 7.4)", base_envelope(receipt=True))
     sign_case(
         "all_fields",
         "every optional field present, a quote kept as an opaque object, a manifest entry",
@@ -361,6 +362,12 @@ def envelope_documents():
     rule("file_size_negative", "a file entry with a negative size", files=[{"name": "a.txt", "size": -1, "sha256": "ZGlnZXN0"}])
     rule("file_entry_not_an_object", "a file entry that is a string", files=["a.txt"])
     accepted("crit_names_crit", "a crit that names crit itself, a field this build understands", wire(base_envelope(crit=["crit"])))
+    accepted("receipt_true_signed", "a message whose sender's machine takes receipts, `receipt: true`, signed", wire(base_envelope(receipt=True)))
+    accepted("crit_names_receipt", "a crit that names receipt, a field this build understands", wire(base_envelope(receipt=True, crit=["receipt"])))
+    rule("receipt_not_a_boolean", "a receipt that is a string, signed", receipt="yes")
+    changed = copy.deepcopy(wire(base_envelope(receipt=True)))
+    changed["envelope"]["receipt"] = False
+    refused("receipt_changed", "the receipt flag altered after signing", changed, "signature_invalid")
     refused("crit_unknown_and_bad_field", "an unknown crit name AND a priority outside the enumeration, signed: the other field rule is reported first", wire(base_envelope(crit=["telepathy"], priority="high")), "malformed")
     refused("id_with_space_bad_signature", "an id with a character outside the set AND an envelope altered after signing: the signature is checked first", damaged(base_envelope(id="msg 0000001"), created=NOW - 1), "signature_invalid")
     for label, cert in [("null", None), ("number", 7), ("string", "AAAA"), ("array", [])]:
