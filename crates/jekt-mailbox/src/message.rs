@@ -15,13 +15,13 @@ use jekt_core::keys::{b64url_decode, sha256_b64url};
 use jekt_core::{Refusal, MAX_EXPIRY_SECS};
 use serde_json::Value;
 
-use crate::cert::check_cert;
 use crate::error::Error;
 use crate::identity::{load_agent, load_instance, valid_agent_name};
 use crate::peer::list_peers;
 use crate::random::random_bytes;
 use crate::secret::create_secret;
 use crate::{Home, Mailbox, MAX_MESSAGE_BYTES};
+use jekt_core::cert::check_cert;
 
 /// The text every carried v2 message begins with.
 pub const CARRIAGE_PREFIX: &str = "amx-jekt-v2:";

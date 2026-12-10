@@ -1,11 +1,11 @@
 use ed25519_dalek::SigningKey;
 use jekt_core::keys::{b64url, b64url_decode, instance_id, key_id};
 
-use crate::cert::{make_cert, Cert};
 use crate::error::Error;
 use crate::random::random_bytes;
 use crate::secret::{create_secret, lock_dir, read_secret, write_secret};
 use crate::Home;
+use jekt_core::cert::{make_cert, Cert};
 
 /// The install: its key, its id, and the key of the notice lines (part 2, section 3.3).
 #[derive(Debug)]
