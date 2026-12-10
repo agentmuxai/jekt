@@ -1,0 +1,1260 @@
+{
+  "description": "Service identities (part 4, section 6). A case is one wire message, the registry it arrives at (`registries`, by name) and the ids already delivered; `expect` is what the receiver admits (`admitted`: the service name and the tier it gives) or the refusal. The steps, in this order: (1) `envelope.service` names a registry entry and `from.key` is the id of one of its keys, otherwise `not_certified`; (2) the envelope is verified with that key, signature, field rules (part 4 section 2 included) and clock, with the refusals of envelope.json; (3) its kind is one of the entry's `kinds` and `to.agent` one of its `to` (or `*`), otherwise `not_permitted`; (4) its id was not delivered before from this service, otherwise `replayed`. The tier is `sensitive` when the envelope declares it, else the entry's `max_tier`.",
+  "skew_secs": 300,
+  "window_secs": 2100,
+  "registries": {
+    "default": [
+      {
+        "name": "ci",
+        "keys": [
+          "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"
+        ],
+        "kinds": [
+          "info",
+          "status",
+          "result"
+        ],
+        "max_tier": "info",
+        "to": [
+          "*"
+        ]
+      }
+    ],
+    "coord": [
+      {
+        "name": "ci",
+        "keys": [
+          "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"
+        ],
+        "kinds": [
+          "info",
+          "status",
+          "result"
+        ],
+        "max_tier": "coord",
+        "to": [
+          "*"
+        ]
+      }
+    ],
+    "rotated": [
+      {
+        "name": "ci",
+        "keys": [
+          "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+          "_RckOFqgx1tk-3jNYC-h2ZH96_drE8WO1wLqyDXp9hg"
+        ],
+        "kinds": [
+          "info",
+          "status",
+          "result"
+        ],
+        "max_tier": "info",
+        "to": [
+          "*"
+        ]
+      }
+    ],
+    "narrow": [
+      {
+        "name": "ci",
+        "keys": [
+          "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"
+        ],
+        "kinds": [
+          "info",
+          "status",
+          "result"
+        ],
+        "max_tier": "info",
+        "to": [
+          "bob"
+        ]
+      }
+    ],
+    "shared_key": [
+      {
+        "name": "ci",
+        "keys": [
+          "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"
+        ],
+        "kinds": [
+          "info",
+          "status",
+          "result"
+        ],
+        "max_tier": "info",
+        "to": [
+          "*"
+        ]
+      },
+      {
+        "name": "review",
+        "keys": [
+          "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"
+        ],
+        "kinds": [
+          "info",
+          "status",
+          "result"
+        ],
+        "max_tier": "info",
+        "to": [
+          "*"
+        ]
+      }
+    ],
+    "empty": []
+  },
+  "cases": [
+    {
+      "name": "admitted_info",
+      "description": "a `info` notice from the registered key, to an entry that allows it",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "QMsNhkaf7nAF3Lk32oIAUXWI6PK6CwnIZfYUPA1j0tJhNyQrDKFPX7jCTd_HdNoMBuNHw4-jvgoJKIwUrEOkBQ"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "admitted_status",
+      "description": "a `status` notice from the registered key, to an entry that allows it",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "admitted_result",
+      "description": "a `result` notice from the registered key, to an entry that allows it",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "result",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "HbI_TKbWKltfmHPSR7yAlbyKEFlW5uUzVIYdifKaEJ6_jRTq96TiB_iCvdG3-gHNZVRw2bbSKnshQ0QP89s9Ag"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "kind_work_refused",
+      "description": "the entry allows info, status and result; a `work` notice is not permitted",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "otJ9NNaEsw1jpZpIxzPj3UxS-ckvhQf3WNKJvE8gibfDW0pdi66Yk0w2l5zaB0ouPCloujIXjkXwjef-IMAQCQ"
+        }
+      },
+      "expect": {
+        "refuse": "not_permitted"
+      }
+    },
+    {
+      "name": "tier_follows_the_entry_info",
+      "description": "the envelope declares `coord` and the entry's max_tier is info: the receiver gives `info`",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "coord",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "oApa40V3zKCZURREcuOFZZkeaQqglrmAAWYeSbieG8p7cBtLuMHnYOEar0EXohgn1uSaVfwc7z9BZDhB_i8PAA"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "tier_follows_the_entry_coord",
+      "description": "the envelope declares `info` and the entry's max_tier is coord: the receiver gives `coord`",
+      "registry": "coord",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "coord"
+        }
+      }
+    },
+    {
+      "name": "declared_sensitive_stays_sensitive",
+      "description": "a service may make its own notice more careful",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "sensitive",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "9sUcwcOILJH8GMhhkXoC6DTmG_m0TWFRjGT39adRgCQk2a3x68hmJ7QbTS7abt4wSkS9lDca-XsUsmZ4HxBABg"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "sensitive"
+        }
+      }
+    },
+    {
+      "name": "declared_sensitive_with_coord_entry",
+      "description": "sensitive over an entry whose max_tier is coord",
+      "registry": "coord",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "sensitive",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "9sUcwcOILJH8GMhhkXoC6DTmG_m0TWFRjGT39adRgCQk2a3x68hmJ7QbTS7abt4wSkS9lDca-XsUsmZ4HxBABg"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "sensitive"
+        }
+      }
+    },
+    {
+      "name": "key_rotated_old_key",
+      "description": "a key being replaced keeps working: the old key, both listed",
+      "registry": "rotated",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "key_rotated_new_key",
+      "description": "the new key beside the old one",
+      "registry": "rotated",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "28KYJRxRMhtyZueNHBUcK2Kv-MuVspMJbTRjAYVE-s4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "28KYJRxRMhtyZueNHBUcK2Kv-MuVspMJbTRjAYVE-s4",
+          "sig": "w_9SY3GtunaV0PywZx72NEV2XOdpv8z5OxVHH4GZ_xwFEgeFVcLVwgrz7_uPAsLduf8Us1KzvfViB_BiZCg6Bw"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "key_not_listed",
+      "description": "signed by a key the registry does not list for the service",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "28KYJRxRMhtyZueNHBUcK2Kv-MuVspMJbTRjAYVE-s4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "28KYJRxRMhtyZueNHBUcK2Kv-MuVspMJbTRjAYVE-s4",
+          "sig": "w_9SY3GtunaV0PywZx72NEV2XOdpv8z5OxVHH4GZ_xwFEgeFVcLVwgrz7_uPAsLduf8Us1KzvfViB_BiZCg6Bw"
+        }
+      },
+      "expect": {
+        "refuse": "not_certified"
+      }
+    },
+    {
+      "name": "service_not_in_the_registry",
+      "description": "the service name is not an entry (a valid signature by a listed key of another entry is no help)",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "review",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "review",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "kQ8Ow60mpzySBSwZKMPjLA_IwPAMu5rHsNl7RYHsGzc5YOisXrPu8RhkRJoupekS79o0sVW4QscYlx9AurhjCw"
+        }
+      },
+      "expect": {
+        "refuse": "not_certified"
+      }
+    },
+    {
+      "name": "empty_registry_accepts_no_service",
+      "description": "a machine with an empty registry accepts no service",
+      "registry": "empty",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "refuse": "not_certified"
+      }
+    },
+    {
+      "name": "the_same_key_for_two_services",
+      "description": "a registry that lists one key for two services: the notice is the service its signed `service` names",
+      "registry": "shared_key",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "review",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "review",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "kQ8Ow60mpzySBSwZKMPjLA_IwPAMu5rHsNl7RYHsGzc5YOisXrPu8RhkRJoupekS79o0sVW4QscYlx9AurhjCw"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "review",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "service_name_changed_after_signing",
+      "description": "the envelope was signed as `ci` and `service` and `from.agent` now say `review`: the signature fails",
+      "registry": "shared_key",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "review",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "review",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "refuse": "signature_invalid"
+      }
+    },
+    {
+      "name": "service_not_in_crit",
+      "description": "`service` is not named in `crit` (part 4 section 2)",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": []
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "porEOFK4fCBLCR7w0XSdL5dx6Y3dmpWvWtSpJ6BKwWHbZC_eK7--jfqT83SRvHKJ13w9ygtHMPxtTElJv61qAg"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "reply_optional",
+      "description": "a service asks for nothing back: `reply` is not `none`",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "BMtABxhYKZHQ_hNLpiUxF4tp6yJCx2-eEGBUi-ldH2BEcwG4aF1glDDtNEAUCC20C5P0dCjRtj0eMrzxEaLWDA"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "reply_required",
+      "description": "`reply` is `required`",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "required",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "tZHVJm-A9xlbyEdStBxjM7Za173fqqt5ikx3_Ap0BjZG8V80WTxgaZsvyzmS4kOKgky22jsbuPQgL6EodW9ADw"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "receipt_present",
+      "description": "a service notice takes no receipt",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ],
+          "receipt": true
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "HqrHA9kmeDkjxB-hlTEYJxYkCUS4PRI3spKCXC-odHEtswuerkoi4LOFGKrwvij8oGNgObsGlz-y4hCru-6uAQ"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "quote_present",
+      "description": "a service notice carries no person's words",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ],
+          "quote": {
+            "type": "person_message"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "JQUQCRzpf1LY0QbTthlh31lNwHlSDgnKA4wtllXPZXnf0c9MD-TG2xVVgUnSGeu3K57F7NMJVuHZjPz1IcfBDg"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "from_agent_is_not_the_service",
+      "description": "`from.agent` is not the service name",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "sJ8WaY9dOUW5ApM3sPt_zFhpZ3HO4Cjubx_L7JxJLsQNo0TY45pgomDB1P6WMZDbn6oIRsrkZ2Nbq29cIfPACg"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "recipient_outside_to",
+      "description": "the entry lists `bob` only and the notice is for `carol`",
+      "registry": "narrow",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "carol"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "wc8lRWcPdHtH2dxXhc9QPWwffELYQcVJzZ4mLXVDKUm9wEYU7kwqVrQAi-pZ1dl5M5EPf_WOyXOKq-JFz5g5DQ"
+        }
+      },
+      "expect": {
+        "refuse": "not_permitted"
+      }
+    },
+    {
+      "name": "recipient_listed",
+      "description": "the entry lists `bob` and the notice is for `bob`",
+      "registry": "narrow",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "replayed_id",
+      "description": "this service's id was delivered before",
+      "registry": "default",
+      "seen_ids": [
+        "svc-0000001"
+      ],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "refuse": "replayed"
+      }
+    },
+    {
+      "name": "another_id_seen",
+      "description": "another id was delivered before: this one is new",
+      "registry": "default",
+      "seen_ids": [
+        "svc-0000002"
+      ],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "admitted": {
+          "name": "ci",
+          "tier": "info"
+        }
+      }
+    },
+    {
+      "name": "body_altered_after_signing",
+      "description": "the words changed after signing",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 failed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "3TEAhmNNa6YU3E7J4cZfjD9xIhmlUH0roWV9-JLqtz-8HK9tv598YO31V80oKvXb11XkWToji1Y-Kh-Dzho8Cg"
+        }
+      },
+      "expect": {
+        "refuse": "signature_invalid"
+      }
+    },
+    {
+      "name": "created_too_long_ago",
+      "description": "`created` is older than the window",
+      "registry": "default",
+      "seen_ids": [],
+      "now": 1790000005,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "svc-0000001",
+          "from": {
+            "agent": "ci",
+            "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1789995000,
+          "kind": "status",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "build 1234 passed"
+          },
+          "service": "ci",
+          "crit": [
+            "service"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "_oEsEvOrTOasXbaaw1L5BssbEe9D-zPiUu9_9VImOIk",
+          "sig": "Wrjb9Shd5rw9YT5wFGz9eH6wOMypZ0H_ikwdlG-2bYecHBftxTK8o0qlmr8uPQA6Aco8qlSJWfYvysJvDAi2Aw"
+        }
+      },
+      "expect": {
+        "refuse": "too_old"
+      }
+    }
+  ]
+}
