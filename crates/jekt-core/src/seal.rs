@@ -89,6 +89,13 @@ pub fn secret_of(install: &SigningKey) -> [u8; 32] {
     install.to_scalar_bytes()
 }
 
+/// The rule a plain body's text is held to (draft 5.1): no control character other than tab and line feed.
+fn text_is_valid(text: &str) -> bool {
+    !text
+        .chars()
+        .any(|c| (c as u32) < 0x20 && c != '\t' && c != '\n')
+}
+
 fn padded(text: &str) -> Vec<u8> {
     let mut bytes =
         serde_json::to_vec(&json!({ "text": text })).expect("a string object is serialisable");
@@ -100,6 +107,9 @@ fn padded(text: &str) -> Vec<u8> {
 /// Seal `text` to the install whose id is `binding.to_instance` and whose X25519 public key is `recipient`. `None` when the
 /// key is not a valid one or the binding has no canonical form.
 pub fn seal(text: &str, binding: &Binding<'_>, recipient: &[u8; 32]) -> Option<Sealed> {
+    if !text_is_valid(text) {
+        return None;
+    }
     let public = <X25519HkdfSha256 as hpke::Kem>::PublicKey::from_bytes(recipient).ok()?;
     let (enc, ct) = hpke::single_shot_seal::<ChaCha20Poly1305, HkdfSha256, X25519HkdfSha256>(
         &OpModeS::Base,
@@ -147,7 +157,7 @@ pub fn open(sealed: &Sealed, binding: &Binding<'_>, secret: &[u8; 32]) -> Result
     let value: Value = serde_json::from_slice(&plain[..end]).map_err(|_| bad)?;
     let object = value.as_object().ok_or(bad)?;
     match (object.len(), object.get("text").and_then(Value::as_str)) {
-        (1, Some(text)) => Ok(text.to_string()),
+        (1, Some(text)) if text_is_valid(text) => Ok(text.to_string()),
         _ => Err(bad),
     }
 }
@@ -263,6 +273,39 @@ mod tests {
         assert_eq!(
             open(&s, &binding(), &secret_of(&install())),
             Err(Refusal::UnsupportedBody)
+        );
+    }
+
+    #[test]
+    fn text_a_plain_body_would_be_refused_for_is_not_sealed_and_does_not_open() {
+        let recipient = seal_key_of(&install().verifying_key());
+        assert_eq!(
+            seal("a\u{1b}[31mred", &binding(), &recipient),
+            None,
+            "a control character is not sealed"
+        );
+        assert!(seal("tab\tand\nnewline", &binding(), &recipient).is_some());
+        // A sealer that did not check: the same bytes a receiver must refuse.
+        let public = <X25519HkdfSha256 as hpke::Kem>::PublicKey::from_bytes(&recipient).unwrap();
+        let mut plain = serde_json::to_vec(&json!({ "text": "a\u{1b}[31mred" })).unwrap();
+        plain.resize(BUCKET, b' ');
+        let (enc, ct) = hpke::single_shot_seal::<ChaCha20Poly1305, HkdfSha256, X25519HkdfSha256>(
+            &OpModeS::Base,
+            &public,
+            INFO,
+            &plain,
+            &binding().aad().unwrap(),
+        )
+        .unwrap();
+        let sealed = Sealed {
+            alg: ALG.to_string(),
+            to: "instanceid".to_string(),
+            enc: b64url(&enc.to_bytes()),
+            ct: b64url(&ct),
+        };
+        assert_eq!(
+            open(&sealed, &binding(), &secret_of(&install())),
+            Err(Refusal::Malformed)
         );
     }
 
