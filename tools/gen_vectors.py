@@ -19,7 +19,11 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
-from cryptography.hazmat.primitives.hpke import AEAD as HpkeAEAD, KDF as HpkeKDF, KEM as HpkeKEM, Suite as HpkeSuite
+
+try:  # newer `cryptography` releases only: used for one self-check of the HPKE written below, never for a vector
+    from cryptography.hazmat.primitives.hpke import AEAD as HpkeAEAD, KDF as HpkeKDF, KEM as HpkeKEM, Suite as HpkeSuite
+except ImportError:
+    HpkeSuite = None
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "vectors"
 NOW = 1790000000
@@ -1121,8 +1125,9 @@ def seal_document():
 
     # Self-check: the same key schedule, opened by the `cryptography` library (empty additional data: its one-shot API has none).
     enc, ct = hpke_seal(x25519_public(install_secret), b"check", b"", b"self-check", bytes([7]) * 32)
-    suite = HpkeSuite(HpkeKEM.X25519, HpkeKDF.HKDF_SHA256, HpkeAEAD.CHACHA20_POLY1305)
-    assert suite.decrypt(enc + ct, X25519PrivateKey.from_private_bytes(install_secret), info=b"check") == b"self-check", "the HPKE implementation disagrees with the library"
+    if HpkeSuite is not None:
+        suite = HpkeSuite(HpkeKEM.X25519, HpkeKDF.HKDF_SHA256, HpkeAEAD.CHACHA20_POLY1305)
+        assert suite.decrypt(enc + ct, X25519PrivateKey.from_private_bytes(install_secret), info=b"check") == b"self-check", "the HPKE implementation disagrees with the library"
     return {
         "description": "Sealed bodies (part 5, section 6). Each case opens one `body.sealed` object for one envelope binding with one recipient secret: `expect` is the opened text, or the refusal. Keys: `install` and `other_install` are Ed25519 installs (the seal key is the Montgomery form of the install key, its secret the clamped hash of the seed, RFC 8032 section 5.1.5); `card_seal_key` is a separate X25519 key an install's card names as `seal_key`. A `recipient` is a key of `keys`. `ciphertext_bytes` is the decoded length of `ct`.",
         "info_ascii": SEAL_INFO.decode(),
