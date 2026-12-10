@@ -223,3 +223,96 @@ fn quote_vectors() {
         assert_eq!(status.as_str(), case["expect"].as_str().unwrap(), "{name}");
     }
 }
+
+/// A registry entry of `service.json`.
+fn service_entry(entry: &Value) -> jekt_core::service::Entry {
+    use jekt_core::keys::b64url_decode;
+    let keys = entry["keys"].as_array().unwrap().iter().map(|k| {
+        let bytes: [u8; 32] = b64url_decode(k.as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
+        VerifyingKey::from_bytes(&bytes).unwrap()
+    });
+    jekt_core::service::Entry {
+        name: entry["name"].as_str().unwrap().to_string(),
+        keys: keys.collect(),
+        kinds: serde_json::from_value(entry["kinds"].clone()).unwrap(),
+        max_tier: serde_json::from_value(entry["max_tier"].clone()).unwrap(),
+        to: serde_json::from_value(entry["to"].clone()).unwrap(),
+    }
+}
+
+#[test]
+fn service_vectors() {
+    use jekt_core::service;
+    use jekt_core::Refusal;
+    let doc = load("service.json");
+    let registries = doc["registries"].as_object().unwrap();
+    let cases = doc["cases"].as_array().unwrap();
+    assert!(cases.len() > 20);
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let entries: Vec<_> = registries[case["registry"].as_str().unwrap()]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(service_entry)
+            .collect();
+        let opts = VerifyOptions {
+            now: case["now"].as_i64().unwrap(),
+            skew_secs: doc["skew_secs"].as_i64().unwrap(),
+            window_secs: doc["window_secs"].as_i64().unwrap(),
+        };
+        let wire = envelope::parse_wire(&serde_json::to_vec(&case["wire"]).unwrap())
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        let from = &wire["envelope"]["from"];
+        // The receiver's steps, in order (see the file's description).
+        let result: Result<(String, String), Refusal> = (|| {
+            let entry = wire["envelope"]["service"]
+                .as_str()
+                .and_then(|n| entries.iter().find(|e| e.name == n))
+                .ok_or(Refusal::NotCertified)?;
+            let key = from["key"]
+                .as_str()
+                .and_then(|id| entry.key_for(id))
+                .ok_or(Refusal::NotCertified)?;
+            let env = envelope::verify(&wire, key, &opts)?;
+            let admitted = service::check(&env, entry)?;
+            if case["seen_ids"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|id| id.as_str() == Some(env.id.as_str()))
+            {
+                return Err(Refusal::Replayed);
+            }
+            Ok((
+                admitted.name,
+                serde_json::to_value(admitted.tier)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
+            ))
+        })();
+        match (case["expect"].get("admitted"), case["expect"].get("refuse")) {
+            (Some(want), None) => {
+                let (got_name, got_tier) =
+                    result.unwrap_or_else(|e| panic!("{name}: refused as {e}"));
+                assert_eq!(
+                    (got_name.as_str(), got_tier.as_str()),
+                    (
+                        want["name"].as_str().unwrap(),
+                        want["tier"].as_str().unwrap()
+                    ),
+                    "{name}"
+                );
+            }
+            (None, Some(code)) => {
+                assert_eq!(result.unwrap_err().code(), code.as_str().unwrap(), "{name}")
+            }
+            _ => panic!("{name}: an expectation has either `admitted` or `refuse`"),
+        }
+    }
+}
