@@ -152,9 +152,49 @@ pub enum Tier {
     Sensitive,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// The body of a message: its text, or (part 5) the text sealed to the receiving install. On the wire it is `{ "text": ... }` or
+/// `{ "sealed": { ... } }`; a sealed body has no text until it is opened ([`Envelope::open_body`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Body {
     pub text: String,
+    pub sealed: Option<crate::seal::Sealed>,
+}
+
+impl Serialize for Body {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.sealed {
+            Some(sealed) => {
+                serde_json::json!({ "sealed": sealed.to_value() }).serialize(serializer)
+            }
+            None => serde_json::json!({ "text": self.text }).serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Body {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Body, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        let members = value
+            .as_object()
+            .filter(|m| m.len() == 1)
+            .ok_or_else(|| de::Error::custom("not a body"))?;
+        if let Some(text) = members.get("text").and_then(Value::as_str) {
+            return Ok(Body {
+                text: text.to_string(),
+                sealed: None,
+            });
+        }
+        match members
+            .get("sealed")
+            .and_then(crate::seal::Sealed::from_value)
+        {
+            Some(sealed) => Ok(Body {
+                text: String::new(),
+                sealed: Some(sealed),
+            }),
+            None => Err(de::Error::custom("not a body")),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,10 +268,48 @@ impl Envelope {
             receipt: None,
             body: Body {
                 text: text.to_string(),
+                sealed: None,
             },
             files: None,
             quote: None,
             crit: None,
+        }
+    }
+
+    /// What a sealed body is bound to: the fields of this envelope its additional data is made from (part 5 section 2).
+    /// `None` when the envelope names no install in `to.instance`.
+    pub fn binding(&self) -> Option<crate::seal::Binding<'_>> {
+        Some(crate::seal::Binding {
+            created: self.created,
+            from_key: &self.from.key,
+            id: &self.id,
+            to_agent: &self.to.agent,
+            to_instance: self.to.instance.as_deref()?,
+        })
+    }
+
+    /// Seal this envelope's text to the install `to.instance` names, whose X25519 public key is `recipient` (part 5): the body
+    /// becomes the sealed form, and the envelope is signed after. `None` (nothing changed) when `to.instance` is not set, the
+    /// body is already sealed, or the key is not usable.
+    pub fn seal_body(&mut self, recipient: &[u8; 32]) -> Option<()> {
+        if self.body.sealed.is_some() {
+            return None;
+        }
+        let sealed = crate::seal::seal(&self.body.text, &self.binding()?, recipient)?;
+        self.body = Body {
+            text: String::new(),
+            sealed: Some(sealed),
+        };
+        Some(())
+    }
+
+    /// The text of the body: as it is, or opened with the X25519 secret of the install it was sealed to (part 5 section 4).
+    pub fn open_body(&self, secret: &[u8; 32]) -> Result<String, Refusal> {
+        match &self.body.sealed {
+            None => Ok(self.body.text.clone()),
+            Some(sealed) => {
+                crate::seal::open(sealed, &self.binding().ok_or(Refusal::Malformed)?, secret)
+            }
         }
     }
 
@@ -289,6 +367,11 @@ impl Envelope {
             .any(|c| (c as u32) < 0x20 && c != '\t' && c != '\n')
         {
             return Err(bad);
+        }
+        if let Some(sealed) = &self.body.sealed {
+            if self.to.instance.as_deref() != Some(sealed.to.as_str()) {
+                return Err(bad);
+            }
         }
         for file in self.files.iter().flatten() {
             if !(1..=255).contains(&file.name.chars().count()) || has_control(&file.name) {
@@ -503,14 +586,19 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
     Ok(envelope)
 }
 
-/// The body must be exactly `{ "text": <string> }`; any other form is one this build does not implement.
+/// The body must be exactly `{ "text": <string> }` or a sealed form with an `alg` this build implements (part 5); any other
+/// form is one this build does not implement.
 fn check_body_form(envelope: &Map<String, Value>) -> Result<(), Refusal> {
     let body = envelope
         .get("body")
         .ok_or(Refusal::Malformed)?
         .as_object()
         .ok_or(Refusal::Malformed)?;
-    if body.len() == 1 && body.get("text").is_some_and(Value::is_string) {
+    let sealed_known = body
+        .get("sealed")
+        .and_then(crate::seal::Sealed::from_value)
+        .is_some_and(|s| s.alg == crate::seal::ALG);
+    if body.len() == 1 && (body.get("text").is_some_and(Value::is_string) || sealed_known) {
         Ok(())
     } else {
         Err(Refusal::UnsupportedBody)
@@ -854,6 +942,66 @@ mod tests {
         assert!(
             signed(&envelope(NOW)).get("cert").is_none(),
             "a signed message carries none until the caller adds one"
+        );
+    }
+
+    #[test]
+    fn a_sealed_envelope_verifies_and_opens_for_the_install_it_is_sealed_to() {
+        let install = SigningKey::from_bytes(&[21; 32]);
+        let id = keys::instance_id(&install.verifying_key().to_bytes());
+        let mut env = envelope(1_790_000_000);
+        env.to.instance = Some(id.clone());
+        env.seal_body(&crate::seal::seal_key_of(&install.verifying_key()))
+            .unwrap();
+        assert_eq!(env.body.text, "");
+        let wire = sign(&env, &signing_key(1)).unwrap().to_value();
+        let got = verify(
+            &wire,
+            &signing_key(1).verifying_key(),
+            &VerifyOptions::new(1_790_000_001),
+        )
+        .unwrap();
+        assert_eq!(
+            got.open_body(&crate::seal::secret_of(&install)),
+            Ok("hello".to_string())
+        );
+        let other = SigningKey::from_bytes(&[22; 32]);
+        assert_eq!(
+            got.open_body(&crate::seal::secret_of(&other)),
+            Err(Refusal::Malformed)
+        );
+        let mut moved = wire.clone();
+        moved["envelope"]["id"] = json!("msg-0000009");
+        assert_eq!(
+            verify(
+                &moved,
+                &signing_key(1).verifying_key(),
+                &VerifyOptions::new(1_790_000_001)
+            ),
+            Err(Refusal::SignatureInvalid),
+            "a hop cannot move the ciphertext into another envelope"
+        );
+    }
+
+    #[test]
+    fn a_sealed_body_needs_the_install_it_is_sealed_to_named() {
+        let install = SigningKey::from_bytes(&[21; 32]);
+        let mut env = envelope(1_790_000_000);
+        assert_eq!(
+            env.seal_body(&crate::seal::seal_key_of(&install.verifying_key())),
+            None,
+            "no `to.instance`"
+        );
+        env.to.instance = Some(keys::instance_id(&install.verifying_key().to_bytes()));
+        env.seal_body(&crate::seal::seal_key_of(&install.verifying_key()))
+            .unwrap();
+        env.to.instance = Some(keys::instance_id(
+            &signing_key(5).verifying_key().to_bytes(),
+        ));
+        assert_eq!(
+            env.validate_syntax(),
+            Err(Refusal::Malformed),
+            "sealed to another install than `to.instance` names"
         );
     }
 
