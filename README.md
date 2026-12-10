@@ -35,6 +35,8 @@ jekt target set AGENT --tmux S:W.P [--submit] [--verifier]
                                  type a notice line into this pane when a message for AGENT arrives
 jekt target list | rm AGENT      where each agent is reached
 jekt notice ID / jekt notify ID  print / type the notice line of a message in the inbox
+jekt instructions [--harness H | --file F]
+                                 print the instruction text that tells an agent what a notice is, or install it in CLAUDE.md, AGENTS.md or GEMINI.md
 jekt verify                      read a prompt on standard input; say which notice lines in it are real (JSON)
 ```
 
