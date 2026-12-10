@@ -7,6 +7,7 @@ A Jekt message that reaches an agent through a terminal pane is text, and text t
 | Claude Code | [claude-code/](claude-code/) (`jekt-hook claude-code`) | first version |
 | Codex | [codex/](codex/) (`jekt-hook codex`) | first version |
 | Antigravity CLI | [antigravity/](antigravity/) (`jekt-hook antigravity`) | first version |
+| Qwen Code | [qwen-code/](qwen-code/) (`jekt-hook qwen`) | first version |
 | Cursor | [cursor/](cursor/) (`jekt-hook cursor`; cannot add context, stops a prompt with anything unverified) | first version |
 | Gemini CLI | [gemini-cli/](gemini-cli/) (`jekt-hook gemini`) | first version |
 | Hermes Agent | [hermes/](hermes/) (`jekt-hook hermes`; cannot block) | first version |

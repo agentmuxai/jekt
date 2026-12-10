@@ -7,7 +7,7 @@
 use std::cell::Cell;
 
 use jekt_hook::verifier::{Answer, Failure};
-use jekt_hook::{antigravity, claude, codex, gemini, hermes};
+use jekt_hook::{antigravity, claude, codex, gemini, hermes, qwen};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -43,10 +43,11 @@ fn pre_invocation(prompt: &str) -> String {
 
 /// The harnesses whose hook is in this crate: its name, what it is sent, its answer, and whether the hook can stop
 /// a prompt (Hermes's cannot: it says in its context that the prompt is not verified).
-const HARNESSES: [(&str, Input, Respond, bool); 5] = [
+const HARNESSES: [(&str, Input, Respond, bool); 6] = [
     ("claude-code", user_prompt_submit, claude::respond, true),
     ("codex", user_prompt_submit, codex::respond, true),
     ("gemini", before_agent, gemini::respond, true),
+    ("qwen", user_prompt_submit, qwen::respond, true),
     ("antigravity", pre_invocation, antigravity::respond, true),
     ("hermes", pre_llm_call, hermes::respond, false),
 ];
