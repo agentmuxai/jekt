@@ -18,7 +18,9 @@ impl Server {
     }
 
     fn tmux(&self, args: &[&str]) -> Output {
+        // No user configuration: one with `base-index 1` (Omarchy's) leaves no `0.0` pane for the tests to name.
         Command::new("tmux")
+            .args(["-f", "/dev/null"])
             .args(args)
             .env("TMUX_TMPDIR", self.tmpdir.path())
             .env_remove("TMUX")

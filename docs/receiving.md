@@ -9,7 +9,7 @@ jekt target set reviewer --tmux work:0.1 --submit
 jekt target list
 ```
 
-`--tmux` is `session:window.pane` (window and pane default to 0). `--submit` presses Enter after the line. When a message for `reviewer` arrives, one line like this is typed there:
+`--tmux` is `session:window.pane`. A window or pane you leave out is taken as 0, so give both if your tmux numbers them from 1 (`base-index`, as on Omarchy); `tmux list-panes -a -F '#S:#I.#P'` lists the names. `--submit` presses Enter after the line. When a message for `reviewer` arrives, one line like this is typed there:
 
 ```text
 [JEKT-UNVERIFIED-TRANSPORT id=... from=builder@... kind=question mac=...]
@@ -27,7 +27,7 @@ Only add `--verifier` when the hook is installed and working: it is your stateme
 
 ## Harness hooks
 
-A hook runs before the agent sees a prompt. It asks `jekt verify` about each notice line, then adds what was proven, or blocks the prompt. Put `jekt-hook` and `jekt` on your `PATH` and follow the page for your harness in [adapters/](../adapters/): Claude Code, Codex, Antigravity CLI, Gemini CLI, Hermes Agent, Pi and OpenCode. What a hook can do differs (some can only add context or block); each page says what it cannot do.
+A hook runs before the agent sees a prompt. It asks `jekt verify` about each notice line, then adds what was proven, or blocks the prompt. Put `jekt-hook` and `jekt` on your `PATH` and follow the page for your harness; [adapters/](../adapters/) lists the ones with a hook. What a hook can do differs (some can only add context or block); each page says what it cannot do.
 
 For a harness with no hook, run it inside `jekt-wrap`, which checks what is typed into it (Unix terminals):
 
