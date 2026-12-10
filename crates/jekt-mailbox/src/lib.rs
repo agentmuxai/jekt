@@ -10,7 +10,6 @@
 
 #![cfg(unix)]
 
-mod cert;
 mod error;
 mod home;
 mod identity;
@@ -25,13 +24,13 @@ mod target;
 mod tmux;
 mod verify;
 
-pub use cert::{check_cert, make_cert, Cert, CERT_DOMAIN};
 pub use error::Error;
 pub use home::Home;
 pub use identity::{
     create_agent, create_instance, load_agent, load_instance, load_notice_key, valid_agent_name,
     AgentIdentity, InstanceIdentity,
 };
+pub use jekt_core::cert::{check_cert, make_cert, Cert, CERT_DOMAIN};
 pub use mailbox::{Mailbox, Stored};
 pub use message::{
     classify, receive, send, sender_token, Chain, Draft, Received, SendError, Sent, CARRIAGE_PREFIX,

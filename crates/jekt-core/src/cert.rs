@@ -3,9 +3,9 @@
 //! the install vouches for it. It rides beside a message and is checked on its own
 //! against the install key a person pinned; no envelope signature covers it.
 
+use crate::canonical::canonicalize;
+use crate::keys::{b64url, b64url_decode, instance_id, key_id};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
-use jekt_core::canonical::canonicalize;
-use jekt_core::keys::{b64url, b64url_decode, instance_id, key_id};
 use serde_json::{json, Value};
 
 /// The domain of a certificate signature: these bytes and a line feed come before the canonical certificate.
