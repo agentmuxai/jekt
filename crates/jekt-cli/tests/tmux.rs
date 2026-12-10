@@ -48,6 +48,34 @@ impl Server {
         );
     }
 
+    /// A session on a server that numbers its windows and panes from 1, as a user's `base-index 1` does.
+    fn numbered_from_one(&self, session: &str) {
+        let conf = self.tmpdir.path().join("tmux.conf");
+        std::fs::write(&conf, "set -g base-index 1\nset -g pane-base-index 1\n").unwrap();
+        let out = Command::new("tmux")
+            .args(["-f", conf.to_str().unwrap()])
+            .args([
+                "new-session",
+                "-d",
+                "-s",
+                session,
+                "-x",
+                "80",
+                "-y",
+                "24",
+                "sleep 600",
+            ])
+            .env("TMUX_TMPDIR", self.tmpdir.path())
+            .env_remove("TMUX")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
     fn screen(&self, session: &str) -> String {
         // The paste is asynchronous: give the pane a moment to show it.
         for _ in 0..40 {
@@ -532,4 +560,33 @@ fn a_session_that_is_gone_does_not_send_the_notice_to_another_whose_name_starts_
         .unwrap()
         .to_string();
     assert!(ok(jekt(&s.reviewer, &["notice", &id], None)).starts_with("[JEKT-NOTICE"));
+}
+
+#[test]
+fn a_target_without_a_window_or_pane_is_the_first_one_tmux_has() {
+    let Some(server) = Server::start() else {
+        return;
+    };
+    server.numbered_from_one("work");
+    let dir = tempfile::tempdir().unwrap();
+    let a = install(dir.path(), "a", "builder");
+    let set = |spec: &str| {
+        let out = ok(server.jekt(&a, &["target", "set", "builder", "--tmux", spec], None));
+        out.lines().last().unwrap().to_string()
+    };
+    assert_eq!(set("work"), "builder: tmux work:1.1 no-verifier");
+    assert_eq!(set("work:1"), "builder: tmux work:1.1 no-verifier");
+    // What is named is kept, whether or not tmux has it.
+    assert_eq!(set("work:1.1"), "builder: tmux work:1.1 no-verifier");
+    assert_eq!(set("work:3.2"), "builder: tmux work:3.2 no-verifier");
+    // tmux cannot say: the old default is kept, and the answer says so.
+    let said = ok(server.jekt(&a, &["target", "set", "builder", "--tmux", "nosuch"], None));
+    assert!(
+        said.contains("tmux could not say which pane is first in nosuch"),
+        "{said}"
+    );
+    assert!(
+        said.ends_with("builder: tmux nosuch:0.0 no-verifier\n"),
+        "{said}"
+    );
 }

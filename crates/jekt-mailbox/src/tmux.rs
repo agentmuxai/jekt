@@ -59,6 +59,41 @@ fn run(mut command: Command, input: Option<&[u8]>) -> Result<(), TypeError> {
     }
 }
 
+/// The first window and pane of `session` (or the first pane of its `window`), by tmux's own numbers, as `(window, pane)`.
+/// tmux numbers from `base-index`, which a user's configuration may set to 1, so `0.0` can be a pane that does not
+/// exist. `None` when tmux cannot say (it is not running, or has no such session or window): the caller keeps its default.
+pub fn first_pane(session: &str, window: Option<&str>) -> Option<(String, String)> {
+    Pane::new(session, window.unwrap_or("0"), "0").ok()?;
+    let target = match window {
+        Some(w) => format!("={session}:{w}"),
+        None => format!("={session}:"),
+    };
+    let mut list = tmux();
+    list.arg("list-panes");
+    if window.is_none() {
+        list.arg("-s");
+    }
+    list.args(["-t", &target, "-F", "#{window_index}.#{pane_index}"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let output = list.output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|l| {
+            let (w, p) = l.trim().split_once('.')?;
+            Some((
+                (w.parse::<u32>().ok()?, p.parse::<u32>().ok()?),
+                (w.to_string(), p.to_string()),
+            ))
+        })
+        .min_by_key(|(order, _)| *order)
+        .map(|(_, named)| named)
+}
+
 /// Type `line` into `pane` as a bracketed paste, and press Enter after it when `submit` is set. `line` must be one
 /// line of plain characters; anything else is refused before tmux is run.
 pub fn type_line(pane: &Pane, line: &str, submit: bool) -> Result<(), TypeError> {
