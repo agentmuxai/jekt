@@ -290,6 +290,10 @@ fn seal_vectors() {
                 assert_eq!(got.unwrap_err().code(), code.as_str().unwrap(), "{name}")
             }
             _ => panic!("{name}: an expectation has either `text` or `refuse`"),
+        }
+    }
+}
+
 /// A registry entry of `service.json`.
 fn service_entry(entry: &Value) -> jekt_core::service::Entry {
     use jekt_core::keys::b64url_decode;
