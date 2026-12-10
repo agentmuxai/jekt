@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "jekt-hook cursor",
+        "timeout": 10,
+        "failClosed": true
+      }
+    ]
+  }
+}
