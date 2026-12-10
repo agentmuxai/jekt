@@ -15,7 +15,7 @@ An agent's input is text, and a message typed into its terminal looks exactly li
 - `jekt`, the command: keys, pairing, sending, reading and the inbox.
 - `jekt-hook` and `jekt-wrap`: checks that run before an agent sees a prompt ([adapters/](adapters/)).
 - The Rust libraries `jekt-core` (the envelope, signing, verification) and `jekt-mailbox` (the files).
-- The specification, a v2 draft: [the envelope](spec/JEKT_V2_DRAFT_P0_P3.md), [the mailbox, tmux and verification](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md), [receipts](spec/JEKT_V2_PART3_RECEIPT_CARRIAGE.md).
+- [The specification](spec/README.md): Jekt v2 is current ([the envelope](spec/JEKT_V2_DRAFT_P0_P3.md), [the mailbox, tmux and verification](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md), [receipts](spec/JEKT_V2_PART3_RECEIPT_CARRIAGE.md), [services](spec/JEKT_V2_PART4_SERVICE_IDENTITIES.md), [sealed bodies](spec/JEKT_V2_PART5_SEALED_BODIES.md)); [version 1](spec/v1.md) is frozen.
 - Test vectors any implementation can check itself against, in [vectors/](vectors/).
 
 ## The `jekt` command
@@ -55,7 +55,7 @@ makepkg -si
 
 It needs `cargo` from a package (`rust` or `rustup`). This builds the current main and installs `jekt`, `jekt-hook` and `jekt-wrap` in `/usr/bin`. The files each harness's hook needs are under `/usr/share/jekt/adapters`; see [adapters/](adapters/).
 
-Jekt v1, as AgentMux uses it today, is described at <https://docs.agentmux.ai/internals/jekt-protocol/>.
+How AgentMux uses Jekt is described at <https://docs.agentmux.ai/internals/jekt-protocol/>.
 
 ## Licence
 

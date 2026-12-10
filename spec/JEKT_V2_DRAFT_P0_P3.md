@@ -2,7 +2,7 @@
 
 Status: draft 0.1, not yet reviewed. Nothing in this document is released or implemented. It specifies the first four parts of Jekt v2 (P0 to P3, section 11); the parts after them are named in section 12 and are not specified here.
 
-Jekt is the way an agent sends another agent a message that says who sent it and how far the receiving machine could prove it. v1 is described at <https://docs.agentmux.ai/internals/jekt-protocol/>. This draft keeps v1's central idea and changes what surrounds it. The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
+Jekt is the way an agent sends another agent a message that says who sent it and how far the receiving machine could prove it. v1 is kept, frozen, as [v1.md](v1.md). This draft keeps v1's central idea and changes what surrounds it. The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ## 1. What stays, and what changes
 
