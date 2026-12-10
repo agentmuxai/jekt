@@ -765,6 +765,29 @@
       "expect": {
         "refuse": "malformed"
       }
+    },
+    {
+      "name": "plaintext_text_has_a_control_character",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "FrfvAm43rIRbeA6yrtojCOC2PLNrKelHi-8SQt_YRTI",
+          "ct": "eu2A4lOL1GH_oXRRpfDaAl7wZ3U9iGXHDh1ugYe1NNQ1T7hM4Xz4cVjU4_h2N9LkN0F2OTY-kLUUb5IWgO3aiX_1I6uz2IOoVx5JWI-0qzPZaqLi2X--k13QDxQ0xyAQtrvH_JEAGmIbBVeS5vevFZu04aUTDAK9xKqZsV3YekPkhDkr7XZIuWgFPhCOKawUb_m7mgoxwBOQumofd9YxdAGeOaJeMT2YLaJq58_PjRE_ufdVk1PalvGYXBUcxQ3_RB-qgyUlZrxm0mk2eldmvfyHPtuiidHJ1wrW4jpdIuYhrVk9LkZnNBwm4dhQQiTyoxdkE_B-SeEjXZICHYRCo310wbOvQgPQaiOLiQZKrKQ"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
     }
   ]
 }

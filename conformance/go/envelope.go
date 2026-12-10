@@ -236,17 +236,67 @@ func VerifyEnvelope(wire []byte, pub ed25519.PublicKey, now int64, p Params) (st
 	return HashOf(signed), nil
 }
 
-// checkBodyForm refuses a body that is not exactly {"text": <string>} (spec 5.1: a
-// receiver that does not know a body form refuses it).
+// checkBodyForm refuses a body that is not exactly {"text": <string>} or {"sealed": <object>} with an `alg` this
+// implementation knows (spec 5.1 and part 5, section 4: a receiver that does not know a body form refuses it).
 func checkBodyForm(env *Object) error {
 	body, ok := asObject(env.M["body"])
 	if !ok {
 		return fail("malformed")
 	}
-	if _, ok := str(body, "text"); !ok || len(body.M) != 1 {
-		return fail("unsupported_body")
+	if len(body.M) == 1 {
+		if _, ok := str(body, "text"); ok {
+			return nil
+		}
+		if s, ok := sealedOf(body); ok && s.Alg == SealAlg {
+			return nil
+		}
 	}
-	return nil
+	return fail("unsupported_body")
+}
+
+// sealedOf reads `body.sealed`: exactly the four string members of part 5, section 2.
+func sealedOf(body *Object) (Sealed, bool) {
+	o, ok := asObject(body.M["sealed"])
+	if !ok || !exactMembers(o, "alg", "to", "enc", "ct") {
+		return Sealed{}, false
+	}
+	alg, ok1 := str(o, "alg")
+	to, ok2 := str(o, "to")
+	enc, ok3 := str(o, "enc")
+	ct, ok4 := str(o, "ct")
+	return Sealed{Alg: alg, To: to, Enc: enc, Ct: ct}, ok1 && ok2 && ok3 && ok4
+}
+
+// OpenBody is the text of the body of an envelope that VerifyEnvelope has accepted: as it is, or opened with the X25519
+// secret of the receiving install (part 5, section 4), bound to the envelope's own fields. The caller has checked that
+// to.instance is its own install.
+func OpenBody(envelope Value, secret []byte) (string, error) {
+	env, ok := asObject(envelope)
+	if !ok {
+		return "", fail("malformed")
+	}
+	if err := checkBodyForm(env); err != nil {
+		return "", err
+	}
+	body, _ := asObject(env.M["body"])
+	if text, ok := str(body, "text"); ok {
+		return text, nil
+	}
+	sealed, _ := sealedOf(body)
+	from, ok1 := asObject(env.M["from"])
+	to, ok2 := asObject(env.M["to"])
+	if !ok1 || !ok2 {
+		return "", fail("malformed")
+	}
+	id, ok1 := str(env, "id")
+	created, ok2 := integer(env, "created")
+	fromKey, ok3 := str(from, "key")
+	toAgent, ok4 := str(to, "agent")
+	toInstance, ok5 := str(to, "instance")
+	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
+		return "", fail("malformed")
+	}
+	return OpenSealed(sealed, SealBinding{Created: created, FromKey: fromKey, ID: id, ToAgent: toAgent, ToInstance: toInstance}, secret)
 }
 
 // checkShape checks that the fields the draft types are present with the right types.
@@ -395,6 +445,12 @@ func checkValues(env *Object) error {
 	body, _ := asObject(env.M["body"])
 	if text, _ := str(body, "text"); !noControl(text) {
 		return fail("malformed")
+	}
+	// A sealed body is sealed to the install the envelope names (part 5, section 2).
+	if sealed, ok := sealedOf(body); ok {
+		if named, has := str(to, "instance"); !has || named != sealed.To {
+			return fail("malformed")
+		}
 	}
 	if files, has := env.M["files"].([]Value); has {
 		for _, e := range files {

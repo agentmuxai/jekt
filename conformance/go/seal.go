@@ -140,7 +140,7 @@ func OpenSealed(s Sealed, b SealBinding, secret []byte) (string, error) {
 		return "", fail("malformed")
 	}
 	text, ok := str(obj, "text")
-	if !ok {
+	if !ok || !noControl(text) {
 		return "", fail("malformed")
 	}
 	return text, nil
