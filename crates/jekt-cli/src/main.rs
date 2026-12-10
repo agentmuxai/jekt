@@ -1,9 +1,10 @@
-//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send`, `receive`, `read`, `inbox`, `target`, `notice`, `notify` and `verify`.
+//! `jekt`: the standalone Jekt command. This build has `keygen`, `card`, `peer`, `send`, `receive`, `read`, `inbox`, `target`, `notice`, `notify`, `instructions` and `verify`.
 //!
 //! Every command works on the profile directory `~/.agents/jekt`, or the one `JEKT_HOME` names. Errors go to standard
 //! error with a non-zero exit status; what a command reports goes to standard output, one fact per line.
 
 mod inbox;
+mod instructions;
 mod keygen;
 mod notify;
 mod pair;
@@ -71,6 +72,18 @@ enum Command {
     Target {
         #[command(subcommand)]
         command: TargetCommand,
+    },
+    /// Print the instruction file text that tells an agent what a Jekt notice is, or install it in the file a harness reads.
+    Instructions {
+        /// Install in this harness's instruction file (claude-code, codex, gemini-cli or opencode).
+        #[arg(long)]
+        harness: Option<String>,
+        /// Install in this file (for a harness not listed).
+        #[arg(long)]
+        file: Option<std::path::PathBuf>,
+        /// The folder a harness's file is in (default: the current folder).
+        #[arg(long, requires = "harness")]
+        dir: Option<std::path::PathBuf>,
     },
     /// The peers (other installs) this install trusts.
     Peer {
@@ -165,6 +178,12 @@ fn main() -> ExitCode {
             Command::Target {
                 command: TargetCommand::List,
             } => notify::target_list(&home, &mut std::io::stdout()),
+            Command::Instructions { harness, file, dir } => instructions::run(
+                harness.as_deref(),
+                file.as_deref(),
+                dir.as_deref(),
+                &mut std::io::stdout(),
+            ),
             Command::Card { name } => pair::card(&home, name.as_deref(), &mut std::io::stdout()),
             Command::Peer {
                 command: PeerCommand::Add { card, fingerprint },
