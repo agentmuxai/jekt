@@ -17,6 +17,13 @@ import pathlib
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+
+try:  # newer `cryptography` releases only: used for one self-check of the HPKE written below, never for a vector
+    from cryptography.hazmat.primitives.hpke import AEAD as HpkeAEAD, KDF as HpkeKDF, KEM as HpkeKEM, Suite as HpkeSuite
+except ImportError:
+    HpkeSuite = None
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "vectors"
 NOW = 1790000000
@@ -973,6 +980,164 @@ def carriage_document():
     }
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# seal.json (part 5, sealed bodies)
+
+SEAL_ALG = "hpke-x25519-chacha20poly1305-v1"
+SEAL_INFO = b"amx-jekt-v2-seal"
+SEAL_BUCKET = 256
+HPKE_KEM_ID, HPKE_KDF_ID, HPKE_AEAD_ID = 0x0020, 0x0001, 0x0003  # DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305
+
+
+def i2osp(n: int, length: int) -> bytes:
+    return n.to_bytes(length, "big")
+
+
+def hkdf_extract(salt: bytes, ikm: bytes) -> bytes:
+    return hmac.new(salt or bytes(32), ikm, hashlib.sha256).digest()
+
+
+def hkdf_expand(prk: bytes, info: bytes, length: int) -> bytes:
+    out, block, counter = b"", b"", 1
+    while len(out) < length:
+        block = hmac.new(prk, block + info + bytes([counter]), hashlib.sha256).digest()
+        out += block
+        counter += 1
+    return out[:length]
+
+
+def labeled_extract(suite_id: bytes, salt: bytes, label: bytes, ikm: bytes) -> bytes:
+    return hkdf_extract(salt, b"HPKE-v1" + suite_id + label + ikm)
+
+
+def labeled_expand(suite_id: bytes, prk: bytes, label: bytes, info: bytes, length: int) -> bytes:
+    return hkdf_expand(prk, i2osp(length, 2) + b"HPKE-v1" + suite_id + label + info, length)
+
+
+def x25519_public(secret: bytes) -> bytes:
+    return X25519PrivateKey.from_private_bytes(secret).public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+
+
+def hpke_seal(recipient_public: bytes, info: bytes, aad: bytes, plaintext: bytes, ephemeral_secret: bytes):
+    """RFC 9180 base mode, single shot, with a fixed ephemeral key so the vectors do not change between runs: (enc, ciphertext)."""
+    kem_suite = b"KEM" + i2osp(HPKE_KEM_ID, 2)
+    enc = x25519_public(ephemeral_secret)
+    dh = X25519PrivateKey.from_private_bytes(ephemeral_secret).exchange(X25519PublicKey.from_public_bytes(recipient_public))
+    eae_prk = labeled_extract(kem_suite, b"", b"eae_prk", dh)
+    shared_secret = labeled_expand(kem_suite, eae_prk, b"shared_secret", enc + recipient_public, 32)
+    suite = b"HPKE" + i2osp(HPKE_KEM_ID, 2) + i2osp(HPKE_KDF_ID, 2) + i2osp(HPKE_AEAD_ID, 2)
+    context = b"\x00" + labeled_extract(suite, b"", b"psk_id_hash", b"") + labeled_extract(suite, b"", b"info_hash", info)
+    secret = labeled_extract(suite, shared_secret, b"secret", b"")
+    key = labeled_expand(suite, secret, b"key", context, 32)
+    nonce = labeled_expand(suite, secret, b"base_nonce", context, 12)
+    return enc, ChaCha20Poly1305(key).encrypt(nonce, plaintext, aad)
+
+
+def seal_plaintext(text: str) -> bytes:
+    body = json.dumps({"text": text}, separators=(",", ":"), ensure_ascii=False).encode()
+    return body + b" " * (-len(body) % SEAL_BUCKET)
+
+
+def seal_aad(binding) -> bytes:
+    return canon({k: binding[k] for k in ("created", "from_key", "id", "to_agent", "to_instance")}).encode()
+
+
+def seal_secret_of(seed_byte: int) -> bytes:
+    """The X25519 secret of an install whose Ed25519 seed is `seed_byte` repeated: RFC 8032 section 5.1.5, clamped."""
+    h = bytearray(hashlib.sha512(bytes([seed_byte]) * 32).digest()[:32])
+    h[0] &= 248
+    h[31] &= 127
+    h[31] |= 64
+    return bytes(h)
+
+
+def seal_document():
+    install, other = signing_key(11), signing_key(12)
+    install_secret, other_secret = seal_secret_of(11), seal_secret_of(12)
+    card_secret = bytes([21]) * 32  # an install with a separate `seal_key` in its card
+    keys = {
+        "install": {"seed_byte": 11, "public_key_b64url": b64url(public_bytes(install)), "instance_id": instance_id(install), "seal_secret_hex": install_secret.hex(), "seal_public_b64url": b64url(x25519_public(install_secret))},
+        "other_install": {"seed_byte": 12, "public_key_b64url": b64url(public_bytes(other)), "instance_id": instance_id(other), "seal_secret_hex": other_secret.hex(), "seal_public_b64url": b64url(x25519_public(other_secret))},
+        "card_seal_key": {"seal_secret_hex": card_secret.hex(), "seal_public_b64url": b64url(x25519_public(card_secret))},
+    }
+    recipients = {"install": install_secret, "other_install": other_secret, "card_seal_key": card_secret}
+    binding = {"created": NOW, "from_key": key_id(AGENT), "id": "msg-0000001", "to_agent": "bob", "to_instance": instance_id(install)}
+    counter = [0]
+
+    def sealed_for(text=None, plaintext=None, to="install", bind=None):
+        """A `body.sealed` object for `plaintext` (or the padded object of `text`), sealed to key `to` for envelope fields `bind`."""
+        bind = bind or binding
+        counter[0] += 1
+        ephemeral = bytes([100 + counter[0]]) * 32
+        plain = plaintext if plaintext is not None else seal_plaintext(text)
+        enc, ct = hpke_seal(x25519_public(recipients[to]), SEAL_INFO, seal_aad(bind), plain, ephemeral)
+        return {"alg": SEAL_ALG, "to": bind["to_instance"], "enc": b64url(enc), "ct": b64url(ct)}
+
+    cases = []
+
+    def case(name, description, sealed, expect, recipient="install", bind=None):
+        cases.append({"name": name, "description": description, "input": {"sealed": sealed, "binding": bind or binding, "recipient": recipient}, "expect": expect})
+
+    def flipped(value: str) -> str:
+        data = bytearray(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)))
+        data[len(data) // 2] ^= 1
+        return b64url(bytes(data))
+
+    def padded_length(total: int) -> int:
+        return (total + SEAL_BUCKET - 1) // SEAL_BUCKET * SEAL_BUCKET
+
+    case("sealed_basic", "a body sealed to the install's derived key opens to its words", sealed_for("please review the draft"), {"text": "please review the draft"})
+    odd = 'line one\nline two — ünïcode ✓ \U0001f680 "quoted" back\\slash\ttab'
+    case("sealed_unicode_and_escapes", "words with line feeds, a tab, quotes, a backslash and characters outside the Basic Multilingual Plane", sealed_for(odd), {"text": odd})
+    case("sealed_empty_text", "an empty text is a body that opens to the empty string", sealed_for(""), {"text": ""})
+    case("sealed_text_ends_with_spaces", "spaces that end the words are the words, not padding", sealed_for("ends with spaces   "), {"text": "ends with spaces   "})
+    case("sealed_to_card_seal_key", "a body sealed to the card's seal_key opens with that key's secret", sealed_for("to the card key", to="card_seal_key"), {"text": "to the card key"}, recipient="card_seal_key")
+    # The plaintext is {"text":"<words>"}: eleven bytes around the words, padded with spaces to a multiple of 256.
+    for length in (244, 245, 246, 500, 501, 502):
+        total = length + 11
+        description = f"the plaintext object is {total} bytes: padded to {padded_length(total)}, so the ciphertext is that plus the 16-byte tag"
+        case(f"bucket_{total}_bytes", description, sealed_for("a" * length), {"text": "a" * length, "ciphertext_bytes": padded_length(total) + 16})
+
+    good = sealed_for("hello")
+    case("ciphertext_changed", "one bit of the ciphertext changed", {**good, "ct": flipped(good["ct"])}, {"refuse": "malformed"})
+    case("enc_of_another_seal", "the encapsulated key of another seal", {**good, "enc": sealed_for("hello")["enc"]}, {"refuse": "malformed"})
+    case("enc_too_short", "an encapsulated key of 31 bytes", {**good, "enc": b64url(base64.urlsafe_b64decode(good["enc"] + "=")[:31])}, {"refuse": "malformed"})
+    case("ciphertext_not_base64url", "a ciphertext that is not base64url", {**good, "ct": "!!" + good["ct"][2:]}, {"refuse": "malformed"})
+    for field, other_value in (("id", "msg-0000002"), ("created", NOW + 1), ("from_key", key_id(OTHER_AGENT)), ("to_agent", "carol")):
+        case(f"binding_{field}_changed", f"the envelope's {field} is not the one the body was sealed for (the additional data differs)", good, {"refuse": "malformed"}, bind={**binding, field: other_value})
+    case("sealed_to_another_install", "the body names another install than the envelope's to.instance", {**good, "to": instance_id(other)}, {"refuse": "unknown_recipient"})
+    case("envelope_for_another_install", "to.instance is not this install's id: the same body, an envelope for another install", good, {"refuse": "unknown_recipient"}, bind={**binding, "to_instance": instance_id(other)})
+    case("sealed_with_another_installs_key", "the body names this install but was sealed to another install's key", sealed_for("hello", to="other_install"), {"refuse": "malformed"})
+    case("opened_with_another_installs_key", "a body sealed to this install, opened with another install's secret", good, {"refuse": "malformed"}, recipient="other_install")
+    case("unknown_alg", "an algorithm this part does not define", {**good, "alg": "hpke-x25519-aes-v2"}, {"refuse": "unsupported_body"})
+    case("unknown_alg_before_recipient", "an unknown algorithm is reported before the recipient is compared", {**good, "alg": "other", "to": instance_id(other)}, {"refuse": "unsupported_body"})
+    shapes = {
+        "plaintext_not_json": b"not json",
+        "plaintext_an_array": b'["a"]',
+        "plaintext_text_is_a_number": b'{"text":1}',
+        "plaintext_has_another_member": b'{"text":"a","extra":1}',
+        "plaintext_empty_object": b"{}",
+        "plaintext_trailing_garbage": b'{"text":"a"}x',
+        "plaintext_not_utf8": b'{"text":"\xff"}',
+    }
+    for name, plaintext in shapes.items():
+        case(name, "a ciphertext that opens, to something that is not the object of section 2", sealed_for(plaintext=plaintext.ljust(SEAL_BUCKET, b" ")), {"refuse": "malformed"})
+
+    # Self-check: the same key schedule, opened by the `cryptography` library (empty additional data: its one-shot API has none).
+    enc, ct = hpke_seal(x25519_public(install_secret), b"check", b"", b"self-check", bytes([7]) * 32)
+    if HpkeSuite is not None:
+        suite = HpkeSuite(HpkeKEM.X25519, HpkeKDF.HKDF_SHA256, HpkeAEAD.CHACHA20_POLY1305)
+        assert suite.decrypt(enc + ct, X25519PrivateKey.from_private_bytes(install_secret), info=b"check") == b"self-check", "the HPKE implementation disagrees with the library"
+    return {
+        "description": "Sealed bodies (part 5, section 6). Each case opens one `body.sealed` object for one envelope binding with one recipient secret: `expect` is the opened text, or the refusal. Keys: `install` and `other_install` are Ed25519 installs (the seal key is the Montgomery form of the install key, its secret the clamped hash of the seed, RFC 8032 section 5.1.5); `card_seal_key` is a separate X25519 key an install's card names as `seal_key`. A `recipient` is a key of `keys`. `ciphertext_bytes` is the decoded length of `ct`.",
+        "info_ascii": SEAL_INFO.decode(),
+        "alg": SEAL_ALG,
+        "bucket": SEAL_BUCKET,
+        "keys": keys,
+        "cases": cases,
+    }
+
+
 if __name__ == "__main__":
     write("canonical.json", canonical_cases())
     write("envelope.json", envelope_documents())
@@ -983,4 +1148,5 @@ if __name__ == "__main__":
     write("notice.json", notice_document())
     write("verify.json", verify_document())
     write("carriage.json", carriage_document())
+    write("seal.json", seal_document())
     print("wrote", sorted(p.name for p in OUT.glob("*.json")))

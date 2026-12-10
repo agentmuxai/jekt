@@ -1,0 +1,770 @@
+{
+  "description": "Sealed bodies (part 5, section 6). Each case opens one `body.sealed` object for one envelope binding with one recipient secret: `expect` is the opened text, or the refusal. Keys: `install` and `other_install` are Ed25519 installs (the seal key is the Montgomery form of the install key, its secret the clamped hash of the seed, RFC 8032 section 5.1.5); `card_seal_key` is a separate X25519 key an install's card names as `seal_key`. A `recipient` is a key of `keys`. `ciphertext_bytes` is the decoded length of `ct`.",
+  "info_ascii": "amx-jekt-v2-seal",
+  "alg": "hpke-x25519-chacha20poly1305-v1",
+  "bucket": 256,
+  "keys": {
+    "install": {
+      "seed_byte": 11,
+      "public_key_b64url": "Zr5-Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo",
+      "instance_id": "7x3sucepdd3tthumkk6oiscecu",
+      "seal_secret_hex": "80f90d9281c789bde6e77a7e405c66de2563db627544398c41f4bb8936c74f46",
+      "seal_public_b64url": "S75uImrPxDY50B7SkbXGV0bGYNBGBxynbqzFGL2uCBk"
+    },
+    "other_install": {
+      "seed_byte": 12,
+      "public_key_b64url": "C1E62bSSQBXKCQLtB5BE06xdvsIwbwaUjBDajrbjny0",
+      "instance_id": "5ur5quysli5m74tyfxo7qtqbry",
+      "seal_secret_hex": "200db4b7260401fa187f5adec12b13352eaea2d46324b2cdc5ae782d8060ad6a",
+      "seal_public_b64url": "pOWTxfJBZmN7S1zupVDqXeQTRAemH0DmASR22CzDgA4"
+    },
+    "card_seal_key": {
+      "seal_secret_hex": "1515151515151515151515151515151515151515151515151515151515151515",
+      "seal_public_b64url": "vOBZv1sqt6kfPoY6zwyE0-u-BMqEkAlLBStbFa-rF0M"
+    }
+  },
+  "cases": [
+    {
+      "name": "sealed_basic",
+      "description": "a body sealed to the install's derived key opens to its words",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "-0Gx_PdcEif6CIdgVqXtB6xE_gwRbsLegLjlI5WdeCQ",
+          "ct": "Un0ws902gS73aDSLE7J7iqxNJSqWx7iSJC70kYDAAjsj2dXBvISf0EsEbWKo_ys4Sna52NFj6mB83cDl8r2OI0CZXuj_Ge8oIQn3lhm_D6Vja_DR7e_qQsO1TUF_jSeaN-0ZTH_sxL6EadEF5PIkoBTMrFMVARnLgGJaDv4iEveVyCtTy3UkJnHmrbaSmpmZjpVU5SgsnnMJHPv3YWdo6zayBGUBBGzUc5jU6LatydQhbD2YOUWcczfPUkc4ptVQFdyhelLqhHhucHtSaH3yvFJWfvLGho_17OH1KRj5Dd8tqiBlezucNT8ZBzv9sCCpl6IWFY1ePWrErN9bnTd0U888uvCCXNKbCCGDR32d-wo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "please review the draft"
+      }
+    },
+    {
+      "name": "sealed_unicode_and_escapes",
+      "description": "words with line feeds, a tab, quotes, a backslash and characters outside the Basic Multilingual Plane",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "IZ5NgA2paNKl_LAJx4T0dGxxOO257khEtznoMLBc9CQ",
+          "ct": "Q6uJUP6Ik50lC4y61Vyd4ovIDQD22_4dMydz6xfjDzFaXiQjoHbsjk5QWPXhKSArC5TM-lil8oRmYU8APxxfLq8XQ6AY5N5JDKVfTRNZNuW94QzVb2gN7LfLOTz-Igu8Av7GIFZe-kRawcFR7_LyxXOwwLHR4W7tv6TZ3Kz0RugMD4Vq1ly25pGr9flAY41n2rHVQ4qW9iccZZw4DxmAcl8_quQB-H6XBQkmZqjeF063sR8yUfuMy0ktE0hgo4sImbMfe9S99qD8MozS2653yCttO0BJcMazsBoa_F392Tpxll4aQukOmQlQrw_UyIX_qvmoP7Aa0ngPSQ7zmiJUv4omWXlC7tzZg2WOoeNJCZw"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "line one\nline two — ünïcode ✓ 🚀 \"quoted\" back\\slash\ttab"
+      }
+    },
+    {
+      "name": "sealed_empty_text",
+      "description": "an empty text is a body that opens to the empty string",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "bKO_Odl2qzaoCFMb1-wuS0-KrjqQE0U01Q9BHTd6LAU",
+          "ct": "DTnb0bjgbWi9syrq4EwdxAtwh_dBoFgpL-7xUlThjZcKTHT7RlA-CQyxhtcV49aokoN6tzJH2xDVFL_vsffuXGNI7utWvCClq0hfuX72iRa2xr5dWdgCVKyxHSImK3QR5-A4zIw2ShjxmixhQk0vh_uCGVom7aXfB6IdPszRTJtuLMJnHgjCmgtS98w6th0-n3jSW5JVRdbk6c5Ps03h39FHR2B5-Nq-yUpqmPr9qPIFyzVzEbUgPhdUjEd4vP4T3eFK2WFY9XZGxA5hS-T6GQx1p-UpddNNBjLATq-_M6iSFWriui0evYN-8XjAoUzSFollZdgFJ8U5igyhJeOoKeLKUFb2uwN77BDuUPriEgc"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": ""
+      }
+    },
+    {
+      "name": "sealed_text_ends_with_spaces",
+      "description": "spaces that end the words are the words, not padding",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "2nhdmqPNyIwkAXYFNa1fQ23IOlQuKU-q8H-yJTsAlBY",
+          "ct": "u0tPg8M_0jUfhyxWh1qeKWBc-7M4YmvUiErYMFFUWIE-0GP2Mzk5HK5GBD_ppIm5P8L3tdreCXQdqThixqwtF-fI4f3kFhvJpE3nAT8c3a9mrmfZcJimnPvVKulhal8ylxGEhW4Tsee-3_x3VZedwGlJpYsMItO6FjFIY2Lp1IzEzD5EMrHU35Yq2hPT649d05ImFOVBIGmlbBjKHOrxL6bzqVfXmBMz6sRLgC5ycGS7659yHpn2wijttbuh3naWcLTMKf0pNfxETjDjf0mMeKBWiQxFl2SecS6FOwaCPhZdNxhemvZNkTqAc_6I3imvuon7tTexxlz5r6-MScSKwr5IvcQIYulLXl7-ahAP73I"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "ends with spaces   "
+      }
+    },
+    {
+      "name": "sealed_to_card_seal_key",
+      "description": "a body sealed to the card's seal_key opens with that key's secret",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "GxuMqoE2oHsZzcQtv_WMNB3gCH2P6uzynuwO1P0MM1U",
+          "ct": "-cjNgL12LjlZWVKfJaqXCCX8h9_CKxbPj_a_aLVK2-yOUZxDXrDr1PiqKjbWCRl07s0WTZRsKvaqJGb3aFL9esUOPDPVZ-FVTaLs8fuJ3yGna33ZMtITqbOCJpARA8RahyGuO4FY6P2VFO5cbspE_4XLL0-X3GunG3M5PaSnTxDYZtv1QGIfTx7NZKm4MXXqkYvZ_0NExRcNGjzjR9vL-IIYVbuJ3yoCbr_S-IiJNJQ58BU-pzso8cKly_UM1vljWtw9bPnqztodwYdWGTjjRQ1aSJeWEpzRb5sNnGDlrHo1tS5rtm98Kfm5mx2oogTEAEtT35VroLEJVf1bQX65jXNXvrygtcDLqJJ58wGBccY"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "card_seal_key"
+      },
+      "expect": {
+        "text": "to the card key"
+      }
+    },
+    {
+      "name": "bucket_255_bytes",
+      "description": "the plaintext object is 255 bytes: padded to 256, so the ciphertext is that plus the 16-byte tag",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "piRGZNkdY_zmLt93bL_acsiLaAJfBcsMp2xGDTf7jTA",
+          "ct": "9lr0Wq4RZ5ll8DTFveppB53o3xP8uaq5immMi-eqoPsz7KSckkia72A8Uz7IndE7s7JXnhYxsJxjpOb-4KTXLVl6TUPzjBFnbBu-CHxp0NaS1evnp3dTNoVxZ2jdv6lJiPbuL_1d-fCj1pdwfpqaDaaunU_9jBCcBStnOksqwrzsmNhWpPMGJ9f-miLF22SJCUu1zDjiJV4THF8xdBwCBcgW6EWrVsKk_WquayF2THBzYFZKdKt5Ykdv8YKTD0hmQucoZFj-aoYO1noXKi0uLd3jOPfAaO0owXkyXkUBEEf7mqTXj_Ff0HoeUz6ZfaNokOFpsHOtKdfctQ0yN3VjICr0q3lB7jv8BA4uZmAHz1I"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ciphertext_bytes": 272
+      }
+    },
+    {
+      "name": "bucket_256_bytes",
+      "description": "the plaintext object is 256 bytes: padded to 256, so the ciphertext is that plus the 16-byte tag",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "hGL7PweY-f4sOfOCO7Qc0-_-cLtcgXNb5GoUMTXFhFQ",
+          "ct": "pSBUl7p4nT6_iybgUaIuBcyD8JkuJGdmBkRV7kyX1AeBI3DOFOLe_JjxBHikopaeZI52o1V0FF0ZT5Y9o-j4lFBVIAJRoNm8PF0dGYYXLoFAf9sLxHHIhQJxd7Phc9NJjwOCsbMzvQxpDmHpdwFG3u8nLSGX3SF5qx9yaqQAqqx0dbiT-DdICUM1OsQQ3WkFK0Dk6F4JIdUVy4tpv4bVd3LoNOGuLws_cHj3ePchNBO3rNdhHu-1Q3bxHkh68vk1buMkmRUI0P4qD9U8EiblgVFXY3Rg9X_DS8KrXarRYcHrbimweOF10AdX8Sd51j0Vg4yH4w3HQJ2Ah0L_5wOTFTALlMxECi3ehEI8m4iT06U"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ciphertext_bytes": 272
+      }
+    },
+    {
+      "name": "bucket_257_bytes",
+      "description": "the plaintext object is 257 bytes: padded to 512, so the ciphertext is that plus the 16-byte tag",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "yxsE-ys0ET51t-Ira4BYhZ0NKlBa8htfu_EO_5Bt3mc",
+          "ct": "hYJ2xz_lpUAJSqUK7_xal3gTpPa9iSSYiUfiqxNAbbuPVBo7fyb_-sqn5xYvvi9mZx2VkPJYS-v_zPy3ULboU8CocDAODbLRjUXwiP3c3F88OqnSdqo-QWDZeznqKNQGnNtTzCi7YpPiq-2kkaDX7hDKGk3JlPe53ZX17S7ZNyQ-Nehzpn4k9Ayt9L77QtA4wYljpW8kga9AggnOYLYQCrUOXAmEPhbXSWSHGHBg6PhPRbhUPxR8OUGCp9Piv7sYdgMozke_F-ciR_to9XPsSvPEpZgfGAksYRuSGTSXc_xRPP1KNVPzYV06nPSZmhOWoqwQZ6tH7ix0lj3nSd0n6lJ1Z98RIbgMyfMA1j1wm22c-k7C6M9duYE0RN5gkRTR3PVue6fHNaQzeXaeO0wGdzxKmTihyud0z4Fu8udcTk3J_FsxFfIVPKYQgIFTgCbNfIfBMtFqj14IJv3UqAqHbZ122PTej2GrZJiZHs3SvRaoW-uYy5otzgVM8WvJWAd27Azms8LS7jyQgMPRoZ7Hgb5Uiu4YO0FZf-kZq9goaJ9H1jfxesoTH5EjOz6oLQjj0FeJpw_rXlHkJDwt7UlQh9FhFGI6M593TbmgplueXuPEuGgLkPug13xnN4hQOlI4WcgHaZQrj2Vk17qAqAKei0kgJSq7BIWKlx7OHogRBegI55SzzXo4J9rNmOTW2Rsj"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ciphertext_bytes": 528
+      }
+    },
+    {
+      "name": "bucket_511_bytes",
+      "description": "the plaintext object is 511 bytes: padded to 512, so the ciphertext is that plus the 16-byte tag",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "Y13l6wOfwSagF7nnieHbchzdUfftP1UV0Y4vTi3XhRo",
+          "ct": "psbWwX7_rEGG2hZ9IAUlsMA1ytMhnBfcH0EyVnryFKzxgdk3uhSau4kIv0BT196fRxjWpt8K2Q_cc9t1Pnco0bzPa5T71qQ1Ef08q4g9TO3k3ZTny8RoddGe2qmkVqbP8648AjVAMlI3b9cZAaBtE7kI9RGVAzT2wzp8oFmuIkWUptG8x9PyZRAEry5XIzZgbc98XCPu1XEc1HxOopx9WBJtokpwcWBWTObPxtIelXOp2XL5Jqyh45pEFksq1Fl7hhkEB7sqSR6blZxUASIMC3Pyjae6zwOfVwgngCE0dZ8I2cIe2pIppsaFSiQUkb-i3XqpjNuUQCUwdeQ_fnA9KiZLqsGj_Kt7fvcxcy7Bj_8ZooQv4cXejkvbtwdxGbbb6Uf-a0gPXE4MC5pDsjpfLnzJcXLN5dUdkmV98ezR3Hstg2-TxhY2ujlgqK_-GzINKh_00RWAmD2UulCn26X3mD_ju5epIxPvuvpdZeYEdP0BebXXnFnHejJlaYXxwhYGe6hgToVqFD7gYKeqGYS7Fyh4l7V-ieEokgjQjoljANK7a0erl7EZaQGAMA41v1yVq80lAOdCSRp_zQTH2Qpx0VcbyQNF9BMNmrm1JDxJDtEC92SajbsvHViiIZlSrfX-MUY4Ufw9D7Ch24uWj15ohVmAO2rs2n5sWVcamHoaIMGErGGUR-sKrQq9qCo6_sZD"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ciphertext_bytes": 528
+      }
+    },
+    {
+      "name": "bucket_512_bytes",
+      "description": "the plaintext object is 512 bytes: padded to 512, so the ciphertext is that plus the 16-byte tag",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "y6ZKgx2VW4vwPC47Xq4yZhdwy-PsVvRcDLuE2yBytlQ",
+          "ct": "13vjhExXZUhWxqDNbuT_Am6oHu6RWHvu5TQP7Doxho4ayIPgC7kflV796zHkqn3tlj5vTd7kfi1hU4vo7Z8t3zoc7dv0LooVPRGRFXEYTK2EIOx6Tw8Xb_wtbuUQmlxBPoWtu5YCpzk7PNrdj5VAnC26-AwcLK0cqdsuHzoV4-MB1b6jbs9kOQCbaq-bt_CbkcAuT_D1Q4-eRtVDcxWRBBaghn9W2wAbv0e1s8xf4_gxuekF6yVGbnYreE6GLk5VPd08T-PyQV7U1aojvvAE5xjm5yD9OYiB1lyuFumjKrM814GkB37dpiZ5P3ouj0hfIxeiGbnuNHQy3kjXOrDtEowISsdMFVawQbtJWWnaefsbujnYEGhK2E4n4qhijKyB9cucDhDXDajKTgga4IeYsMa4l0TCa6Z-e4-rCpzvL2muhk5VUvECP4y-6ikyEpovPgSL6-WCJFHuCClUt9eyapbU9qaTSspwzrhQdTqn-9c4gNjSOrhZaGwDbgRFE6MP6Co2nve-guFcMzlDkv13Tt8V1sO8fTcebNCqmtzd2N2WdQdjEKidS_o3tlqib-qWa3fwFXAE-u6FmYWAYcFaAE9DpsfgXqJ74WR03UN-Z_v-d1lpn1yVCIggE1t14i36r8Z3nMrkWGryrRA5rosmsEjUnx9OkjNlqiLOrV0KCNDaXDCXF9jb8twYCxM_JR3r"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ciphertext_bytes": 528
+      }
+    },
+    {
+      "name": "bucket_513_bytes",
+      "description": "the plaintext object is 513 bytes: padded to 768, so the ciphertext is that plus the 16-byte tag",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "dCVioSCcGjaUz2MkScZY9UsIU2PFCanYNKaRT3gwFxk",
+          "ct": "nmoFX1vXnPxRtE2zQbZizVzVlPWgVtD77oP5GAkRSSIYTGInrfyn62vKM8rsnKagzS9JZeYu0dEl0uvuUAUcsz04hfJPMKhquJThadXYmAjeALjkfLqecnpP9Edz6-C4Ns-mrGe9JNjb1h-_5KSQxjdf7KxqOXeZ-k3GacwRu7YMgrar-d3qKIVrCROPOZG--wCfk4mbYAIJsDsk8PCyPEI0cDI_QF7HMCqjzUt4j1vFBfWloVtN1DP21zzPKlJ32G4znZ-qIHLihP5EOc35eDTOWjNpSsfo0ihabsKtxW09jS5bJzVHVw1PSqpIlNV515Z2fQJ4gS6LK5J3Q6w4eO3QBEWcEVeXKM2QlFFM1tx4qg_QsJRwwfoZVxg2Anx0TGQvNTg_kV2n16T7iRBYdpfT35xabFGz3Fj1NhhFdALYoxlHYoAwT7T17OuoYw8TqZ6LKncyKKsRqSVpyc3WWCKfmGERzdDeR_qioVuT_QaOB-fkOcdahctMmKMMRKzbqWXd_Df4lny6iBTvKvizD-ecC58BB_I7m86ANrpcyxwP8quIdxC0S9-5cVejdCzDxLtQrW6iv0-oy4_vxX0DZUV9tE5UaWzbzbRIue5mgNM7rZKH-YIavTpJLLlWD22VIieKmkFxgY2EqgD3E6b2vDyZCBSXwR93qPBhxl1QXMtwUFgZwNk135ejO9qua-TDBP5JBtJ15SQYd-jDj3s3uHAhnbSrSte8PDwK3pWL1gIvPhZuGL0DF71XkSY8-teM7gGz7GIfgHgoe7h5RSjWsY8zN4JGlJUrX25wrduGmre2R-NoO26LyEVYng7FtaT9KIYovOAyAHVgAnyH77m9OJJM8TXw4Jrhci3MFKYVVLYRAg2-irkTtsVAq-a7FXqiMN-w3DUo75G9sCTr1jK-3u4ikm-xCJ9cqir2tC_EHOQfhjRyGY-H2-VCfocLcD7gsckgr3Kp9kLpY2nXJ5cjUUpyX-kSmaJRqjnV73OIRCb14T0UVy1RFoITeqihT3IUFEjXjZ1c1VSG67h4sok1hg"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ciphertext_bytes": 784
+      }
+    },
+    {
+      "name": "ciphertext_changed",
+      "description": "one bit of the ciphertext changed",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZVir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "enc_of_another_seal",
+      "description": "the encapsulated key of another seal",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "q08ZeZj8xWzG7WjB2TGvm7Ui7AB0PhgfczCRXfSqMXY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "enc_too_short",
+      "description": "an encapsulated key of 31 bytes",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0Q",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "ciphertext_not_base64url",
+      "description": "a ciphertext that is not base64url",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "!!Td84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "binding_id_changed",
+      "description": "the envelope's id is not the one the body was sealed for (the additional data differs)",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000002",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "binding_created_changed",
+      "description": "the envelope's created is not the one the body was sealed for (the additional data differs)",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000001,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "binding_from_key_changed",
+      "description": "the envelope's from_key is not the one the body was sealed for (the additional data differs)",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "binding_to_agent_changed",
+      "description": "the envelope's to_agent is not the one the body was sealed for (the additional data differs)",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "carol",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "sealed_to_another_install",
+      "description": "the body names another install than the envelope's to.instance",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "5ur5quysli5m74tyfxo7qtqbry",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "unknown_recipient"
+      }
+    },
+    {
+      "name": "envelope_for_another_install",
+      "description": "to.instance is not this install's id: the same body, an envelope for another install",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "5ur5quysli5m74tyfxo7qtqbry"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "unknown_recipient"
+      }
+    },
+    {
+      "name": "sealed_with_another_installs_key",
+      "description": "the body names this install but was sealed to another install's key",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "zUjQaB6nPwmgD4OFm9EIgN9WgiAZzaPIg-DRUU41sQY",
+          "ct": "fZIPdqamZkvCWErNGzCDAvqt3JXoFMb1tTTbESrzDftvM2wtwWTTBfC6_ZLzcVL9rm8R3bNfLZaIa6OA15Tew746zaWPFPDIdWUjY8LAGf3Y60osxqNUw_dFfNnHDBKk2RdqJLudMymWsw6m7O6eax4fforv7tph2SKhCCoTnM_qBBiDafZv8jiy4JumTAzsovaClhOZOs_NnGZUDyc9AuLsdXmK6NruWAY01UCIPuDwpfmQkC-06KR5U4xQRquICVFxqOAYuVav294FJMiUYhxsU681h-IcUV2_Koj7emBs49ijQBqzoKn7LZns30HFtlOYtjKChxsumpw15W_MIETlDKf93V6b8E_F-LMaGPc"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "opened_with_another_installs_key",
+      "description": "a body sealed to this install, opened with another install's secret",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "other_install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "unknown_alg",
+      "description": "an algorithm this part does not define",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-aes-v2",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "unsupported_body"
+      }
+    },
+    {
+      "name": "unknown_alg_before_recipient",
+      "description": "an unknown algorithm is reported before the recipient is compared",
+      "input": {
+        "sealed": {
+          "alg": "other",
+          "to": "5ur5quysli5m74tyfxo7qtqbry",
+          "enc": "pJ60kr88Oe4SPDqnx6jaP9Uaya0FimmiXuD3LqHv0XY",
+          "ct": "OFTd84t4Nl-1l-AWGd1laVGDx6wsvABwnXt8-cT-bkQiLuoMlq0dilmOxMcw8DmYeNgsxAo8CwYIAwo5PfTryUuo8gAlBYBa97V5hAI56ybWXTfxSIkTORLkBMks-ALl_SDGJiivCb6-AW3nluFkMooNFKt4ReptuO1tZwX0OHFYDkKghMSC6ZRir-mu-nZnX070VA5BM0Yv_RVOQXJFx2T_brqOZfzaWaaYNIdvyzKs-QO_iR7SrQIC22XCcnJuLyUAE0VTpOhFrlTvmu7LTGV2bOS0DOlrxEsPF13PSR6cgQMvRiRCoTsCYZsTKJI-TbB-vsxVf7tzgnrC3hXdXUt8ponH8qYeqDLNSb4WUmo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "unsupported_body"
+      }
+    },
+    {
+      "name": "plaintext_not_json",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "DNM7euXU8joegglJxUMVfT0kQIsZb_nOKanOcVxtITk",
+          "ct": "kcyBbhFxfCZ5BzAJAT5smXGxGTxZhjHVHJld4fKIjiOZv_dWgVyIWsVNEy8o2lEyTAt0oaqyXLQUcN6hghFnZ36_PJJ26CkJIoc6hvKTzjWJoRMohvCSlYJBB3cRWNUpgOfVr30zTBlvkn6YsBtDBiwfPD0xo2TjSk6jp4feBT63r60UHeNtIypegBAF-H-8PoJYxWvEHAvQal7yNRy54IQdOQxYqwgJO7iiykcyoLQMGGpeONZRIZ_sBLzIzLot_EeO08CFhVv3pDEfWj5bASYM95bnPFK3s-RS2x_AlMpw_41QszX__7CAC1eSjCqsd9Zd9SwV8NjbGmjepGy08epqxNZkLZWAZvCnT6upqtM"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "plaintext_an_array",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "PUGjWcy7QGRHW_fqX5OSj7BNR1N4CvfRLj4wFzb3hgI",
+          "ct": "b8auAB_TjmiwSO9MoC3u82K-pM9frSVicql2uM3w_XjE8GqGLMqErJyW01Xid8Av1dRJzgU-P9l2EWT8gEX9gD0V16b_qw1myS89d96Up5bpGDcADxbwqfYCn-1ULS0-RdztzFKKvVJP8IapfDpXucM3xmT_-T-0TXk5Zl0JjMiVUiT4BRVTKXmfuzSBf3GAOPkOo-C6Xrfv7aQ7e_FZysh485UwXpWsiL9gFCA5SOtW3kIG8G_VCQXfoKVEZsx61q__rTwY6sQR9i5dgkwdgXo1xyUHs7Wf9g9sGwCwxO19gqm56jUXG-diKiwqKNa7dM8diy8nTKbwBF5ZJ2k2BnpZsOHZy9zg_AlEfjIzO3M"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "plaintext_text_is_a_number",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "Q_J2xIge-m9-ERiqelmx67G_dQwyBjJRCcsPdMaoPwg",
+          "ct": "N42eJThZ8PhHsyx8V8qAv2nrAiYJSw7zSptcIceqrUax2UDsUS_Rfr0HLe3XvBHH3M57dt2bm81ZPj1iE-VV6cXQrIqJqDvIYdlY9ax6876TRa711w__Z6x1QKCW6HPGjxDkh-3c-GyiaF_u6-qrHtf-W0jtN7youvXHsO1PNTmhh5RzkxBcWWAUHTqOxAryCb_7eloC0OgOtOcw_EVhaa0PYbN8DMaG1kNHLRetWaBDDbGquCnqgKxtyWJuBFgjKqdTyjqJpLJK7quLa-fz2NQPzj_yROargiQVYE_NR7BVLjh1yv2wi566wGBnr3GyTh09uS5JOZZoPgFZGGaiS2Ca33FZi2niz2UIXSOOYxQ"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "plaintext_has_another_member",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "bBq3qZ0192YFNiixFZqNRUwTqYBvfydnB3GJrDJliAg",
+          "ct": "zFvBJiVwfX6xYsaocVlgfRE2PDp6oUfoJNoQGgHdLbQg1dDN3rG4CW5QY6tgYZ6xzJWX3ItpskV2OdJLBX1ZBp5QQTvYG-fSS9wYgrm9WoCqNRG2_hRhnP6YFPwMKlYig1uNzckGFj-xkrTP0ZtmZXs8hf7bntWMz3xuyV7dY2FkAwVzL5-keEiBscWi4gUuKW_mOXyPFSWGX6IjjPnj6sWB7n6yUdcFvsaRPyenHcquF_6B6buUq81vivXqmIZRmkkypxRxEHkpuycyW2wEqGJWsAVojptl-SjSudwnJM8eYNzBYFdYEq-HR-exERfQk6vUgGBa_B00E2WX365hjPW8qzaeaGs91WetD-vqQ78"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "plaintext_empty_object",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "HPV5q6RaELodHvBtkfyiqp7QoRUFFWUxVUBdCxjLmmc",
+          "ct": "BJ6kDeZ5rYagUS6NRo6167EUM-oIB1n_cuucwzP5zSnvzq-kR_FXOF4xUnyxBGXlNFlVU5RNY-oeHvgI0940QS-6F5L9Zv5tETL4oHAF8VlgUn1CXO_B05-naLm7hI_g_7rcAuf4u3Yba6s7lO4LOQnrhNq1R5AjNloL-xuE4taJiOJB5K70zFbqDKlrB-LIQiz_smMiHpxntvTthS2VwztJOpqxvarfzCB4MY3HpHLKbjzQRJZX-JKt92NBQjZ2wqBp1M5j1YdE4mmmzve9oEEZ-ajWowU8vaTlUeu4rhRc4nlW95M1F1eeVm0xAZhAt4Fsk4FQEAMVI9lpzCUVksbUw85CwN4to6MWv_8QbJw"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "plaintext_trailing_garbage",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "m0rVC68DRvql2CjJskgoBO6cCjUnQpp6kqHVqk2ztiY",
+          "ct": "gnskNsmAWPOnZTeI8kr7qYzedlq7MVhqMCxVrq_NlbNlW7zmJ9p6TJvDCWC17ceijEBd5q24UgduVcYjn-EJyxQCx2O_BQZ_-nya9vwRid5SA3nE_6iUwEfGqW9uie4ro58V3ty7MENXVts_KNUVSwKOtJwnM_uujaoXG023OEyE8TkmgUxurKHeT7Q-DvwnCqdzriduBDg95miL03Ch02YPGuJJKI8PBhD5X5OvFeAbR_yuua2WoEGAadSdBmNPISrFPG0f9u9iiAWFxIS3JJMcdBwapNFgxPsBlZDxCfFguflOdwn18ODRUiCPEz_jK2cDmWL92PrN9xRZlvvTOki7CkyFuE-bVmZ4S5ORbLE"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "plaintext_not_utf8",
+      "description": "a ciphertext that opens, to something that is not the object of section 2",
+      "input": {
+        "sealed": {
+          "alg": "hpke-x25519-chacha20poly1305-v1",
+          "to": "7x3sucepdd3tthumkk6oiscecu",
+          "enc": "RwgaJV9Wm0HNzTmZoN-U6mtvZC3Urx1G7pJZ_fbRCH8",
+          "ct": "ThiROQiATzKJBtNNzocaMn1B15awpOAIQq0jvkX-iW74vwcYi368lT7O95I3gcvbbk0OhqqDW_qY7mEERvsFt_8Uq15ilQbJpNVLNCkXo5_3Aa4NkEmSjwAvScN3q3GQ8y5FvYYKgz2Im-re3IjhaQs6wrhkikFufukp5zviYmLJHPjSf7wsB1NRZwfy58ORT_Y6x8N97YdjLK_xDUySiEV4nSB1FxOhlnKorPNOdnXKXxogukhW3hNZjm97gCVnwd0Aj1I4XBSpPCX_3Bhall0E4OztRNAqezh3pPyg4iZ0RYBQ48AvcpLyv9u51ou01hXB1sU7PjYdL_ZbIIw-0guNGhAnPTQ5w-Aqi94Vayo"
+        },
+        "binding": {
+          "created": 1790000000,
+          "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "id": "msg-0000001",
+          "to_agent": "bob",
+          "to_instance": "7x3sucepdd3tthumkk6oiscecu"
+        },
+        "recipient": "install"
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    }
+  ]
+}
