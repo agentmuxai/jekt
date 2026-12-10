@@ -185,8 +185,8 @@ mod tests {
         not_critical.crit = None;
         assert_eq!(
             not_critical.validate_syntax(),
-            Err(Refusal::UnsupportedCritical),
-            "a receiver without part 4 must refuse it"
+            Err(Refusal::Malformed),
+            "a service envelope names `service` in `crit`"
         );
     }
 

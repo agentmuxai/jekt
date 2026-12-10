@@ -325,7 +325,7 @@ impl Envelope {
             return Err(Refusal::Malformed);
         }
         if !self.crit.iter().flatten().any(|c| c == "service") {
-            return Err(Refusal::UnsupportedCritical);
+            return Err(Refusal::Malformed);
         }
         Ok(())
     }
