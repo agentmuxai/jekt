@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use ed25519_dalek::VerifyingKey;
 use jekt_core::keys::{b64url, b64url_decode, instance_id};
+use jekt_core::seal::seal_key_of;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -21,6 +22,9 @@ pub struct Card {
     pub instance: String,
     /// The install public key, unpadded base64url.
     pub key: String,
+    /// The X25519 public key bodies for this install are sealed to, unpadded base64url, when it has one of its own
+    /// (part 5, section 2). Without it a body is sealed to the key derived from `key`.
+    pub seal_key: Option<String>,
 }
 
 impl Card {
@@ -34,32 +38,55 @@ impl Card {
             name: name.to_string(),
             instance: instance_id(&public),
             key: b64url(&public),
+            seal_key: None,
         })
+    }
+
+    /// The X25519 public key a body for this install is sealed to: `seal_key` when the card has one, else the
+    /// Montgomery form of `key`. `None` for a card whose keys are not 32 bytes (never one [`Card::parse`] gave).
+    pub fn seal_recipient(&self) -> Option<[u8; 32]> {
+        match &self.seal_key {
+            Some(own) => b64url_decode(own)?.try_into().ok(),
+            None => {
+                let public: [u8; 32] = b64url_decode(&self.key)?.try_into().ok()?;
+                Some(seal_key_of(&VerifyingKey::from_bytes(&public).ok()?))
+            }
+        }
     }
 
     /// The card as JSON text in the canonical form of RFC 8785 (members sorted, no spaces), so two sides write the same
     /// bytes and any implementation can check the fingerprint.
     pub fn to_json(&self) -> String {
-        let value = json!({ "name": self.name, "instance": self.instance, "key": self.key });
+        let mut value = json!({ "name": self.name, "instance": self.instance, "key": self.key });
+        if let Some(seal_key) = &self.seal_key {
+            value["seal_key"] = json!(seal_key);
+        }
         let bytes =
-            jekt_core::canonical::canonicalize(&value).expect("a card is three short strings");
+            jekt_core::canonical::canonicalize(&value).expect("a card is a few short strings");
         String::from_utf8(bytes).expect("canonical JSON is UTF-8")
     }
 
-    /// Read a card, refusing one that is not exactly `name`, `instance` and `key`, whose key is not 32 bytes, or whose
-    /// instance id is not the id of its key (a card must not name an install by an id the key does not give).
+    /// Read a card, refusing one with members other than `name`, `instance`, `key` and an optional `seal_key`, whose
+    /// keys are not 32 bytes, or whose instance id is not the id of its key (a card must not name an install by an id
+    /// the key does not give).
     pub fn parse(text: &[u8]) -> Option<Card> {
         let value: Value = serde_json::from_slice(text).ok()?;
         let members = value.as_object()?;
-        if members.len() != 3 {
+        let text = |name: &str| members.get(name)?.as_str().map(str::to_string);
+        let seal_key = match members.contains_key("seal_key") {
+            true => Some(text("seal_key")?),
+            false => None,
+        };
+        if members.len() != 3 + usize::from(seal_key.is_some()) {
             return None;
         }
-        let text = |name: &str| members.get(name)?.as_str().map(str::to_string);
         let card = Card {
             name: text("name")?,
             instance: text("instance")?,
             key: text("key")?,
+            seal_key,
         };
+        card.seal_recipient()?;
         let public: [u8; 32] = b64url_decode(&card.key)?.try_into().ok()?;
         VerifyingKey::from_bytes(&public).ok()?;
         (valid_agent_name(&card.name) && instance_id(&public) == card.instance).then_some(card)
@@ -116,7 +143,7 @@ pub fn pin_peer(home: &Home, card: &Card, how: &str, now: i64) -> Result<PathBuf
         });
     }
     let path = dir.join(card.file_name());
-    let value = json!({
+    let mut value = json!({
         "name": card.name,
         "instance": card.instance,
         "key": card.key,
@@ -124,6 +151,9 @@ pub fn pin_peer(home: &Home, card: &Card, how: &str, now: i64) -> Result<PathBuf
         "pinned_at": now,
         "how": how,
     });
+    if let Some(seal_key) = &card.seal_key {
+        value["seal_key"] = json!(seal_key);
+    }
     crate::secret::create_secret(&path, value.to_string().as_bytes())?;
     Ok(path)
 }
@@ -147,7 +177,11 @@ pub fn list_peers(home: &Home) -> Result<Vec<Peer>, Error> {
             serde_json::from_slice(&bytes).map_err(|_| Error::BadKey { path: path.clone() })?;
         let text = |field: &str| value.get(field).and_then(Value::as_str).map(str::to_string);
         let peer = (|| {
-            let card = Card::parse(json!({ "name": text("name")?, "instance": text("instance")?, "key": text("key")? }).to_string().as_bytes())?;
+            let mut card = json!({ "name": text("name")?, "instance": text("instance")?, "key": text("key")? });
+            if let Some(seal_key) = value.get("seal_key") {
+                card["seal_key"] = seal_key.clone();
+            }
+            let card = Card::parse(card.to_string().as_bytes())?;
             Some(Peer { card, pinned_at: value.get("pinned_at")?.as_i64()?, how: text("how")? })
         })()
         .ok_or(Error::BadKey { path })?;

@@ -70,6 +70,21 @@
         "sha256_hex": "c4db677932a23aa34ad1c771b97fe68653ceb7f25910ee916d0411c2b29d58d0",
         "fingerprint": "ytnwo-6jsui-5kgsw-ry5y3-s77gq"
       }
+    },
+    {
+      "name": "with_seal_key",
+      "description": "a card with a seal_key of its own (part 5, section 2): the fingerprint covers it",
+      "card": {
+        "name": "alice-laptop",
+        "instance": "wyxim75c6m5p4ywv22ywilqwee",
+        "key": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+        "seal_key": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+      },
+      "expect": {
+        "canonical_json": "{\"instance\":\"wyxim75c6m5p4ywv22ywilqwee\",\"key\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\",\"name\":\"alice-laptop\",\"seal_key\":\"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\"}",
+        "sha256_hex": "3f35d041302be1021bca5a3f5b3265fcfac99e84c4799fa1753ab47c4e842f76",
+        "fingerprint": "h425a-qjqfp-qqeg6-kli7v-wmtf7"
+      }
     }
   ],
   "parse_cases": [
@@ -83,8 +98,56 @@
     },
     {
       "name": "extra_member",
-      "description": "a fourth member",
+      "description": "a fourth member that is not seal_key",
       "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"agents\": []}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "seal_key",
+      "description": "the optional seal_key of 32 bytes",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"seal_key\": \"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\"}",
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "seal_key_31_bytes",
+      "description": "a seal_key of 31 bytes",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"seal_key\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "seal_key_padded",
+      "description": "a seal_key written with base64 padding",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"seal_key\": \"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=\"}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "seal_key_not_a_string",
+      "description": "a seal_key that is a number",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"seal_key\": 1}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "seal_key_null",
+      "description": "a seal_key that is null",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"seal_key\": null}",
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "seal_key_and_another_member",
+      "description": "seal_key and a fifth member",
+      "card_json": "{\"name\": \"alice-laptop\", \"instance\": \"wyxim75c6m5p4ywv22ywilqwee\", \"key\": \"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\", \"seal_key\": \"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\", \"agents\": []}",
       "expect": {
         "ok": false
       }
