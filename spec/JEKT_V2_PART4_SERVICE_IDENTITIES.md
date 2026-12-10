@@ -33,7 +33,7 @@ A receiving machine that accepts services keeps a **registry**: one entry per se
 
 `keys` lists the public keys the machine accepts for the service (a key id is derived from each, as in P0 to P3 section 5.2.1) (more than one while a key changes). `kinds` is the kinds it may send. `max_tier` is the tier the receiver gives the service's notices when the envelope does not declare `sensitive`: `info` or `coord`. A service can always make its own notice more careful by declaring `sensitive`, as any sender can; it can never lower what the receiver computes. `to` is the agent names it may send to, or `*`.
 
-The registry is set up by the person who runs the machine, through whatever the machine offers for that, and is stored where a process acting as an agent cannot write it. A machine MUST NOT add or change an entry because of a message, a reply or an agent's request. A machine with an empty registry accepts no service.
+The registry belongs to the person who runs the machine, who sets it up through whatever the machine offers for that. An agent MAY **propose** an entry (a name and a key, with its reason); a proposal changes nothing until the person accepts it, in one step, and it is stored where a process acting as an agent cannot write it. A machine MUST NOT add or change an entry because of a message or a reply, or on an agent's word alone. A machine with an empty registry accepts no service.
 
 ## 4. What the receiver checks
 
@@ -66,4 +66,4 @@ Vectors (`vectors/service.json`) cover: each kind allowed and refused; the regis
 | # | Where | What |
 |---|---|---|
 | J4 | this repository | This text, `jekt-core` `service` module, `vectors/service.json`, Go conformance |
-| A4 | AgentMux | The registry (where only the person can write it), the check in `open()`, the marker, and sending a service envelope from a configured signer |
+| A4 | AgentMux | The registry (proposed by an agent, accepted by the person), the check in `open()`, the marker, and sending a service envelope from a configured signer |
