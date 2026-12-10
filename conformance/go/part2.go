@@ -66,27 +66,50 @@ func validAgentName(s string) bool {
 	return true
 }
 
-// ParseCard reads an identity card: exactly name, instance and key, the key 32 bytes, the instance the id of the key.
+// ParseCard reads an identity card: name, instance and key, the key 32 bytes, the instance the id of the key, and
+// optionally seal_key (part 5, section 2). Any other member is refused.
 func ParseCard(text []byte) bool {
+	_, ok := CardSealKey(text)
+	return ok
+}
+
+// CardSealKey reads an identity card and returns the X25519 public key a body for that install is sealed to: the card's
+// seal_key when it has one (the unpadded base64url of 32 bytes), else the key derived from the install's Ed25519 key.
+func CardSealKey(text []byte) ([]byte, bool) {
 	v, err := ParseJSON(text)
 	if err != nil {
-		return false
+		return nil, false
 	}
 	o, ok := asObject(v)
-	if !ok || !exactMembers(o, "name", "instance", "key") {
-		return false
+	if !ok {
+		return nil, false
+	}
+	var sealKey []byte
+	if x, has := o.M["seal_key"]; has {
+		s, ok := x.(string)
+		if !ok || !exactMembers(o, "name", "instance", "key", "seal_key") {
+			return nil, false
+		}
+		if sealKey, err = b64.DecodeString(s); err != nil || len(sealKey) != 32 {
+			return nil, false
+		}
+	} else if !exactMembers(o, "name", "instance", "key") {
+		return nil, false
 	}
 	name, ok1 := str(o, "name")
 	instance, ok2 := str(o, "instance")
 	key, ok3 := str(o, "key")
 	if !ok1 || !ok2 || !ok3 {
-		return false
+		return nil, false
 	}
 	pub, err := b64.DecodeString(key)
-	if err != nil || len(pub) != ed25519.PublicKeySize {
-		return false
+	if err != nil || len(pub) != ed25519.PublicKeySize || !validAgentName(name) || InstanceID(pub) != instance {
+		return nil, false
 	}
-	return validAgentName(name) && InstanceID(pub) == instance
+	if sealKey == nil {
+		sealKey = SealKeyOfInstance(pub)
+	}
+	return sealKey, sealKey != nil
 }
 
 // ------------------------------------------------------------------------ certificate

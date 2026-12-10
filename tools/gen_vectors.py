@@ -1119,6 +1119,7 @@ def seal_document():
         "plaintext_empty_object": b"{}",
         "plaintext_trailing_garbage": b'{"text":"a"}x',
         "plaintext_not_utf8": b'{"text":"\xff"}',
+        "plaintext_text_has_a_control_character": b'{"text":"a\\u001bb"}',
     }
     for name, plaintext in shapes.items():
         case(name, "a ciphertext that opens, to something that is not the object of section 2", sealed_for(plaintext=plaintext.ljust(SEAL_BUCKET, b" ")), {"refuse": "malformed"})
