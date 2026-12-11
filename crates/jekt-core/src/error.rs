@@ -1,4 +1,4 @@
-//! The reasons a receiver refuses, as the draft's conformance section (9) lists them.
+//! The reasons a receiver refuses, as the specification's conformance section (9) lists them.
 
 /// A refusal, with the code a receipt carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,7 +17,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    /// Every refusal, in the order of the draft's list.
+    /// Every refusal, in the order of the specification's list.
     pub const ALL: [Refusal; 11] = [
         Refusal::Malformed,
         Refusal::UnsupportedVersion,

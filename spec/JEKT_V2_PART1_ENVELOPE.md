@@ -1,14 +1,14 @@
-# Jekt v2 (draft): version marker, signed envelope, receipts and expiry, attested quotes
+# Jekt 2.0, part 1: version marker, signed envelope, receipts and expiry, attested quotes
 
-Status: draft 0.1, not yet reviewed. Nothing in this document is released or implemented. It specifies the first four parts of Jekt v2 (P0 to P3, section 11); the parts after them are named in section 12 and are not specified here.
+Status: Jekt 2.0. This is part 1 of the specification: the version marker (P0), the signed envelope (P1), receipts, expiry, kind and reply (P2), and attested quotes (P3). Parts 2 to 5 extend it; [the index](README.md) lists them.
 
-Jekt is the way an agent sends another agent a message that says who sent it and how far the receiving machine could prove it. v1 is kept, frozen, as [v1.md](v1.md). This draft keeps v1's central idea and changes what surrounds it. The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
+Jekt is the way an agent sends another agent a message that says who sent it and how far the receiving machine could prove it. v1 is kept, frozen, as [v1.md](v1.md). Jekt 2.0 keeps v1's central idea and changes what surrounds it. The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ## 1. What stays, and what changes
 
 **Stays.** A message is delivered into a conversation that is already running, wrapped in a one-line **marker** that the *receiving machine* computes. The receiving agent is told to read the marker before the body, and the values in the marker (`TRUST`, `TIER`, `ESCALATE`) are never taken from the sender. Tiers, the recipient's obligations and the marker's escaping and sanitising rules are unchanged from v1.
 
-**Changes, in the order of this draft.**
+**Changes, in the order of this part.**
 
 | Part | Change |
 |---|---|
@@ -31,7 +31,7 @@ Jekt is the way an agent sends another agent a message that says who sent it and
 
 1. **A v2 machine sends v1 to a peer that does not speak v2**, with the v1 request and signature unchanged. v2 fields do not appear in it, and the receiving agent sees a v1 marker (section 4.4).
 2. **A v1 machine that receives a v2 marker** reads it as v1 does: fields it does not know are ignored, and the first fields it expects are present. `V=2` is added at the front of the marker; v1's own section on adding fields allows this.
-3. **How a machine knows the peer speaks v2.** By the peer's signed advertisement (an installation says which versions it accepts in the material it already publishes for key discovery); this draft fixes only the field name, `jekt_versions`, a sorted list of integers. A machine with no advertisement is a v1 peer.
+3. **How a machine knows the peer speaks v2.** By the peer's signed advertisement (an installation says which versions it accepts in the material it already publishes for key discovery); this part fixes only the field name, `jekt_versions`, a sorted list of integers. A machine with no advertisement is a v1 peer.
 4. **No downgrade by omission.** A receiving machine that has seen a peer advertise v2 MUST NOT treat a v1 message from that peer as having v2's guarantees (it carries no signature over the whole message, no receipt and no expiry), and SHOULD say so in the marker (`V=1`, section 4.4). It MAY refuse v1 from such a peer where its person has chosen to.
 5. **Receipts, expiry, kind and quotes exist only between two v2 machines.** A v2 sender whose peer is v1 says so in its own result ("sent as v1: no receipt will come").
 
@@ -90,7 +90,7 @@ An envelope is one JSON object. All fields are inside the signature. Numbers are
 | `thread` | string | no | A message id naming the first message of a conversation |
 | `in_reply_to` | string | no | The `id` of the message this one answers |
 | `receipt` | boolean | no | `true` when the sender's machine takes receipts for this message (7.4); left out otherwise. A receiver that does not know the field ignores it |
-| `body` | object | yes | `{ "text": string }` in this draft. A later part adds a sealed form; a receiver that does not know a body form MUST refuse the message |
+| `body` | object | yes | `{ "text": string }`, or the sealed form of part 5; a receiver that does not know a body form MUST refuse the message |
 | `files` | array | no | The manifest entries v1 defines for attached files |
 | `quote` | object | no | An attested quote (section 8) |
 | `crit` | array of strings | no | Names of fields the receiver MUST understand, or refuse the message |
@@ -131,7 +131,7 @@ A **domain prefix** separates this signature from every v1 signature and from th
 
 In this order, refusing at the first failure (section 9 lists the refusal reasons):
 
-1. `v` is 2, the wire object has exactly the members above (`envelope`, `sig`, and optionally `cert`), and the envelope is within the size limits of the transport (this draft sets no limit of its own; a receiver MUST bound what it parses).
+1. `v` is 2, the wire object has exactly the members above (`envelope`, `sig`, and optionally `cert`), and the envelope is within the size limits of the transport (this part sets no limit of its own; a receiver MUST bound what it parses).
 2. `sig.key` equals `from.key`, and that key is certified for `from.agent` by `from.instance`'s key, by the same chain v1 checks for the tier the message arrived on. A message whose chain cannot be checked is not refused for v2's sake alone: it is delivered with the `TRUST` value v1 would give it, and `V=2` describes the envelope, not the sender.
 3. The signature verifies over the signed bytes.
 4. `created` is at most the skew allowance ahead of the receiver's clock and at most the signature window behind it (both limits are inclusive: `created` equal to `now + skew` or to `now - window` is accepted; the limits are the transport's v1 windows, and the reference implementation and the test vectors use the loosest of them: skew 300 seconds, window 2100 seconds); `expires`, if present, is strictly later than the receiver's clock (`expires` equal to now is `expired`).
@@ -310,38 +310,28 @@ A signed message is delivered once. A receiving machine keeps the ids it has del
 
 ### 10.3 Clock
 
-`created` and `expires` use each machine's clock. A receiver refuses a message further in the future than a small allowance, and a sender that learns of a clock difference (a receipt shows the receiving machine's time) SHOULD say so to its person once. No decision in this draft depends on the two clocks agreeing to the second.
+`created` and `expires` use each machine's clock. A receiver refuses a message further in the future than a small allowance, and a sender that learns of a clock difference (a receipt shows the receiving machine's time) SHOULD say so to its person once. No decision in this part depends on the two clocks agreeing to the second.
 
-### 10.4 Limits stated so the draft does not promise more
+### 10.4 Limits stated so this part does not promise more
 
 - The signature proves the sender's agent key made the envelope. It does not make the content true.
 - A quote proves the machine heard the words; it does not prove the person is who they say they are, and it is as strong as the sending machine's own security.
 - Receipts prove what the receiving machine said, not that the agent acted.
 - The marker works only if the receiving agent follows the recipient's obligations. A model that ignores them is not made safe by any field here.
 - A held message carries the verdict it had when it was held.
-- It has not been shown that this beats a plain message plus a wrapper that adds a marker. The contribution is the receiving-side labelling and escalation rules, together with enforcement of the sender's own rules where the message is made.
+- The contribution is the receiving-side labelling and escalation rules, together with enforcement of the sender's own rules where the message is made.
 
-## 11. Pull-request split
+## 11. Reference implementation
 
-| # | Where | What | Size |
-|---|---|---|---|
-| J0 | this repository | Bootstrap: licence, README, CI, checks (done) | S |
-| J1 | this repository | This specification, reviewed and merged | S |
-| J2 | this repository | `jekt-core`: envelope types, RFC 8785 canonicalisation, sign and verify, receipts, quote object, and the test vectors of section 13 | M (3 to 4 days) |
-| A0 | AgentMux | P0: marker `V`, enumerated `PRIORITY`, `REPLY` on every path | S (1 to 2 days) |
-| A1 | AgentMux | srv calls `jekt-core`: the v2 send path and receive checks, with v1 unchanged beside it | M (3 to 4 days) |
-| A2 | AgentMux | P2: receipts, `expires`, kind and reply enforced at the sender, the `Message` arguments | L (5 to 6 days) |
-| A3 | AgentMux | P3: `quote_of`, the signing route, the marker block | M to L (4 to 5 days) |
+The envelope, its canonical bytes, signing, verification, receipts and quotes are implemented in the library crate `jekt-core` in this repository; the mailbox profile and the `jekt` command are in `jekt-mailbox` and `jekt-cli`. The test vectors (section 13) are part of this specification, and an independent implementation in Go (`conformance/go`) runs them.
 
-Order: J1 first; J2 and A0 in parallel; then A1, A2, A3 in that order. AgentMux depends on `jekt-core` by git revision until a release exists (section 12); nothing is published to a package registry before it.
+## 12. Versions, and what Jekt 2.0 does not specify
 
-## 12. Not in this draft, and release conditions
+**Version.** This is Jekt 2.0. Fixes and additions that no receiver has to understand are numbered 2.1, 2.2 and so on; a change that makes a message valid under 2.0 invalid is a new major version. Jekt v1 is kept, frozen, as [v1.md](v1.md).
 
-**Later parts** (each its own specification text and pull requests): service identities for notices that no person typed (CI, review, merge) with their own trust value; sealed bodies on every store-and-forward hop, so a hop cannot read what it carries; a per-sender sequence number and key rotation; capability scopes narrower than a tier; a mailbox profile and a small `jekt` command, so a system with no Jekt service of its own can send and receive.
+**Not specified in 2.0:** a per-sender sequence number and key rotation; capability scopes narrower than a tier.
 
-**Release conditions.** Nothing in this repository is published, tagged or announced until: the specification has been reviewed by someone outside its authors; a trademark search for the name has returned; every author of code moved here has been checked from version-control history; and an implementation other than AgentMux's passes the vectors. Package names are chosen at release time, scoped under `agentmuxai` where a registry's plain name belongs to an unrelated project.
-
-**Licence.** Code in this repository is MIT. This specification text is CC BY 4.0 (to be stated in the repository when the text is merged).
+**Licence.** Code in this repository is MIT ([LICENSE](../LICENSE)). The specification text is CC BY 4.0 ([LICENSE-SPEC](../LICENSE-SPEC)).
 
 ## 13. Test vectors
 
@@ -356,16 +346,16 @@ Vectors are JSON files under `vectors/`, each a list of cases `{ "name", "descri
 - **Quotes:** valid; text altered; hash altered; `msg` or `to` of another envelope (lifted); a quote signed by an instance the receiver has no tie to (unattested); an old quote (stale); the same text quoted twice with different nonces; marker-like text inside the quoted words.
 - **Marker:** a v2 marker for each path, a `V=1` marker for a v1 message, injection attempts in `FROM`, `TASK`, body and quote.
 
-Each vector is produced by the reference crate and checked by a second, independent implementation written for the purpose (in a different language) before the draft is called stable.
+Each vector is generated by an independent script (`tools/gen_vectors.py`) and checked against the reference crate and against the second implementation in Go.
 
 ## 14. Changes from v1
 
 Added: `V` in the marker; enumerated `PRIORITY`; `REPLY` on every path; the envelope and one signature over it; canonical bytes; `kind`, `reply_by`, `thread`, `in_reply_to`, `task` as signed fields; `expires`; receipts; sender-side enforcement of reply and kind; attested quotes and their marker block; `jekt_versions` advertisement. Unchanged: tiers, trust values, the recipient's obligations, escaping and sanitising, the five v1 signature schemes (still used for v1 messages).
 
-## 15. Open points for review
+## 15. Settled points
 
-1. **Where a machine advertises the versions it speaks** (section 3.3). This draft fixes the name and type, `jekt_versions`; where it travels (the key-discovery material a machine already publishes, or a document fetched from the machine) is left to the first implementation and recorded here when settled. **Decision for the reference implementation:** the advertisement rides the key-discovery material a machine already publishes, as a signed field; the first AgentMux build that sends v2 records it here.
-2. **Quoting limits** (section 8). Seven days to quote, twenty-four hours to be fresh: both are starting values; the stale marker gives the receiver the age either way. **Decision:** keep seven days and twenty-four hours; both are constants of the reference crate (`MAX_QUOTE_AGE_SECS`, `FRESH_SECS`).
-3. **Receipts to unknown senders** (section 7.4). Declining to answer protects against probing but leaves a legitimate new sender with silence; whether a machine should answer a sender its person has not yet met with a fixed "not permitted" is open. **Decision:** decline. A machine sends no receipt to a sender its person has no record of; the sender sees the message as unconfirmed, not refused.
-4. **`kind` defaults** (section 7.2). Whether a tool should default an untyped send to `work` or `info` depends on how agents use the tool in practice; the vectors do not depend on the choice. **Decision:** as written in 7.2: `info` when the agent asked for no reply, otherwise `work`.
-5. **Maximum envelope size.** Left to the transport here; a number should be fixed before the first non-AgentMux implementation. **Decision:** the reference crate reads at most 1 MiB (`MAX_WIRE_BYTES`); a transport may set a lower limit.
+1. **Where a machine advertises the versions it speaks** (section 3.3). `jekt_versions`, a sorted list of integers, travels as a signed field in the key-discovery material a machine already publishes.
+2. **Quoting limits** (section 8). Words may be quoted for seven days and are fresh for twenty-four hours; the stale marker gives the receiver the age either way. The reference crate's constants are `MAX_QUOTE_AGE_SECS` and `FRESH_SECS`.
+3. **Receipts to unknown senders** (section 7.4). A machine sends no receipt to a sender its person has no record of; the sender sees the message as unconfirmed, not refused.
+4. **`kind` defaults** (section 7.2). `info` when the agent asked for no reply, otherwise `work`.
+5. **Maximum envelope size.** The reference crate reads at most 1 MiB (`MAX_WIRE_BYTES`); a transport may set a lower limit.

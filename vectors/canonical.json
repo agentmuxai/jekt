@@ -1,5 +1,5 @@
 {
-  "description": "RFC 8785 canonical bytes for the draft's subset (integers only).",
+  "description": "RFC 8785 canonical bytes for the specification's subset (integers only).",
   "cases": [
     {
       "name": "sorted_members",

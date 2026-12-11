@@ -1,4 +1,4 @@
-//! Attested quotes (draft section 8): the exact words a person typed to an agent, signed by the machine that heard them and
+//! Attested quotes (part 1, section 8): the exact words a person typed to an agent, signed by the machine that heard them and
 //! bound to the one message that carries them.
 //!
 //! The sender's machine builds a quote from its own record of the conversation ([`sign`]); the agent never supplies the
@@ -13,7 +13,7 @@ use crate::canonical;
 use crate::keys;
 use crate::{domain_bytes, QUOTE_DOMAIN};
 
-/// The one quote type this draft defines.
+/// The one quote type this specification defines.
 pub const QUOTE_TYPE: &str = "person_message";
 /// How long a sender may look back for a person's message to quote: seven days.
 pub const MAX_QUOTE_AGE_SECS: i64 = 7 * 24 * 60 * 60;
@@ -204,7 +204,7 @@ pub struct QuoteContext<'a> {
     pub skew_secs: i64,
 }
 
-/// Check a quote (draft 8.4). `instance_key` is the key of the sending instance **only if** the receiver has a record tying
+/// Check a quote (part 1, 8.4). `instance_key` is the key of the sending instance **only if** the receiver has a record tying
 /// that instance to the quote's person; with `None` a quote that is otherwise sound is [`QuoteStatus::Unattested`].
 pub fn check_quote(
     quote: &Value,
@@ -271,7 +271,7 @@ mod tests {
 
     fn source<'a>() -> QuoteSource<'a> {
         QuoteSource {
-            person: "asaf",
+            person: "mira",
             agent: "lead",
             at: NOW - 600,
             text: "looks good",

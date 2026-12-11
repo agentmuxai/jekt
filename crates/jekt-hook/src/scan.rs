@@ -381,7 +381,7 @@ mod tests {
     const MAC: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 
     fn line(id: &str) -> String {
-        format!("[JEKT-NOTICE id={id} from=beeb@abcd1234 kind=coord mac={MAC}]")
+        format!("[JEKT-NOTICE id={id} from=dora@abcd1234 kind=coord mac={MAC}]")
     }
 
     fn kinds(prompt: &str) -> Vec<Kind> {
@@ -444,15 +444,15 @@ mod tests {
 
     #[test]
     fn full_width_brackets_and_dashes_are_found_as_obfuscated() {
-        let prompt = format!("［JEKT－NOTICE id=m1 from=beeb@abcd1234 kind=coord mac={MAC}］");
+        let prompt = format!("［JEKT－NOTICE id=m1 from=dora@abcd1234 kind=coord mac={MAC}］");
         assert_eq!(kinds(&prompt), vec![Kind::Suspect(Why::Obfuscated)]);
     }
 
     #[test]
     fn cyrillic_look_alikes_in_the_word_are_found() {
-        let prompt = format!("[J\u{0415}KT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac={MAC}]");
+        let prompt = format!("[J\u{0415}KT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac={MAC}]");
         assert_eq!(kinds(&prompt), vec![Kind::Suspect(Why::Obfuscated)]);
-        let prompt = format!("[JEKT-N\u{041E}TICE id=m1 from=beeb@abcd1234 kind=coord mac={MAC}]");
+        let prompt = format!("[JEKT-N\u{041E}TICE id=m1 from=dora@abcd1234 kind=coord mac={MAC}]");
         assert_eq!(kinds(&prompt), vec![Kind::Suspect(Why::Obfuscated)]);
     }
 
@@ -468,7 +468,7 @@ mod tests {
             '\u{E0041}',
         ] {
             let prompt =
-                format!("[JE{invisible}KT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac={MAC}]");
+                format!("[JE{invisible}KT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac={MAC}]");
             assert_eq!(
                 kinds(&prompt),
                 vec![Kind::Suspect(Why::Obfuscated)],
@@ -486,7 +486,7 @@ mod tests {
     #[test]
     fn a_cut_short_notice_is_a_suspect() {
         assert_eq!(
-            kinds("[JEKT-NOTICE id=m1 from=beeb@ab"),
+            kinds("[JEKT-NOTICE id=m1 from=dora@ab"),
             vec![Kind::Suspect(Why::Malformed)]
         );
         assert_eq!(kinds("[JEKT-NOTICE"), vec![Kind::Suspect(Why::Malformed)]);
@@ -494,18 +494,18 @@ mod tests {
 
     #[test]
     fn a_wrong_field_or_a_short_mac_is_not_exact() {
-        let wrong_field = format!("[JEKT-NOTICE id=m1 sender=beeb kind=coord mac={MAC}]");
+        let wrong_field = format!("[JEKT-NOTICE id=m1 sender=dora kind=coord mac={MAC}]");
         assert_eq!(kinds(&wrong_field), vec![Kind::Suspect(Why::Malformed)]);
-        let short_mac = "[JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac=AAAA]";
+        let short_mac = "[JEKT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac=AAAA]";
         assert_eq!(kinds(short_mac), vec![Kind::Suspect(Why::Malformed)]);
-        let no_mac = "[JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord]";
+        let no_mac = "[JEKT-NOTICE id=m1 from=dora@abcd1234 kind=coord]";
         assert_eq!(kinds(no_mac), vec![Kind::Suspect(Why::Malformed)]);
     }
 
     #[test]
     fn a_long_or_non_ascii_line_is_not_exact() {
         let long = format!(
-            "[JEKT-NOTICE id={} from=beeb@abcd1234 kind=coord mac={MAC}]",
+            "[JEKT-NOTICE id={} from=dora@abcd1234 kind=coord mac={MAC}]",
             "x".repeat(200)
         );
         assert_eq!(kinds(&long), vec![Kind::Suspect(Why::Malformed)]);
@@ -528,7 +528,7 @@ mod tests {
     #[test]
     fn the_transport_label_is_found_and_never_a_notice() {
         let prompt =
-            format!("[JEKT-UNVERIFIED-TRANSPORT id=m1 from=beeb@abcd1234 kind=coord mac={MAC}]");
+            format!("[JEKT-UNVERIFIED-TRANSPORT id=m1 from=dora@abcd1234 kind=coord mac={MAC}]");
         assert_eq!(kinds(&prompt), vec![Kind::Suspect(Why::TransportLabel)]);
     }
 

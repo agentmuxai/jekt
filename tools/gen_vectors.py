@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generates vectors/*.json: the Jekt v2 test vectors (draft 0.1, spec section 13).
+"""Generates vectors/*.json: the Jekt 2.0 test vectors (part 1, section 13).
 
-This is a second, independent implementation of the draft's canonical bytes, signatures, receipts and quotes (Python,
+This is a second, independent implementation of the specification's canonical bytes, signatures, receipts and quotes (Python,
 `cryptography` for Ed25519). The Rust crate `jekt-core` must reproduce every vector byte for byte; a disagreement means one
 of the two is wrong. Ed25519 signatures are deterministic, so the output does not change between runs.
 
@@ -38,7 +38,7 @@ def b64url(data: bytes) -> str:
 
 
 def canon(value) -> str:
-    """RFC 8785 for the draft's subset: integers only, names sorted as UTF-16 code units."""
+    """RFC 8785 for the specification's subset: integers only, names sorted as UTF-16 code units."""
     if value is None:
         return "null"
     if value is True:
@@ -169,7 +169,7 @@ def canonical_cases():
     refuse("nesting_objects_33", "33 nested objects with an empty innermost one are refused", '{"a":' * 32 + "{}" + "}" * 32, "too_deep")
     nest_mixed_33 = '[{"a":' * 16 + "[]" + "}]" * 16
     refuse("nesting_mixed_33", "arrays and objects count alike: 33 levels are refused", nest_mixed_33, "too_deep")
-    return {"description": "RFC 8785 canonical bytes for the draft's subset (integers only).", "cases": cases}
+    return {"description": "RFC 8785 canonical bytes for the specification's subset (integers only).", "cases": cases}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -196,7 +196,7 @@ def envelope_documents():
 
     for kind, reply in [("work", "optional"), ("info", "none"), ("question", "required"), ("result", "none"), ("status", "none")]:
         sign_case(f"kind_{kind}", f"a {kind} envelope with its default reply", base_envelope(kind=kind, reply=reply))
-    sign_case("receipt_true", "the sender's machine takes receipts: `receipt: true`, inside the signature (draft 5.1, 7.4)", base_envelope(receipt=True))
+    sign_case("receipt_true", "the sender's machine takes receipts: `receipt: true`, inside the signature (part 1, 5.1, 7.4)", base_envelope(receipt=True))
     sign_case(
         "all_fields",
         "every optional field present, a quote kept as an opaque object, a manifest entry",
@@ -263,7 +263,7 @@ def envelope_documents():
     refused("extra_top_member", "a member beside envelope and sig", dict(wire(good), more=1), "malformed")
     bad_alg = wire(good)
     bad_alg["sig"]["alg"] = "rsa"
-    refused("alg_not_ed25519", "an algorithm this draft does not define", bad_alg, "malformed")
+    refused("alg_not_ed25519", "an algorithm this specification does not define", bad_alg, "malformed")
     refused("unknown_kind", "a kind outside the enumeration", wire(base_envelope(kind="shout")), "malformed")
     refused("unknown_priority", "a priority outside the enumeration", wire(base_envelope(priority="high")), "malformed")
     refused("sealed_body", "a body form this build does not implement", wire(base_envelope(body={"sealed": "AAAA"})), "unsupported_body")
@@ -321,7 +321,7 @@ def envelope_documents():
     versioned = copy.deepcopy(wire(good))
     versioned["envelope"]["v"] = 3
     versioned["sig"]["alg"] = "rsa"
-    refused("version_3_alg_rsa", "a version this build does not implement AND an algorithm this draft does not define: the version is read first", versioned, "unsupported_version")
+    refused("version_3_alg_rsa", "a version this build does not implement AND an algorithm this specification does not define: the version is read first", versioned, "unsupported_version")
     versioned = copy.deepcopy(wire(good))
     versioned["envelope"]["v"] = 3
     versioned["more"] = 1
@@ -344,12 +344,12 @@ def envelope_documents():
     wrong_alg = copy.deepcopy(wire(good))
     wrong_alg["sig"]["alg"] = "rsa"
     wrong_alg["envelope"]["body"]["text"] = "altered after signing"
-    refused("alg_rsa_bad_signature", "an algorithm this draft does not define AND an envelope altered after signing: the algorithm is checked first", wrong_alg, "malformed")
+    refused("alg_rsa_bad_signature", "an algorithm this specification does not define AND an envelope altered after signing: the algorithm is checked first", wrong_alg, "malformed")
     short_sig = copy.deepcopy(wire(good))
     del short_sig["sig"]["sig"]
     short_sig["envelope"]["from"] = {"agent": "alice", "instance": instance_id(SENDER_INSTANCE)}
     refused("sig_member_missing_from_key_missing", "a sig object with no sig member AND no from.key: the signature object is read first", short_sig, "malformed")
-    # Bounds on the fields (draft 5.1) that jekt-core holds a signed message to: each is malformed, so the clock does not decide.
+    # Bounds on the fields (part 1, 5.1) that jekt-core holds a signed message to: each is malformed, so the clock does not decide.
     def rule(name, description, **changes):
         refused(name, description, wire(base_envelope(**changes)), "malformed")
 
@@ -468,7 +468,7 @@ def receipt_document():
     case("state_altered_other_message", "a receipt altered after signing AND answering another message: the signature is checked first", altered, {"error": "signature_invalid"}, msg="msg-0000002")
     case("by_not_the_signer_other_message", "by names another instance AND the receipt answers another message: the signer is checked first", signed(make("delivered", by=instance_id(SENDER_INSTANCE))), {"error": "signature_invalid"}, msg="msg-0000002")
     return {
-        "description": "Receipts (draft 7.4).",
+        "description": "Receipts (part 1, 7.4).",
         "keys": KEYS,
         "sign_cases": sign_cases,
         "verify_cases": verify_cases,
@@ -482,7 +482,7 @@ def quote_document():
     nonce = bytes(range(16))
     text = "looks good"
 
-    def make(at=NOW - 600, text=text, person="asaf", agent="lead", msg="msg-0000001", to="bob", nonce=nonce, key=SENDER_INSTANCE, domain=QUOTE_DOMAIN):
+    def make(at=NOW - 600, text=text, person="mira", agent="lead", msg="msg-0000001", to="bob", nonce=nonce, key=SENDER_INSTANCE, domain=QUOTE_DOMAIN):
         q = {
             "type": "person_message",
             "person": person,
@@ -545,7 +545,7 @@ def quote_document():
     case("at_skew_edge", "at exactly at the skew allowance", make(at=NOW + 300), "person-attested")
     other_type = make()
     other_type["type"] = "approval"
-    case("other_type", "a quote type this draft does not define", other_type, "invalid")
+    case("other_type", "a quote type this specification does not define", other_type, "invalid")
     case("bad_nonce_size", "a nonce of the wrong size", make(nonce=b"\x00" * 4), "invalid")
     case("control_character", "words with an escape sequence", make(text="esc\x1b[0m"), "invalid")
     case("envelope_domain", "signed with the envelope domain", make(domain=SIGN_DOMAIN), "invalid")
@@ -556,7 +556,7 @@ def quote_document():
     case("text_16385_bytes", "words of more than 16 KiB", make(text="a" * 16385), "invalid")
     case("text_16384_bytes", "words of exactly 16 KiB", make(text="a" * 16384), "person-attested")
     case("at_negative", "a time before 1970", make(at=-1), "invalid")
-    return {"description": "Attested quotes (draft section 8).", "keys": KEYS, "sign_cases": sign_cases, "check_cases": check_cases}
+    return {"description": "Attested quotes (part 1, section 8).", "keys": KEYS, "sign_cases": sign_cases, "check_cases": check_cases}
 
 
 

@@ -1,6 +1,6 @@
 # Generic wrapper
 
-`jekt-wrap` is for a harness that has no hook. It runs the harness in a pseudo-terminal and checks what is typed into it before the harness reads it, which is the one place a program can do that for any harness. The rules are part 2 of the Jekt v2 draft, sections 4.1 to 4.3.
+`jekt-wrap` is for a harness that has no hook. It runs the harness in a pseudo-terminal and checks what is typed into it before the harness reads it, which is the one place a program can do that for any harness. The rules are part 2 of the Jekt 2.0, sections 4.1 to 4.3.
 
 ```
 jekt-wrap [--] <command> [args...]      e.g.  jekt-wrap -- aider

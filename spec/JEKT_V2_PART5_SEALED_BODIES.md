@@ -1,6 +1,6 @@
-# Jekt v2, part 5: sealed bodies on every store-and-forward hop
+# Jekt 2.0, part 5: sealed bodies on every store-and-forward hop
 
-Status: draft 0.1. Nothing here is released. It extends `JEKT_V2_DRAFT_P0_P3.md` (draft 0.1) and part 2, and uses their terms. MUST, MUST NOT, SHOULD and MAY are as in RFC 2119.
+Status: Jekt 2.0. It extends part 1 (`JEKT_V2_PART1_ENVELOPE.md`) and part 2, and uses their terms. MUST, MUST NOT, SHOULD and MAY are as in RFC 2119.
 
 ## 1. What this adds
 

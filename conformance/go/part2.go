@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 )
 
-// Part 2 of the draft (spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md): carriage, the
+// Part 2 of the specification (spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md): carriage, the
 // identity card and its fingerprint, the certificate, the notice line and its MAC, and
 // what `jekt verify` answers. Where the spec text is silent the vectors (and, for them,
 // the jekt-mailbox crate) fix the rule: see vectors/*.json and the README.

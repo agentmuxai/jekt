@@ -1,6 +1,6 @@
-# Jekt v2, part 3: how a receipt travels
+# Jekt 2.0, part 3: how a receipt travels
 
-Status: draft, for review. Part 1 (`JEKT_V2_DRAFT_P0_P3.md`) defines a receipt (section 7.4): what it says, who signs it, how a sender checks it. This part says how one is carried back, on the transports that carry a message as text (part 2, section 1). It changes nothing in section 7.4.
+Status: Jekt 2.0. Part 1 (`JEKT_V2_PART1_ENVELOPE.md`) defines a receipt (section 7.4): what it says, who signs it, how a sender checks it. This part says how one is carried back, on the transports that carry a message as text (part 2, section 1). It changes nothing in section 7.4.
 
 ## 1. Carriage
 

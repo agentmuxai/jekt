@@ -1,6 +1,6 @@
 # Jekt v2 conformance: a second implementation, in Go
 
-This is an independent implementation of the Jekt v2 draft ([spec/JEKT_V2_DRAFT_P0_P3.md](../../spec/JEKT_V2_DRAFT_P0_P3.md)): RFC 8785 canonical bytes for the draft's integer-only subset, envelope signing and verification, receipts, and attested quotes. It exists because the draft's release conditions ask for an implementation other than the reference crate that passes the vectors (spec section 12 and 13).
+This is an independent implementation of the Jekt 2.0 ([spec/JEKT_V2_PART1_ENVELOPE.md](../../spec/JEKT_V2_PART1_ENVELOPE.md)): RFC 8785 canonical bytes for the specification's integer-only subset, envelope signing and verification, receipts, and attested quotes. It exists because the specification's release conditions ask for an implementation other than the reference crate that passes the vectors (spec section 12 and 13).
 
 **Provenance.** It was written from the specification text and the files in [vectors/](../../vectors) only. It does not read or copy `crates/jekt-core` or `tools/gen_vectors.py`, and it uses only the Go standard library, so a disagreement with the reference crate is a spec bug or a code bug, not a shared mistake.
 
@@ -19,18 +19,18 @@ Covered: canonical bytes, envelope sign and verify (spec 5.2, 5.3 steps 1 to 4 a
 
 Left to the receiver's own state, so not in the vectors: certification chains (5.3 step 2, `not_certified`), replay (`replayed`, 10.2), and whether `to` names an agent on the machine (`unknown_recipient`, `not_permitted`).
 
-## Where the vectors and the draft meet
+## Where the vectors and the specification meet
 
-- The order of refusal reasons is the one in the draft's "Which reason is reported" (5.3): the wire shape, version and signature object; then the key and the signature on the JSON as received; then the body form; then the field rules (including `expires` against `created`); then the clock. `envelope.json` has a pair of vectors for each step that could be mistaken for another.
+- The order of refusal reasons is the one in the specification's "Which reason is reported" (5.3): the wire shape, version and signature object; then the key and the signature on the JSON as received; then the body form; then the field rules (including `expires` against `created`); then the clock. `envelope.json` has a pair of vectors for each step that could be mistaken for another.
 - A number that is not an integer (a fraction, an exponent, `-0`, beyond 2^53 - 1) and nesting beyond 32 levels make the canonical bytes impossible, which is `malformed` after the version and key checks (`ParseWire` keeps such a number as a value `Canonical` refuses, so those checks still run first).
 - The bounds jekt-core holds a signed message to are checked too, all `malformed` (a quote is `invalid`): names 1 to 128 characters with no control character, install ids of 26 lower-case base32 characters, `thread` and `in_reply_to` shaped like ids, a task that is not empty, file entries (name 1 to 255, digest 1 to 128, size not negative), `created` not before 1970; for a quote, the same names, words that are not empty and at most 16 KiB, and `at` not before 1970. `crit` is reported last, after every other field rule, and may name any field of the table, `crit` included.
 - Time limits are inclusive: a `created` exactly `window` seconds old or exactly `skew` seconds ahead is accepted, and `expires == now` is expired.
-- The skew and window values come from the vector file (`skew_secs`, `window_secs`); the draft says only that v1's windows apply.
+- The skew and window values come from the vector file (`skew_secs`, `window_secs`); the specification says only that v1's windows apply.
 - The values `tier` may take are v1's; this implementation accepts `info`, `coord` and `sensitive`.
 
 ## Fuzz and property tests
 
-`fuzz_test.go` has one Go fuzz target for each parser and verifier: `FuzzCanonical` (parse, canonicalise, and check the canonical bytes parse back to the same value and are stable), `FuzzVerifyEnvelope`, `FuzzVerifyReceipt` and `FuzzCheckQuote` (nothing panics, and every refusal is a code the draft defines). Plain `go test` runs each over a seed corpus made of every input in `vectors/`. To fuzz one:
+`fuzz_test.go` has one Go fuzz target for each parser and verifier: `FuzzCanonical` (parse, canonicalise, and check the canonical bytes parse back to the same value and are stable), `FuzzVerifyEnvelope`, `FuzzVerifyReceipt` and `FuzzCheckQuote` (nothing panics, and every refusal is a code the specification defines). Plain `go test` runs each over a seed corpus made of every input in `vectors/`. To fuzz one:
 
 ```text
 cd conformance/go

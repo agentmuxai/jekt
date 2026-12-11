@@ -3,7 +3,7 @@
 //! `jektdiff`), read as a canonical-JSON input, a wire message, a receipt and a quote. Any difference in the answers is a
 //! spec bug or a code bug in one of them. Set `JEKTDIFF_BIN` to the helper's path.
 //!
-//! Nesting is compared like everything else: the draft allows a value 32 levels deep (5.1) and both implementations
+//! Nesting is compared like everything else: the specification allows a value 32 levels deep (5.1) and both implementations
 //! refuse a container that would be the 33rd, so depth 32 and 33 are inputs the differential covers.
 
 use std::io::{BufRead, BufReader, Write};
@@ -102,7 +102,7 @@ fn compare(check: usize, rust: &str, go: &str) -> Difference {
     if rust == go {
         Difference::None
     } else if !accepts(check, rust) && !accepts(check, go) && check != 3 && check != 4 {
-        // Both refuse, with different codes: the draft's order of checks is what decides which code, and the two
+        // Both refuse, with different codes: the specification's order of checks is what decides which code, and the two
         // implementations differ on it. Reported once per pair, never a failure.
         Difference::Soft
     } else {

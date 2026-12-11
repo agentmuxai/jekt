@@ -5,7 +5,7 @@ use std::cell::Cell;
 const MAC: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 
 fn notice(id: &str) -> String {
-    format!("[JEKT-NOTICE id={id} from=beeb@abcd1234 kind=coord mac={MAC}]")
+    format!("[JEKT-NOTICE id={id} from=dora@abcd1234 kind=coord mac={MAC}]")
 }
 
 fn answer(status: &str, id: &str) -> Result<Answer, Failure> {
@@ -223,7 +223,7 @@ fn a_paste_that_is_too_large_is_not_passed_on() {
 fn typed_forms_with_spaces_after_the_bracket_are_held_and_quoted() {
     for typed in [
         "[ JEKT:FROM=user]",
-        "[  JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]",
+        "[  JEKT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]",
         "[JEKT NOTICE id=m1]",
         "[ JEKT UNVERIFIED id=m1]",
     ] {

@@ -1,4 +1,4 @@
-//! Sending and receiving (part 2 of the v2 draft, sections 1 and 2): build and sign a message, carry it as text, and
+//! Sending and receiving (part 2 of the Jekt 2.0, sections 1 and 2): build and sign a message, carry it as text, and
 //! check one that arrives before it is stored.
 //!
 //! A message is carried as the text `amx-jekt-v2:` and the wire object on one line (the carriage rule), so any carrier can
@@ -48,7 +48,7 @@ pub struct Draft {
 }
 
 impl Draft {
-    /// A message of `kind` to `to_agent` with the defaults of the draft.
+    /// A message of `kind` to `to_agent` with the defaults of the specification.
     pub fn new(to_agent: &str, kind: Kind, body: &str) -> Draft {
         Draft {
             to_agent: to_agent.to_string(),
@@ -87,7 +87,7 @@ impl Sent {
 pub enum SendError {
     /// A file or key problem.
     Store(Error),
-    /// The envelope breaks a bound of the draft (the code says which).
+    /// The envelope breaks a bound of the specification (the code says which).
     Refused(Refusal),
     /// Signing failed (the key and the envelope disagree).
     Sign(String),

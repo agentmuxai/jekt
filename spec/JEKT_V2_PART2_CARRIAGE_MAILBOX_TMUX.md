@@ -1,6 +1,6 @@
-# Jekt v2 part 2 (draft): carriage, the mailbox profile, the tmux transport, receiver verification
+# Jekt 2.0, part 2: carriage, the mailbox profile, the tmux transport, receiver verification
 
-Status: draft 0.1. Nothing here is released. It extends `JEKT_V2_DRAFT_P0_P3.md` (draft 0.1) and uses its terms. MUST, MUST NOT, SHOULD and MAY are as in RFC 2119. Sections 1 to 4 fix the carriage, the mailbox profile and receiver verification as written; section 5 lists what P4 and P5 will specify.
+Status: Jekt 2.0. It extends part 1 (`JEKT_V2_PART1_ENVELOPE.md`) and uses its terms. MUST, MUST NOT, SHOULD and MAY are as in RFC 2119. Sections 1 to 4 fix the carriage, the mailbox profile and receiver verification; section 5 says where service identities and sealed bodies are specified.
 
 ## 1. Carriage
 
@@ -107,17 +107,17 @@ A receiver with no verifier is the normal case for a harness nobody has written 
 3. A marker produced for such a delivery never shows `TRUST` above `self-declared`.
 4. A message is **never treated as the user**: the user's header is only the harness's own, and v1's rule that the receiving program rewrites a forged user header applies on every transport.
 
-## 5. P4 and P5 (not specified here)
+## 5. Service identities and sealed bodies
 
-- **P4, service identities.** A service (a CI or review notice, a merge notice) is an identity that no person types for. It needs its own value of `TRUST`, a place in the pinned-peer record, and a registry setting that says which services a machine accepts. Interface to fix in P4: the envelope marks the sender as a service by a member the verifier checks against the registry, and the marker never shows `REL=person`.
-- **P5, sealed bodies on every hop.** A message that passes a store-and-forward hop has its body sealed to the receiving install (an HPKE base mode with X25519, a padded plaintext and the sender's signature inside), the routing fields staying visible. Interface to fix in P5: the `body` member's second form (`{"sealed": ...}`), which a receiver that does not know refuses as `unsupported_body`.
+- **Service identities** are specified in part 4 (`JEKT_V2_PART4_SERVICE_IDENTITIES.md`): a service is an identity that no person types for, with its own value of `TRUST`, and the envelope marks the sender as a service by a member the verifier checks against the registry.
+- **Sealed bodies** are specified in part 5 (`JEKT_V2_PART5_SEALED_BODIES.md`): a message that passes a store-and-forward hop has its body sealed to the receiving install, the routing fields staying visible. The `body` member's second form, `{"sealed": ...}`, is refused as `unsupported_body` by a receiver that does not know it.
 
 ## 6. What this does and does not give
 
 - A receiver that follows the rules, or has a hook, can tell a verified message from text a program typed into the pane.
 - It does not make a persuasive body safe, and it does not stop a process of the same user that can write to the pane and read the key from typing as the person.
-- A harness without a hook gets the labelled, unverified form and an instruction file; that is weaker, and the draft says so rather than promise more.
+- A harness without a hook gets the labelled, unverified form and an instruction file; that is weaker, and this part says so rather than promise more.
 
 ## 7. Conformance
 
-An implementation conforms to this part when it passes the vectors for section 1 (carriage, including the accidental prefix), section 2.1 to 2.2 (files and the chain), and section 3.3 and 4.1 (the notice line, its MAC and the verifier's answers). Those vectors are written before the code that uses them.
+An implementation conforms to this part when it passes the vectors for section 1 (carriage, including the accidental prefix), section 2.1 to 2.2 (files and the chain), and section 3.3 and 4.1 (the notice line, its MAC and the verifier's answers).

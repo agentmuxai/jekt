@@ -89,7 +89,7 @@ pub fn secret_of(install: &SigningKey) -> [u8; 32] {
     install.to_scalar_bytes()
 }
 
-/// The rule a plain body's text is held to (draft 5.1): no control character other than tab and line feed.
+/// The rule a plain body's text is held to (part 1, 5.1): no control character other than tab and line feed.
 fn text_is_valid(text: &str) -> bool {
     !text
         .chars()

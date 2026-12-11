@@ -34,7 +34,7 @@ mod tests {
     use serde_json::{json, Value};
 
     const NOTICE: &str =
-        "[JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]";
+        "[JEKT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]";
 
     fn forged() -> Answer {
         serde_json::from_str(

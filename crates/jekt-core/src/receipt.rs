@@ -1,4 +1,4 @@
-//! Receipts (draft 7.4): what the receiving machine says happened to a message, signed by its instance key.
+//! Receipts (part 1, 7.4): what the receiving machine says happened to a message, signed by its instance key.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
