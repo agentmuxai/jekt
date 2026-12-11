@@ -310,7 +310,7 @@
     },
     {
       "name": "receipt_true",
-      "description": "the sender's machine takes receipts: `receipt: true`, inside the signature (draft 5.1, 7.4)",
+      "description": "the sender's machine takes receipts: `receipt: true`, inside the signature (part 1, 5.1, 7.4)",
       "signing_key": "agent",
       "envelope": {
         "v": 2,
@@ -1012,7 +1012,7 @@
     },
     {
       "name": "alg_not_ed25519",
-      "description": "an algorithm this draft does not define",
+      "description": "an algorithm this specification does not define",
       "verifying_key": "agent",
       "now": 1790000000,
       "wire": {
@@ -2272,7 +2272,7 @@
     },
     {
       "name": "version_3_alg_rsa",
-      "description": "a version this build does not implement AND an algorithm this draft does not define: the version is read first",
+      "description": "a version this build does not implement AND an algorithm this specification does not define: the version is read first",
       "verifying_key": "agent",
       "now": 1790000000,
       "wire": {
@@ -2491,7 +2491,7 @@
     },
     {
       "name": "alg_rsa_bad_signature",
-      "description": "an algorithm this draft does not define AND an envelope altered after signing: the algorithm is checked first",
+      "description": "an algorithm this specification does not define AND an envelope altered after signing: the algorithm is checked first",
       "verifying_key": "agent",
       "now": 1790000000,
       "wire": {

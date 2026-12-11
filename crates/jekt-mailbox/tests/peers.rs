@@ -1,4 +1,4 @@
-//! Cards, fingerprints and pinned peers (part 2 of the draft, section 2.3).
+//! Cards, fingerprints and pinned peers (part 2 of the specification, section 2.3).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

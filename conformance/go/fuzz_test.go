@@ -14,7 +14,7 @@ import (
 )
 
 // The fuzz targets check properties, not vectors: nothing panics, every
-// refusal carries a code the draft defines, and canonical bytes are stable
+// refusal carries a code the specification defines, and canonical bytes are stable
 // (canonicalising the canonical bytes changes nothing). Run one with, for
 // example, `go test -fuzz=FuzzCanonical -fuzztime=30s`. Without -fuzz, `go test`
 // runs each target over its seed corpus, which is every wire message, receipt,
@@ -55,7 +55,7 @@ func FuzzCanonical(f *testing.F) {
 		}
 		first, err := Canonical(v)
 		if err != nil {
-			// A value nested deeper than the draft allows parses (up to the parser's own bound) and is refused here.
+			// A value nested deeper than the specification allows parses (up to the parser's own bound) and is refused here.
 			if CodeOf(err) != "too_deep" {
 				t.Fatalf("a parsed value that cannot be canonicalised: %v", err)
 			}

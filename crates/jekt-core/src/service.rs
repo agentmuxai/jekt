@@ -171,7 +171,7 @@ mod tests {
         quoted.quote = Some(serde_json::json!({}));
         assert_eq!(quoted.validate_syntax(), Err(Refusal::Malformed));
         let mut agent = from_ci();
-        agent.from.agent = "beeb".into();
+        agent.from.agent = "dora".into();
         assert_eq!(
             agent.validate_syntax(),
             Err(Refusal::Malformed),

@@ -1,5 +1,7 @@
 # Jekt
 
+**Jekt 2.0** is the current version of the protocol. The specification is in [spec/](spec/README.md); the code and the test vectors in this repository implement it.
+
 Jekt is the way agents send each other messages that say who sent them and how far the receiving machine could prove it.
 
 An agent's input is text, and a message typed into its terminal looks exactly like its user typing. With Jekt the sender signs each message, the receiving machine checks the signature against identities its user pinned, and what reaches the agent says what was proven. The message itself stays in a mailbox of files; only a short notice goes into a terminal.
@@ -15,7 +17,7 @@ An agent's input is text, and a message typed into its terminal looks exactly li
 - `jekt`, the command: keys, pairing, sending, reading and the inbox.
 - `jekt-hook` and `jekt-wrap`: checks that run before an agent sees a prompt ([adapters/](adapters/)).
 - The Rust libraries `jekt-core` (the envelope, signing, verification) and `jekt-mailbox` (the files).
-- [The specification](spec/README.md): Jekt v2 is current ([the envelope](spec/JEKT_V2_DRAFT_P0_P3.md), [the mailbox, tmux and verification](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md), [receipts](spec/JEKT_V2_PART3_RECEIPT_CARRIAGE.md), [services](spec/JEKT_V2_PART4_SERVICE_IDENTITIES.md), [sealed bodies](spec/JEKT_V2_PART5_SEALED_BODIES.md)); [version 1](spec/v1.md) is frozen.
+- [The specification](spec/README.md): Jekt 2.0 ([the envelope](spec/JEKT_V2_PART1_ENVELOPE.md), [the mailbox, tmux and verification](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md), [receipts](spec/JEKT_V2_PART3_RECEIPT_CARRIAGE.md), [services](spec/JEKT_V2_PART4_SERVICE_IDENTITIES.md), [sealed bodies](spec/JEKT_V2_PART5_SEALED_BODIES.md)); [version 1](spec/v1.md) is frozen.
 - Test vectors any implementation can check itself against, in [vectors/](vectors/).
 
 ## The `jekt` command
@@ -43,7 +45,7 @@ jekt instructions [--harness H | --file F]
 jekt verify                      read a prompt on standard input; say which notice lines in it are real (JSON)
 ```
 
-Nothing here is released yet, and nothing is published to a package registry.
+The code builds from source; nothing here is published to a package registry.
 
 ### Install on Arch Linux
 
@@ -59,6 +61,6 @@ How AgentMux uses Jekt is described at <https://docs.agentmux.ai/internals/jekt-
 
 ## Licence
 
-Code: MIT, see [LICENSE](LICENSE). The specification text is CC BY 4.0.
+Code: MIT, see [LICENSE](LICENSE). The specification text is CC BY 4.0, see [LICENSE-SPEC](LICENSE-SPEC).
 
 Copyright (c) 2026 AgentMux Corp

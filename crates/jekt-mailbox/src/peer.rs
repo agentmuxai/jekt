@@ -1,4 +1,4 @@
-//! Pairing (part 2 of the v2 draft, section 2.3): two installs exchange **identity cards** and a person confirms that
+//! Pairing (part 2 of the Jekt 2.0, section 2.3): two installs exchange **identity cards** and a person confirms that
 //! the **fingerprint** each side shows is the same on both. Only then is a peer pinned.
 
 use std::fs;

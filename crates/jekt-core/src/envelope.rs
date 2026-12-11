@@ -1,7 +1,7 @@
-//! The envelope, its signature, and the checks a receiver makes before it builds a marker (draft sections 5.1 to 5.3).
+//! The envelope, its signature, and the checks a receiver makes before it builds a marker (part 1, sections 5.1 to 5.3).
 //!
 //! Checks that need what only the caller has stay with the caller: that the key is certified for the sending agent by the
-//! sending instance (draft 5.3 step 2), that the id was not delivered before (step 5) and that the recipient is on this
+//! sending instance (part 1, 5.3 step 2), that the id was not delivered before (step 5) and that the recipient is on this
 //! machine (step 7). [`verify`] does the rest, on the received JSON itself, so a field this build does not know is still
 //! covered by the signature.
 
@@ -71,7 +71,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The reply expectation a sender gets when it names none (draft 7.2).
+    /// The reply expectation a sender gets when it names none (part 1, 7.2).
     pub fn default_reply(self) -> Reply {
         match self {
             Kind::Work => Reply::Optional,
@@ -110,7 +110,7 @@ impl Reply {
         }
     }
 
-    /// The reply a marker shows for a message that stated none: `optional` (draft 4.3).
+    /// The reply a marker shows for a message that stated none: `optional` (part 1, 4.3).
     pub fn parse_or_default(text: Option<&str>) -> Reply {
         match text {
             Some("none") => Reply::Never,
@@ -128,7 +128,7 @@ pub enum Priority {
 }
 
 impl Priority {
-    /// A priority as a marker shows it: `urgent` only for exactly `urgent`, anything else `normal` (draft 4.2).
+    /// A priority as a marker shows it: `urgent` only for exactly `urgent`, anything else `normal` (part 1, 4.2).
     pub fn normalise(text: &str) -> Priority {
         if text == "urgent" {
             Priority::Urgent
@@ -205,7 +205,7 @@ pub struct FileEntry {
     pub sha256: String,
 }
 
-/// An envelope (draft 5.1). Fields not listed here, in a received message, are ignored unless named in `crit`.
+/// An envelope (part 1, 5.1). Fields not listed here, in a received message, are ignored unless named in `crit`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Envelope {
     pub v: u64,
@@ -227,7 +227,7 @@ pub struct Envelope {
     pub thread: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_reply_to: Option<String>,
-    /// `true`: the sender's machine takes receipts for this message (draft 7.4), so the receiving machine may send them.
+    /// `true`: the sender's machine takes receipts for this message (part 1, 7.4), so the receiving machine may send them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receipt: Option<bool>,
     /// The name of the service that sent this (part 4): the sender is that service and not an agent a person works with.
@@ -245,7 +245,7 @@ pub struct Envelope {
 }
 
 impl Envelope {
-    /// A new envelope with the defaults of draft 7.2: `reply` from the kind, `normal` priority, `info` tier.
+    /// A new envelope with the defaults of part 1, 7.2: `reply` from the kind, `normal` priority, `info` tier.
     pub fn new(
         id: &str,
         from: Sender,
@@ -323,7 +323,7 @@ impl Envelope {
         serde_json::to_value(self).expect("an envelope is always serialisable")
     }
 
-    /// Every bound on the fields that does not depend on the clock (draft 5.3 steps 1 and 6, and 7.3 items 3 and 4).
+    /// Every bound on the fields that does not depend on the clock (part 1, 5.3 steps 1 and 6, and 7.3 items 3 and 4).
     pub fn validate_syntax(&self) -> Result<(), Refusal> {
         let bad = Refusal::Malformed;
         if self.v != ENVELOPE_VERSION {
@@ -413,7 +413,7 @@ impl Envelope {
         Ok(())
     }
 
-    /// The clock rules (draft 5.3 step 4): `created` not further ahead than the skew allowance and not older than the
+    /// The clock rules (part 1, 5.3 step 4): `created` not further ahead than the skew allowance and not older than the
     /// window; `expires` still in the future.
     pub fn check_time(&self, opts: &VerifyOptions) -> Result<(), Refusal> {
         if self.created > opts.now.saturating_add(opts.skew_secs)
@@ -484,7 +484,7 @@ impl SignedMessage {
 pub enum SignError {
     /// The envelope's `from.key` is not the identifier of the signing key.
     KeyMismatch,
-    /// The envelope is out of bounds (draft 5.1) or breaks a sender rule.
+    /// The envelope is out of bounds (part 1, 5.1) or breaks a sender rule.
     Invalid(Refusal),
     /// The envelope has a number that cannot be written canonically.
     Canonical(CanonError),
@@ -560,7 +560,7 @@ impl VerifyOptions {
     }
 }
 
-/// Check a received message against the key found for `sig.key` (draft 5.3 steps 1, 3, 4 and 6) and return its envelope.
+/// Check a received message against the key found for `sig.key` (part 1, 5.3 steps 1, 3, 4 and 6) and return its envelope.
 pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<Envelope, Refusal> {
     let members = wire.as_object().ok_or(Refusal::Malformed)?;
     // `envelope` and `sig`, and optionally `cert` (not covered by the signature, checked by the caller).
@@ -586,7 +586,7 @@ pub fn verify(wire: &Value, key: &VerifyingKey, opts: &VerifyOptions) -> Result<
     if wire_sig.alg != "ed25519" {
         return Err(Refusal::Malformed);
     }
-    // The key and the signature are checked on the JSON as received, before any field is read as a type (draft 5.3).
+    // The key and the signature are checked on the JSON as received, before any field is read as a type (part 1, 5.3).
     let from_key = envelope_members
         .get("from")
         .and_then(Value::as_object)

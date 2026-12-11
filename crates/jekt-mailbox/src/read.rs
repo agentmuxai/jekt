@@ -1,4 +1,4 @@
-//! Reading a stored message (part 2 of the v2 draft, section 2.4 and 3.2): the marker the reading machine computes, what
+//! Reading a stored message (part 2 of the Jekt 2.0, section 2.4 and 3.2): the marker the reading machine computes, what
 //! was proven, and the body after it has been made safe to show.
 
 use jekt_core::envelope::{Envelope, Tier};

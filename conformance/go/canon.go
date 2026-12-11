@@ -1,8 +1,8 @@
 // Copyright 2026, AgentMux Corp.
 // SPDX-License-Identifier: MIT
 
-// Package jektgo is an independent second implementation of the Jekt v2 draft
-// (spec/JEKT_V2_DRAFT_P0_P3.md), written from the specification text and the
+// Package jektgo is an independent second implementation of the Jekt 2.0
+// (spec/JEKT_V2_PART1_ENVELOPE.md), written from the specification text and the
 // published vectors only. It exists so that a disagreement with the reference
 // crate shows up as a spec bug or a code bug (spec section 13).
 package jektgo
@@ -22,7 +22,7 @@ type Object struct {
 	M map[string]Value
 }
 
-// Error carries one of the draft's refusal or canonicalisation codes.
+// Error carries one of the specification's refusal or canonicalisation codes.
 type Error struct{ Code string }
 
 func (e *Error) Error() string { return e.Code }
@@ -40,7 +40,7 @@ func CodeOf(err error) string {
 	return "error"
 }
 
-// MaxSafeInt is 2^53 - 1: the draft allows integers only, and only in the range
+// MaxSafeInt is 2^53 - 1: the specification allows integers only, and only in the range
 // every JSON implementation reads back exactly.
 const MaxSafeInt = 9007199254740991
 
@@ -48,7 +48,7 @@ const MaxSafeInt = 9007199254740991
 const MaxDepth = 32
 
 // maxParseDepth bounds what a parser reads at all (spec 5.3: a receiver MUST bound what it parses). It is above
-// MaxDepth so that a value nested too deeply to canonicalise is refused where the draft's order puts that refusal.
+// MaxDepth so that a value nested too deeply to canonicalise is refused where the specification's order puts that refusal.
 const maxParseDepth = 128
 
 type parser struct {
@@ -58,18 +58,18 @@ type parser struct {
 	loose bool
 }
 
-// badNumber stands for a number the draft cannot write: it is only made by ParseWire, so the checks that come
+// badNumber stands for a number the specification cannot write: it is only made by ParseWire, so the checks that come
 // before the canonical bytes can run on a message that holds one; Canonical refuses it with Code.
 type badNumber struct{ Code string }
 
-// ParseJSON parses one JSON document in the draft's subset: UTF-8, integers
+// ParseJSON parses one JSON document in the specification's subset: UTF-8, integers
 // only, no duplicate member names, no lone surrogate escapes.
 func ParseJSON(b []byte) (Value, error) { return parse(b, false) }
 
 // ParseWire is ParseJSON for a received message: a number that is not an integer
 // (a fraction, an exponent, "-0", beyond 2^53 - 1) is kept as a value that
 // Canonical refuses, not refused at once, so the version and key checks that
-// the draft puts before the canonical bytes (5.3, "Which reason is reported")
+// the specification puts before the canonical bytes (5.3, "Which reason is reported")
 // still run first.
 func ParseWire(b []byte) (Value, error) { return parse(b, true) }
 
@@ -359,7 +359,7 @@ func (p *parser) number() (Value, error) {
 	return n, nil
 }
 
-// badNumber refuses a number the draft cannot write, or keeps it as a value Canonical refuses when parsing a wire message.
+// badNumber refuses a number the specification cannot write, or keeps it as a value Canonical refuses when parsing a wire message.
 func (p *parser) badNumber(code string) (Value, error) {
 	if p.loose {
 		return badNumber{Code: code}, nil
@@ -393,7 +393,7 @@ func (p *parser) skipFractionAndExponent() error {
 	return nil
 }
 
-// Canonical returns the RFC 8785 canonical bytes of v for the draft's subset.
+// Canonical returns the RFC 8785 canonical bytes of v for the specification's subset.
 func Canonical(v Value) ([]byte, error) {
 	return appendCanonical(nil, v, 0)
 }

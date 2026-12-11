@@ -56,7 +56,7 @@ func HashOf(signed []byte) string {
 
 var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "service", "body", "files", "quote", "crit"}
 
-// Tiers are the values `tier` may take. The draft says only that a receiver
+// Tiers are the values `tier` may take. The specification says only that a receiver
 // takes `sensitive` from the sender; the rest are v1's.
 var Tiers = map[string]bool{"info": true, "coord": true, "sensitive": true}
 
@@ -134,7 +134,7 @@ func decodeSig(s string) ([]byte, bool) {
 
 // VerifyEnvelope checks a wire message (the JSON text of {"envelope","sig"}, and
 // optionally "cert") as a receiver does in spec 5.3, with pub the key the receiver
-// holds for the sender, and reports the first refusal in the order of the draft's
+// holds for the sender, and reports the first refusal in the order of the specification's
 // "Which reason is reported": (a) the wire shape, the version and the signature
 // object, (b) the key and the signature, (c) the body form, (d) the field rules,
 // (e) the clock. It returns the hash of the signed bytes, or an error carrying a
@@ -299,7 +299,7 @@ func OpenBody(envelope Value, secret []byte) (string, error) {
 	return OpenSealed(sealed, SealBinding{Created: created, FromKey: fromKey, ID: id, ToAgent: toAgent, ToInstance: toInstance}, secret)
 }
 
-// checkShape checks that the fields the draft types are present with the right types.
+// checkShape checks that the fields the specification types are present with the right types.
 func checkShape(env *Object) error {
 	id, ok := str(env, "id")
 	if !ok || !validID(id) {

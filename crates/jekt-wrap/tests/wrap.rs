@@ -6,7 +6,7 @@ use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 
-const NOTICE: &str = "[JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]";
+const NOTICE: &str = "[JEKT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]";
 
 /// A stand-in for `jekt` that answers `verify` with `answer` (JSON) whatever it is asked.
 fn stub(dir: &tempfile::TempDir, answer: &str) -> std::path::PathBuf {

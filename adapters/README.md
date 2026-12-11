@@ -1,6 +1,6 @@
 # Receiver hooks
 
-A Jekt message that reaches an agent through a terminal pane is text, and text typed into a pane looks exactly like the person typing. So the receiving side has to check every Jekt notice before the agent acts on it. A hook does that: the harness runs it before it shows a prompt to the agent, it asks `jekt verify` about each notice line in the prompt, and it adds what it learned to the prompt or blocks the prompt. The rules are in part 2 of the Jekt v2 draft, section 4.
+A Jekt message that reaches an agent through a terminal pane is text, and text typed into a pane looks exactly like the person typing. So the receiving side has to check every Jekt notice before the agent acts on it. A hook does that: the harness runs it before it shows a prompt to the agent, it asks `jekt verify` about each notice line in the prompt, and it adds what it learned to the prompt or blocks the prompt. The rules are in part 2 of the Jekt 2.0, section 4.
 
 | Harness | Adapter | State |
 |---|---|---|

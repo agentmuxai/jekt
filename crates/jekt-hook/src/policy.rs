@@ -282,7 +282,7 @@ mod tests {
     const MAC: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 
     fn line(id: &str) -> String {
-        format!("[JEKT-NOTICE id={id} from=beeb@abcd1234 kind=coord mac={MAC}]")
+        format!("[JEKT-NOTICE id={id} from=dora@abcd1234 kind=coord mac={MAC}]")
     }
 
     fn answer(json: &str) -> Result<Answer, Failure> {
@@ -449,7 +449,7 @@ mod tests {
             ran.set(true);
             verified("m1")
         };
-        let lookalike = format!("［JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac={MAC}］");
+        let lookalike = format!("［JEKT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac={MAC}］");
         let out = decide(&lookalike, &verify);
         assert!(!ran.get(), "no exact notice, so no verifier");
         assert!(out.block.is_some());

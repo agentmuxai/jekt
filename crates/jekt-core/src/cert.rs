@@ -1,4 +1,4 @@
-//! The certificate an install makes for one of its agents' keys (part 2 of the v2 draft, section 2): who the agent is,
+//! The certificate an install makes for one of its agents' keys (part 2 of the Jekt 2.0, section 2): who the agent is,
 //! which key is its own (the key id, and the public key itself, which a receiver needs to check a signature), and that
 //! the install vouches for it. It rides beside a message and is checked on its own
 //! against the install key a person pinned; no envelope signature covers it.

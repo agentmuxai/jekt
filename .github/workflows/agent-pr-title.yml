@@ -2,7 +2,7 @@ name: PR title names the agent
 
 # A pull request opened through the shared GitHub App (muxagent[bot]) cannot say which agent
 # opened it, so its title must start with "<Agent>@<host>: ", for example
-# "Korp@narko: fix the toolbar". Pull requests from any other author pass.
+# "Ada@laptop: fix the toolbar". Pull requests from any other author pass.
 
 on:
   pull_request:
@@ -33,7 +33,7 @@ jobs:
             exit 0
           fi
           if ! printf '%s' "$TITLE" | grep -Eq '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+: [^ ]'; then
-            echo "::error title=PR title must name the agent::Pull requests opened as $AUTHOR must start the title with '<Agent>@<host>: ', for example 'Korp@narko: fix the toolbar'. Edit the title; this check re-runs."
+            echo "::error title=PR title must name the agent::Pull requests opened as $AUTHOR must start the title with '<Agent>@<host>: ', for example 'Ada@laptop: fix the toolbar'. Edit the title; this check re-runs."
             exit 1
           fi
           echo "The title names the agent."

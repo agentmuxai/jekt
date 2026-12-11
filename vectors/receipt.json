@@ -1,5 +1,5 @@
 {
-  "description": "Receipts (draft 7.4).",
+  "description": "Receipts (part 1, 7.4).",
   "keys": {
     "agent": {
       "seed_byte": 1,

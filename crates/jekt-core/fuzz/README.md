@@ -31,6 +31,6 @@ On Linux this is all. On Windows (MSVC) libFuzzer needs the AddressSanitizer run
 
 ## What counts as a difference
 
-`differential` fails when one implementation accepts what the other refuses, or when both accept and give different results (canonical bytes, envelope hash, quote status). When both refuse but give different codes, it prints a `SOFT` line once and carries on: the draft's order of checks decides which code a receiver gives, and where the two differ is reported to the spec, not fixed here.
+`differential` fails when one implementation accepts what the other refuses, or when both accept and give different results (canonical bytes, envelope hash, quote status). When both refuse but give different codes, it prints a `SOFT` line once and carries on: the specification's order of checks decides which code a receiver gives, and where the two differ is reported to the spec, not fixed here.
 
-Nesting is compared like everything else: the draft allows 32 levels (5.1) and both implementations refuse a container that would be the 33rd.
+Nesting is compared like everything else: the specification allows 32 levels (5.1) and both implementations refuse a container that would be the 33rd.

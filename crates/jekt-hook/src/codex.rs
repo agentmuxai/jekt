@@ -36,7 +36,7 @@ mod tests {
         let input = json!({
             "session_id": "s", "transcript_path": "/t", "cwd": "/x", "hook_event_name": "UserPromptSubmit",
             "model": "gpt", "permission_mode": "default", "turn_id": "t1",
-            "prompt": "[JEKT-NOTICE id=m1 from=beeb@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]",
+            "prompt": "[JEKT-NOTICE id=m1 from=dora@abcd1234 kind=coord mac=AAAAAAAAAAAAAAAAAAAAAA]",
         })
         .to_string();
         let answer: Answer = serde_json::from_str(

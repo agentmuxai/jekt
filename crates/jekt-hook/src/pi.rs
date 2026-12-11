@@ -62,7 +62,7 @@ mod tests {
     const MAC: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 
     fn notice(id: &str) -> String {
-        format!("[JEKT-NOTICE id={id} from=beeb@abcd1234 kind=coord mac={MAC}]")
+        format!("[JEKT-NOTICE id={id} from=dora@abcd1234 kind=coord mac={MAC}]")
     }
 
     fn input(text: &str) -> Vec<u8> {

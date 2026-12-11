@@ -1,4 +1,4 @@
-//! Jekt v2 reference implementation (see `spec/JEKT_V2_DRAFT_P0_P3.md`).
+//! Jekt v2 reference implementation (see `spec/JEKT_V2_PART1_ENVELOPE.md`).
 //!
 //! What is here: RFC 8785 canonical bytes ([`canonical`]), key and instance identifiers ([`keys`]), the envelope with its
 //! signature and the checks a receiver makes ([`envelope`]), receipts ([`receipt`]), attested quotes ([`quote`]), the certificate an install makes for an agent key ([`cert`]), service identities ([`service`]) and sealed bodies ([`seal`]).
@@ -27,7 +27,7 @@ pub const RECEIPT_DOMAIN: &str = "amx-jekt-v2-receipt";
 pub const QUOTE_DOMAIN: &str = "amx-jekt-v2-quote";
 /// The longest an `expires` may lie after `created`: seven days.
 pub const MAX_EXPIRY_SECS: i64 = 7 * 24 * 60 * 60;
-/// The largest wire message [`envelope::parse_wire`] reads (an implementation's own bound; the draft leaves it to the transport).
+/// The largest wire message [`envelope::parse_wire`] reads (an implementation's own bound; the specification leaves it to the transport).
 pub const MAX_WIRE_BYTES: usize = 1024 * 1024;
 
 /// The bytes a signature covers: the domain, a line feed, then `canonical` (already canonical bytes).

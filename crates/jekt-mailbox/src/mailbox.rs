@@ -25,7 +25,7 @@ pub struct Stored {
 /// before they move, so two writers of one id and sender cannot both win.
 ///
 /// A message is named by its **reference**: `<id>` when only one message has that id, else `<id>@<sender>`. Ids are
-/// unique per sender (the draft), so two senders may use one id; a reference that fits two messages is
+/// unique per sender (the specification), so two senders may use one id; a reference that fits two messages is
 /// [`Error::Ambiguous`] and the caller adds the sender.
 #[derive(Debug, Clone)]
 pub struct Mailbox {
