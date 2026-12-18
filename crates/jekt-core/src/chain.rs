@@ -204,10 +204,11 @@ fn signed_bytes(link: &Link) -> Option<Vec<u8>> {
 pub struct LinkSource<'a> {
     /// The acting agent.
     pub agent: &'a str,
-    /// The agent whose message is acted on, that message's id and its text (from the machine's own record).
+    /// The agent whose message is acted on, that message's id and the digest of its text ([`text_digest`], from the machine's own
+    /// record: the machine keeps the digest of what it delivered, not the words).
     pub from: &'a str,
     pub on: &'a str,
-    pub text: &'a str,
+    pub digest: &'a str,
     /// The trust value the machine gave that message.
     pub seen: &'a str,
     /// The id and recipient of the envelope that will carry the link.
@@ -229,6 +230,7 @@ pub fn make_link(
         || !SEEN_VALUES.contains(&source.seen)
         || source.at < 0
         || !digest_ok(prev, true)
+        || !digest_ok(source.digest, false)
     {
         return Err(ChainError::BadField);
     }
@@ -238,7 +240,7 @@ pub fn make_link(
         k: keys::b64url(&instance_key.verifying_key().to_bytes()),
         from: source.from.to_string(),
         on: source.on.to_string(),
-        d: text_digest(source.text),
+        d: source.digest.to_string(),
         seen: source.seen.to_string(),
         msg: source.msg.to_string(),
         to: source.to.to_string(),
@@ -683,7 +685,7 @@ mod tests {
             agent,
             from,
             on: "msg-0000001",
-            text: "release 4.2 is approved",
+            digest: "AAAAAAAAAAAAAAAAAAAAAA",
             seen: "lan-verified",
             msg,
             to,

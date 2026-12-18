@@ -147,17 +147,19 @@ fn path_cases() {
     }
 }
 
-fn source<'a>(s: &'a Value) -> LinkSource<'a> {
-    LinkSource {
+/// The link source a case describes: the machine keeps the digest of the words, so it is made from the case's text here.
+fn with_source<R>(s: &Value, f: impl FnOnce(&LinkSource<'_>) -> R) -> R {
+    let digest = chain::text_digest(s["text"].as_str().unwrap());
+    f(&LinkSource {
         agent: s["agent"].as_str().unwrap(),
         from: s["from"].as_str().unwrap(),
         on: s["on"].as_str().unwrap(),
-        text: s["text"].as_str().unwrap(),
+        digest: &digest,
         seen: s["seen"].as_str().unwrap(),
         msg: s["msg"].as_str().unwrap(),
         to: s["to"].as_str().unwrap(),
         at: s["at"].as_i64().unwrap(),
-    }
+    })
 }
 
 #[test]
@@ -165,11 +167,9 @@ fn sign_cases() {
     let doc = load();
     for case in doc["sign_cases"].as_array().unwrap() {
         let key = signing_key(&doc["keys"], case["signing_key"].as_str().unwrap());
-        let link = chain::make_link(
-            &source(&case["source"]),
-            case["prev"].as_str().unwrap(),
-            &key,
-        )
+        let link = with_source(&case["source"], |source| {
+            chain::make_link(source, case["prev"].as_str().unwrap(), &key)
+        })
         .unwrap();
         assert_eq!(
             serde_json::to_value(&link).unwrap(),
@@ -192,7 +192,7 @@ fn extend_cases() {
             (_, Some(c)) => Prior::Chain(c),
             _ => Prior::Nothing,
         };
-        let got = chain::extend(prior, &source(&case["source"]), &key);
+        let got = with_source(&case["source"], |source| chain::extend(prior, source, &key));
         let expect = &case["expect"];
         match (&got, expect.get("chain"), expect.get("error")) {
             (Ok(chain), Some(want), _) => assert_eq!(chain, want, "{name}"),
