@@ -14,11 +14,13 @@ pub enum Refusal {
     UnknownRecipient,
     NotPermitted,
     UnsupportedBody,
+    /// A receiver's dedup store is full (2.1, section 4.8): a state of the receiver, not a verdict on the message.
+    Busy,
 }
 
 impl Refusal {
     /// Every refusal, in the order of the specification's list.
-    pub const ALL: [Refusal; 11] = [
+    pub const ALL: [Refusal; 12] = [
         Refusal::Malformed,
         Refusal::UnsupportedVersion,
         Refusal::SignatureInvalid,
@@ -30,6 +32,7 @@ impl Refusal {
         Refusal::UnknownRecipient,
         Refusal::NotPermitted,
         Refusal::UnsupportedBody,
+        Refusal::Busy,
     ];
 
     /// The code a `refused` receipt carries as its `reason`.
@@ -46,6 +49,7 @@ impl Refusal {
             Refusal::UnknownRecipient => "unknown_recipient",
             Refusal::NotPermitted => "not_permitted",
             Refusal::UnsupportedBody => "unsupported_body",
+            Refusal::Busy => "busy",
         }
     }
 

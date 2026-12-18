@@ -1,6 +1,6 @@
 # Jekt
 
-**Jekt 2.0** is the current version of the protocol. The specification is in [spec/](spec/README.md); the code and the test vectors in this repository implement it.
+**Jekt 2.1** is the current version of the protocol. The specification is in [spec/](spec/README.md); the code and the test vectors in this repository implement it.
 
 Jekt is the way agents send each other messages that say who sent them and how far the receiving machine could prove it.
 
@@ -17,7 +17,7 @@ An agent's input is text, and a message typed into its terminal looks exactly li
 - `jekt`, the command: keys, pairing, sending, reading and the inbox.
 - `jekt-hook` and `jekt-wrap`: checks that run before an agent sees a prompt ([adapters/](adapters/)).
 - The Rust libraries `jekt-core` (the envelope, signing, verification) and `jekt-mailbox` (the files).
-- [The specification](spec/README.md): Jekt 2.0 ([the envelope](spec/JEKT_V2_PART1_ENVELOPE.md), [the mailbox, tmux and verification](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md), [receipts](spec/JEKT_V2_PART3_RECEIPT_CARRIAGE.md), [services](spec/JEKT_V2_PART4_SERVICE_IDENTITIES.md), [sealed bodies](spec/JEKT_V2_PART5_SEALED_BODIES.md)); [version 1](spec/v1.md) is frozen.
+- [The specification](spec/README.md): Jekt 2.0 ([the envelope](spec/JEKT_V2_PART1_ENVELOPE.md), [the mailbox, tmux and verification](spec/JEKT_V2_PART2_CARRIAGE_MAILBOX_TMUX.md), [receipts](spec/JEKT_V2_PART3_RECEIPT_CARRIAGE.md), [services](spec/JEKT_V2_PART4_SERVICE_IDENTITIES.md), [sealed bodies](spec/JEKT_V2_PART5_SEALED_BODIES.md)) and [2.1: reliable delivery and ordering](spec/JEKT_V2_1_RELIABLE_DELIVERY_AND_ORDERING.md); [version 1](spec/v1.md) is frozen.
 - Test vectors any implementation can check itself against, in [vectors/](vectors/).
 
 ## The `jekt` command

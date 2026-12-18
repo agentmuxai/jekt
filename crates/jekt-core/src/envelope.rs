@@ -16,7 +16,7 @@ use crate::keys;
 use crate::{domain_bytes, ENVELOPE_VERSION, MAX_EXPIRY_SECS, MAX_WIRE_BYTES, SIGN_DOMAIN};
 
 /// Fields this implementation understands: a name in `crit` that is not one of these is refused.
-pub const KNOWN_FIELDS: [&str; 20] = [
+pub const KNOWN_FIELDS: [&str; 22] = [
     "v",
     "id",
     "from",
@@ -36,11 +36,16 @@ pub const KNOWN_FIELDS: [&str; 20] = [
     "body",
     "files",
     "quote",
+    "attempt",
+    "seq",
     "crit",
 ];
 
 /// Longest name of an agent, in characters.
 pub const MAX_NAME_CHARS: usize = 128;
+/// Smallest and largest `attempt` an envelope may carry (2.1, section 3).
+pub const MIN_ATTEMPT_FIELD: u64 = 2;
+pub const MAX_ATTEMPT_FIELD: u64 = 64;
 /// Longest `task`, in characters.
 pub const MAX_TASK_CHARS: usize = 64;
 
@@ -240,6 +245,12 @@ pub struct Envelope {
     /// refuse the message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quote: Option<Value>,
+    /// 2 or more on a resend (2.1, section 3); a hint, never a trust input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<u64>,
+    /// The message's number in its conversation (2.1, section 5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crit: Option<Vec<String>>,
 }
@@ -277,6 +288,8 @@ impl Envelope {
             },
             files: None,
             quote: None,
+            attempt: None,
+            seq: None,
             crit: None,
         }
     }
@@ -385,6 +398,15 @@ impl Envelope {
             if !(1..=128).contains(&file.sha256.chars().count()) || has_control(&file.sha256) {
                 return Err(bad);
             }
+        }
+        if self
+            .attempt
+            .is_some_and(|a| !(MIN_ATTEMPT_FIELD..=MAX_ATTEMPT_FIELD).contains(&a))
+            || self
+                .seq
+                .is_some_and(|n| n == 0 || n > canonical::MAX_SAFE_INTEGER)
+        {
+            return Err(bad);
         }
         for name in self.crit.iter().flatten() {
             if !KNOWN_FIELDS.contains(&name.as_str()) {
@@ -1090,6 +1112,59 @@ mod tests {
         assert!(sign(&env, &signing_key(1)).is_ok());
         env.reply_by = Some(NOW);
         assert!(sign(&env, &signing_key(1)).is_err());
+    }
+
+    #[test]
+    fn attempt_and_seq_are_bounded_integers() {
+        for (attempt, ok) in [(1, false), (2, true), (64, true), (65, false)] {
+            let mut env = envelope(NOW);
+            env.attempt = Some(attempt);
+            assert_eq!(env.validate_syntax().is_ok(), ok, "attempt {attempt}");
+        }
+        for (seq, ok) in [
+            (0, false),
+            (1, true),
+            (canonical::MAX_SAFE_INTEGER, true),
+            (canonical::MAX_SAFE_INTEGER + 1, false),
+        ] {
+            let mut env = envelope(NOW);
+            env.seq = Some(seq);
+            assert_eq!(env.validate_syntax().is_ok(), ok, "seq {seq}");
+        }
+        // A value that is not a non-negative integer is not an envelope at all.
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["attempt"] = json!("two");
+        assert_eq!(
+            verify(&resigned(wire), &key(), &opts()).unwrap_err(),
+            Refusal::Malformed
+        );
+        let mut wire = signed(&envelope(NOW));
+        wire["envelope"]["seq"] = json!(-1);
+        assert_eq!(
+            verify(&resigned(wire), &key(), &opts()).unwrap_err(),
+            Refusal::Malformed
+        );
+    }
+
+    #[test]
+    fn a_resend_changes_only_created_attempt_and_the_signature() {
+        let mut first = envelope(NOW);
+        first.seq = Some(7);
+        first.crit = Some(vec!["seq".to_string()]);
+        let mut second = first.clone();
+        second.created = NOW + 30;
+        second.attempt = Some(2);
+        let a = verify(&signed(&first), &key(), &opts()).unwrap();
+        let b = verify(&signed(&second), &key(), &VerifyOptions::new(NOW + 30)).unwrap();
+        assert_eq!(a.seq, b.seq);
+        assert_ne!(
+            envelope_hash(&first.to_value()).unwrap(),
+            envelope_hash(&second.to_value()).unwrap()
+        );
+        assert_eq!(
+            crate::reliable::message_digest(&first.to_value()).unwrap(),
+            crate::reliable::message_digest(&second.to_value()).unwrap()
+        );
     }
 
     #[test]
