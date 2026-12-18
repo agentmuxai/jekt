@@ -2198,6 +2198,203 @@
       }
     },
     {
+      "name": "crit_names_chain",
+      "description": "a 2.2 message that asks for an action names `chain` in `crit`: this build understands it",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "action": "release",
+          "chain": {
+            "links": []
+          },
+          "crit": [
+            "chain"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "T98w2Y8OUS4luipTwvKaokB90XRPqTKyPul6uSIq6tLf1qo2-dXKFkg9nEjvYwKHKo1DcAa2VIxBLI_scSCKDA"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "envelope_hash": "gSRJXHVeTgImMUggN1mUN1I6t7wAgQWgrUXu_x84po8"
+      }
+    },
+    {
+      "name": "crit_names_action",
+      "description": "`action` named in `crit`",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "action": "deploy",
+          "crit": [
+            "action"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "m1dX1bpaaCws9Z2JJJKfQMwMl5cDPgxsM_ike1ptY0Yhm5IwvStr0m4gykSqigVAzXDD7o6aARyIaBVi-vp3BA"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "envelope_hash": "ZnRXskwxnax9pfPvtDE6bT9Af-89Y2z3k6JShMMChgY"
+      }
+    },
+    {
+      "name": "action_every_value",
+      "description": "the fourth `action` value",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "action": "delete_secret"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "IITdGFDDXT48OaMVT0AyWOCUU7bJNM5Lu-5Uxss9IimUuvpPbmF-EYyxf9VIX9EoK1BNRiwTCukoazde-cxpAA"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "envelope_hash": "nPoehYzmaMKmV9dgLOP1xxVtMhSLhuMUdMBwM1QxUs8"
+      }
+    },
+    {
+      "name": "action_outside_the_set",
+      "description": "an `action` that is not one of the four",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "action": "launch"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "TJF49XnfufqkdXDblo8Gd6gnicC6sLaS1I6phRzV7J6i-K8c4hrLs3PK2nISj03oicoeAyxU4hz-ifAF7N5KCA"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
+      "name": "action_not_a_string",
+      "description": "`action` as a number",
+      "verifying_key": "agent",
+      "now": 1790000000,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "msg-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "optional",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "please review the draft"
+          },
+          "action": 7
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "PW2wZEjtQIC76NBDm287OwKBwhHAM9X1y7TAYYEXylMy0hj9yWHLRk7qF6ZzNdRgyMF-AY2emJ-H-pIT44lPCw"
+        }
+      },
+      "expect": {
+        "refuse": "malformed"
+      }
+    },
+    {
       "name": "short_id",
       "description": "an id shorter than eight characters",
       "verifying_key": "agent",

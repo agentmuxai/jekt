@@ -300,6 +300,11 @@ def envelope_documents():
     refused("seq_not_an_integer", "`seq` as a string", wire(base_envelope(seq="7")), "malformed")
     accepted("crit_seq", "a message that names `seq` in `crit`: this build understands it", wire(base_envelope(seq=3, crit=["seq"])))
     accepted("crit_attempt", "`attempt` named in `crit`", wire(base_envelope(attempt=2, crit=["attempt"])))
+    accepted("crit_names_chain", "a 2.2 message that asks for an action names `chain` in `crit`: this build understands it", wire(base_envelope(action="release", chain={"links": []}, crit=["chain"])))
+    accepted("crit_names_action", "`action` named in `crit`", wire(base_envelope(action="deploy", crit=["action"])))
+    accepted("action_every_value", "the fourth `action` value", wire(base_envelope(action="delete_secret")))
+    refused("action_outside_the_set", "an `action` that is not one of the four", wire(base_envelope(action="launch")), "malformed")
+    refused("action_not_a_string", "`action` as a number", wire(base_envelope(action=7)), "malformed")
     refused("short_id", "an id shorter than eight characters", wire(base_envelope(id="short")), "malformed")
     refused("id_with_space", "an id with a character outside the set", wire(base_envelope(id="msg 0000001")), "malformed")
     refused("task_too_long", "a task longer than 64 characters", wire(base_envelope(task="t" * 65)), "malformed")
@@ -1515,6 +1520,478 @@ def ordering_document():
     }
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# chain.json (2.2: the provenance chain)
+
+LINK_DOMAIN = "amx-jekt-v2-link"
+CHAIN_SEEDS = [3, 5, 6, 7, 8, 9, 10, 11, 12, 13]  # the instance of agent-a, agent-b, ... (agent-a is the sender_instance)
+CHAIN_LETTERS = "abcdefghij"
+FINAL_AGENT = "agent-r"  # the agent the last envelope is for, on the receiving machine
+PERSON = "mira"
+ROOT_AT = NOW - 3600
+PROVEN_SEEN = ("host-verified", "channel-verified", "lan-verified", "wan-verified")
+
+
+def chain_key(i):
+    return signing_key(CHAIN_SEEDS[i])
+
+
+def chain_agent(i):
+    return "agent-" + CHAIN_LETTERS[i]
+
+
+def chain_msg(i):
+    """The id of the i-th message of the chain (1 is the one that carried the root quote)."""
+    return "msg-chain-%02d" % i
+
+
+def chain_text(i):
+    return "message %d: please prepare the notes for release 4.2" % i
+
+
+def digest16(text):
+    return b64url(hashlib.sha256(text.encode()).digest()[:16])
+
+
+def element_hash(element):
+    """The first 16 bytes of the SHA-256 of an element's canonical form (with `sig`), unpadded base64url."""
+    return b64url(hashlib.sha256(canon(element).encode()).digest()[:16])
+
+
+def make_root(at=ROOT_AT, text="looks good", person=PERSON, agent=None, msg=None, to=None, key=None, nonce=None, domain=QUOTE_DOMAIN):
+    q = {
+        "type": "person_message",
+        "person": person,
+        "agent": agent or chain_agent(0),
+        "at": at,
+        "text": text,
+        "text_sha256": b64url(hashlib.sha256(text.encode()).digest()),
+        "nonce": b64url(nonce or bytes(range(16))),
+        "msg": msg or chain_msg(1),
+        "to": to or chain_agent(1),
+    }
+    k = key or chain_key(0)
+    q["key"] = key_id(k)
+    q["sig"] = sign_with(k, domain, q)
+    return q
+
+
+def make_hop(i, prev, at=None, seen="lan-verified", msg=None, to=None, from_=None, on=None, agent=None, text=None, key=None, domain=LINK_DOMAIN, **over):
+    """The link agent i makes when it acts on message i and sends message i+1 (agent i-1 sent message i)."""
+    k = key or chain_key(i)
+    link = {
+        "type": "hop",
+        "agent": agent or chain_agent(i),
+        "k": b64url(public_bytes(k)),
+        "from": from_ or chain_agent(i - 1),
+        "on": on or chain_msg(i),
+        "d": digest16(text if text is not None else chain_text(i)),
+        "seen": seen,
+        "msg": msg or chain_msg(i + 1),
+        "to": to or (chain_agent(i + 1) if i + 1 < len(CHAIN_SEEDS) else FINAL_AGENT),
+        "at": at if at is not None else ROOT_AT + 60 * i,
+        "prev": prev,
+    }
+    link.update(over)
+    link["sig"] = sign_with(k, domain, {x: y for x, y in link.items() if x != "sig"})
+    return link
+
+
+def build_chain(n, rooted=True, root=None, seen=None, **overrides):
+    """A chain of n links: agent 1 acts on the root's message, ..., agent n sends the last envelope to FINAL_AGENT.
+    `seen` maps a link index (1-based) to its trust value; the last link's `to` is FINAL_AGENT."""
+    seen = seen or {}
+    root_q = root if root is not None else (make_root() if rooted else None)
+    prev = element_hash(root_q) if root_q is not None else ""
+    links = []
+    for i in range(1, n + 1):
+        link = make_hop(i, prev, seen=seen.get(i, "lan-verified"), to=FINAL_AGENT if i == n else None)
+        links.append(link)
+        prev = element_hash(link)
+    chain = {"links": links}
+    if root_q is not None:
+        chain["root"] = root_q
+    return chain
+
+
+def chain_envelope(n, chain=None, action=None, quote=None, from_agent=None, from_key=None, env_id=None, to=None):
+    env = {
+        "id": env_id or chain_msg(n + 1),
+        "from": {"agent": from_agent or chain_agent(n), "instance": instance_id(from_key or chain_key(n))},
+        "to": {"agent": to or FINAL_AGENT},
+    }
+    if chain is not None:
+        env["chain"] = chain
+    if action is not None:
+        env["action"] = action
+    if quote is not None:
+        env["quote"] = quote
+    return env
+
+
+def known_for(n, skip=()):
+    """The instances a receiver knows: those of the chain's agents 1..n, except those named in skip."""
+    return [instance_id(chain_key(i)) for i in range(1, n + 1) if i not in skip]
+
+
+def clean_name(name):
+    kept = "".join(ch for ch in name if ch.isascii() and (ch.isalnum() or ch in "._-"))
+    return (kept or "_")[:32]
+
+
+def path_text(person, names):
+    """`names` is a list of (name, proven)."""
+    parts = ([clean_name(person)] if person is not None else []) + [clean_name(n) + ("" if ok else "?") for n, ok in names]
+    text = ">".join(parts)
+    return text if len(text) <= 160 else text[:157] + "..."
+
+
+def chain_document():
+    cases = []
+
+    def case(name, description, env, status, path="", refusal=None, chain_error=None, words=None, root_status=None, known=None, root_key="instance_a", now=NOW, skew=300):
+        cases.append(
+            {
+                "name": name,
+                "description": description,
+                "receiver": {"now": now, "skew_secs": skew, "known_instances": known if known is not None else [], "root_key": root_key},
+                "envelope": env,
+                "expect": {"chain_error": chain_error, "status": status, "path": path, "refusal": refusal, "root_status": root_status, "words": words},
+            }
+        )
+
+    def verified(n):
+        return path_text(PERSON, [(chain_agent(i), True) for i in range(0, n + 1)])
+
+    # --- direct: no chain, a plain quote bound to the message
+    direct = make_root(msg=chain_msg(1), to=FINAL_AGENT)
+    for action in (None, "release", "deploy", "spend", "delete_secret"):
+        env = {"id": chain_msg(1), "from": {"agent": chain_agent(0), "instance": instance_id(chain_key(0))}, "to": {"agent": FINAL_AGENT}, "quote": direct}
+        if action:
+            env["action"] = action
+        case("direct_quote" + ("_" + action if action else ""), "a plain attested quote bound to this message" + (" satisfies the required action " + action if action else ""), env, None)
+    stale_direct = make_root(at=NOW - 90000, msg=chain_msg(1), to=FINAL_AGENT)
+    env = {"id": chain_msg(1), "from": {"agent": chain_agent(0), "instance": instance_id(chain_key(0))}, "to": {"agent": FINAL_AGENT}, "quote": stale_direct, "action": "release"}
+    case("direct_stale_quote_with_action", "a plain quote over 24 hours old does not satisfy an action", env, None, refusal="chain_stale")
+    case("direct_unattested_quote_with_action", "a plain quote the receiver cannot tie to the person does not satisfy an action", dict(env, quote=direct), None, refusal="chain_required", root_key=None)
+    for action in ("release", "deploy", "spend", "delete_secret"):
+        env = {"id": chain_msg(1), "from": {"agent": chain_agent(0), "instance": instance_id(chain_key(0))}, "to": {"agent": FINAL_AGENT}, "action": action}
+        case("action_without_chain_" + action, "the action " + action + " with no quote and no chain", env, None, refusal="chain_required")
+    env = {"id": chain_msg(1), "from": {"agent": chain_agent(0), "instance": instance_id(chain_key(0))}, "to": {"agent": FINAL_AGENT}, "action": "launch"}
+    case("action_outside_the_set", "a name outside the four is malformed", env, None, refusal="malformed")
+
+    # --- verified chains
+    for n in (1, 2, 3):
+        c = build_chain(n)
+        case("verified_%d_hops" % n, "a person's words passed through %d agent(s) after the first" % n, chain_envelope(n, c), "verified", verified(n), words="looks good", root_status="person-attested", known=known_for(n))
+    c = build_chain(3)
+    for action in ("release", "deploy", "spend", "delete_secret"):
+        case("verified_three_hops_" + action, "a verified chain satisfies the action " + action, chain_envelope(3, c, action=action), "verified", verified(3), words="looks good", root_status="person-attested", known=known_for(3))
+    case("verified_with_only_the_senders_instance_known", "the immediate sender's instance is known to the receiver by the transport, so one hop needs no other tie", chain_envelope(1, build_chain(1)), "verified", verified(1), words="looks good", root_status="person-attested", known=[])
+    # --- partial
+    case("unknown_middle_instance", "the receiver does not know agent-c's instance", chain_envelope(3, build_chain(3)), "partial", path_text(PERSON, [(chain_agent(0), True), (chain_agent(1), True), (chain_agent(2), False), (chain_agent(3), True)]), words="looks good", root_status="person-attested", known=known_for(3, skip=(2,)))
+    case("unknown_instance_with_action", "an action is not satisfied by a partial chain", chain_envelope(3, build_chain(3), action="spend"), "partial", path_text(PERSON, [(chain_agent(0), True), (chain_agent(1), True), (chain_agent(2), False), (chain_agent(3), True)]), refusal="chain_required", words="looks good", root_status="person-attested", known=known_for(3, skip=(2,)))
+    for seen in ("network-claimed", "self-declared", "unverified", "person-verified", "service-verified"):
+        case("unproven_" + seen.replace("-", "_"), "agent-b saw the message it acted on as " + seen, chain_envelope(2, build_chain(2, seen={1: seen})), "partial", path_text(PERSON, [(chain_agent(0), True), (chain_agent(1), False), (chain_agent(2), True)]), words="looks good", root_status="person-attested", known=known_for(2))
+    for seen in PROVEN_SEEN:
+        case("proven_" + seen.replace("-", "_"), "agent-b saw the message it acted on as " + seen, chain_envelope(2, build_chain(2, seen={1: seen})), "verified", verified(2), words="looks good", root_status="person-attested", known=known_for(2))
+    case("unproven_last_link", "the sender's own link says it could not prove what it acted on", chain_envelope(1, build_chain(1, seen={1: "network-claimed"})), "partial", path_text(PERSON, [(chain_agent(0), True), (chain_agent(1), False)]), words="looks good", root_status="person-attested", known=[])
+    # --- stale and unattested roots
+    stale_root = make_root(at=NOW - 90000)
+    # the links of a stale chain were made earlier too, so their times follow the root
+    prev = element_hash(stale_root)
+    links = []
+    for i in (1, 2):
+        link = make_hop(i, prev, at=NOW - 89000 + 60 * i, to=FINAL_AGENT if i == 2 else None)
+        links.append(link)
+        prev = element_hash(link)
+    stale_chain = {"root": stale_root, "links": links}
+    case("stale_root", "the person's words are over 24 hours old", chain_envelope(2, stale_chain), "stale", verified(2), words="looks good", root_status="person-attested-stale", known=known_for(2))
+    case("stale_root_with_action", "an action over a stale chain is refused", chain_envelope(2, stale_chain, action="release"), "stale", verified(2), refusal="chain_stale", words="looks good", root_status="person-attested-stale", known=known_for(2))
+    case("stale_root_unknown_instance", "a stale root and a link the receiver does not know is partial", chain_envelope(2, stale_chain), "partial", path_text(PERSON, [(chain_agent(0), True), (chain_agent(1), False), (chain_agent(2), True)]), words="looks good", root_status="person-attested-stale", known=known_for(2, skip=(1,)))
+    case("fresh_edge", "a root exactly 24 hours old is fresh", chain_envelope(1, {"root": make_root(at=NOW - 86400), "links": [make_hop(1, element_hash(make_root(at=NOW - 86400)), at=NOW - 86400 + 60, to=FINAL_AGENT)]}), "verified", verified(1), words="looks good", root_status="person-attested", known=[])
+    case("unattested_root", "the receiver has no record tying the root's instance to the person", chain_envelope(2, build_chain(2)), "unattested", verified(2), words="looks good", root_status="unattested", known=known_for(2), root_key=None)
+    case("unattested_root_with_action", "an unattested root does not satisfy an action", chain_envelope(2, build_chain(2), action="deploy"), "unattested", verified(2), refusal="chain_required", words="looks good", root_status="unattested", known=known_for(2), root_key=None)
+    case("root_signed_by_another_instance", "the root checked under another instance's key", chain_envelope(2, build_chain(2)), "broken", "", known=known_for(2), root_key="instance_c")
+
+    # --- unrooted and withheld
+    unrooted = build_chain(2, rooted=False)
+    unrooted_path = path_text(None, [(chain_agent(i), True) for i in range(0, 3)])
+    case("unrooted", "links with no root", chain_envelope(2, unrooted), "unrooted", unrooted_path, known=known_for(2))
+    case("unrooted_with_action", "an unrooted chain never satisfies an action", chain_envelope(2, unrooted, action="release"), "unrooted", unrooted_path, refusal="chain_required", known=known_for(2))
+    case("unrooted_unproven", "an unrooted chain with an unproven hop is still unrooted", chain_envelope(2, build_chain(2, rooted=False, seen={1: "network-claimed"})), "unrooted", path_text(None, [(chain_agent(0), True), (chain_agent(1), False), (chain_agent(2), True)]), known=known_for(2))
+    root_q = make_root()
+    withheld = build_chain(2, root=root_q)
+    withheld["root"] = {"withheld": True, "quote_sha256": element_hash(root_q)}
+    case("withheld_root", "the person's words are not sent; the links still verify", chain_envelope(2, withheld), "rootless", unrooted_path, known=known_for(2))
+    case("withheld_root_with_action", "a withheld root never satisfies an action", chain_envelope(2, withheld, action="release"), "rootless", unrooted_path, refusal="chain_required", known=known_for(2))
+    wrong = dict(withheld, root={"withheld": True, "quote_sha256": element_hash(make_root(text="looks fine"))})
+    case("withheld_root_wrong_hash", "the withheld root's hash is not the one the first link names", chain_envelope(2, wrong), "broken", "", known=known_for(2))
+
+    # --- broken
+    base = build_chain(2)
+
+    def broken(name, description, chain, n=2, action=None, env=None, root_key="instance_a", known=None, path=""):
+        env = env or chain_envelope(n, chain, action=action)
+        case(name, description, env, "broken", path, refusal="chain_invalid" if action else None, known=known if known is not None else known_for(n), root_key=root_key, words=None, root_status=None)
+
+    def alter(link_index, **changes):
+        c = copy.deepcopy(base)
+        c["links"][link_index].update(changes)
+        return c
+
+    broken("link_field_altered", "a link's `seen` changed after signing", alter(0, seen="wan-verified"))
+    broken("link_digest_altered", "a link's `d` changed after signing", alter(0, d=digest16("another text")))
+    broken("last_link_field_altered", "the last link's `at` changed after signing", alter(1, at=ROOT_AT + 61))
+    broken("signature_altered", "a link's signature has one character changed", alter(0, sig=("A" if base["links"][0]["sig"][0] != "A" else "B") + base["links"][0]["sig"][1:]))
+    broken("broken_with_action", "a broken chain with an action is refused chain_invalid", alter(0, seen="wan-verified"), action="release")
+    c = copy.deepcopy(base)
+    c["links"] = c["links"][1:]
+    broken("link_removed", "the first link is removed", c)
+    c = copy.deepcopy(base)
+    c["links"] = [c["links"][1], c["links"][0]]
+    broken("links_swapped", "two links are swapped", c)
+    other_prev = make_hop(1, "AAAAAAAAAAAAAAAAAAAAAA", to=None)
+    c = copy.deepcopy(base)
+    c["links"][0] = other_prev
+    broken("prev_wrong", "a link signed correctly with a `prev` that is not the root's hash", c)
+    # a link made for another chain (another root) put in this one
+    other_root = make_root(text="ship it")
+    other = build_chain(2, root=other_root)
+    c = copy.deepcopy(base)
+    c["links"][1] = other["links"][1]
+    broken("link_of_another_chain", "the second link comes from a chain with another root", c)
+    c = copy.deepcopy(base)
+    c["links"][1] = make_hop(2, element_hash(base["links"][0]), to=FINAL_AGENT, msg="msg-chain-99")
+    broken("link_lifted_from_another_envelope_msg", "the last link was made for another envelope id", c)
+    c = copy.deepcopy(base)
+    c["links"][1] = make_hop(2, element_hash(base["links"][0]), to="agent-z", msg=chain_msg(3))
+    broken("link_lifted_from_another_envelope_to", "the last link was made for another recipient", c)
+    c = copy.deepcopy(base)
+    c["root"] = dict(c["root"], text="ship it")
+    broken("root_text_altered", "the root's words changed", c)
+    c = copy.deepcopy(base)
+    c["root"] = dict(c["root"], text="ship it", text_sha256=b64url(hashlib.sha256(b"ship it").digest()))
+    broken("root_text_and_hash_altered", "the root's words and their hash changed, the signature not", c)
+    c = copy.deepcopy(base)
+    c["root"] = {"foo": 1}
+    broken("root_not_a_quote", "a root that is an object but no quote", c)
+    c = copy.deepcopy(base)
+    c["root"] = dict(c["root"], type="approval")
+    broken("root_other_type", "a root of a type this specification does not define", c)
+    broken("last_link_not_the_sender", "the last link names another agent than the envelope's sender", base, env=chain_envelope(2, base, from_agent="agent-z"))
+    broken("last_link_other_instance", "the last link's key is not the envelope sender's instance", base, env=chain_envelope(2, base, from_key=chain_key(5)))
+    broken("last_link_not_for_this_recipient", "the envelope is for another agent than the last link names", base, env=chain_envelope(2, base, to="agent-z"))
+    broken("last_link_not_for_this_message", "the envelope has another id than the last link names", base, env=chain_envelope(2, base, env_id="msg-other-01"))
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, element_hash(base["root"]), from_="agent-z")
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    broken("first_link_from_is_not_the_roots_agent", "the first link says it acted on a message from another agent than the one the person typed to", c)
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, element_hash(base["root"]), agent="agent-z")
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    broken("first_link_agent_is_not_the_roots_recipient", "the first link is by another agent than the one the quote was for", c)
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, element_hash(base["root"]), on="msg-chain-77")
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    broken("first_link_acts_on_another_message", "the first link acts on a message that is not the one that carried the root", c)
+    c = copy.deepcopy(base)
+    c["links"][1] = make_hop(2, element_hash(base["links"][0]), from_="agent-z", to=FINAL_AGENT, msg=chain_msg(3))
+    broken("second_link_from_is_not_the_previous_agent", "the second link acts on a message from an agent that is not the previous link's", c)
+    c = copy.deepcopy(base)
+    c["links"][1] = make_hop(2, element_hash(base["links"][0]), on="msg-chain-77", to=FINAL_AGENT, msg=chain_msg(3))
+    broken("second_link_acts_on_another_message", "the second link acts on a message that is not the one the first link sent", c)
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, element_hash(base["root"]), at=ROOT_AT - 301)
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    broken("link_before_the_root_beyond_skew", "a link made more than the skew before the words it acts on", c)
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, element_hash(base["root"]), at=ROOT_AT - 300)
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    case("link_before_the_root_within_skew", "a link made exactly the skew before the words is accepted", chain_envelope(2, c), "verified", verified(2), words="looks good", root_status="person-attested", known=known_for(2))
+    c = copy.deepcopy(base)
+    c["links"][1] = make_hop(2, element_hash(base["links"][0]), at=NOW + 301, to=FINAL_AGENT, msg=chain_msg(3))
+    broken("link_from_the_future", "a link made later than the receiver's clock and the skew", c)
+    c = copy.deepcopy(base)
+    c["links"][1] = make_hop(2, element_hash(base["links"][0]), at=NOW + 300, to=FINAL_AGENT, msg=chain_msg(3))
+    case("link_at_the_skew_edge", "a link made exactly the skew ahead of the receiver's clock is accepted", chain_envelope(2, c), "verified", verified(2), words="looks good", root_status="person-attested", known=known_for(2))
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, element_hash(base["root"]), domain="amx-jekt-v2-quote")
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    broken("link_signed_in_another_domain", "a link signed with the quote's domain", c)
+    c = copy.deepcopy(base)
+    c["links"][0]["k"] = b64url(public_bytes(chain_key(5)))
+    broken("link_key_altered", "a link's `k` changed after signing: the signature is not by the key it carries", c)
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, element_hash(base["root"]), key=chain_key(5))
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    case("link_by_an_instance_the_receiver_does_not_know", "a link signed correctly by a key the receiver has no record of: claimed", chain_envelope(2, c), "partial", path_text(PERSON, [(chain_agent(0), True), (chain_agent(1), False), (chain_agent(2), True)]), words="looks good", root_status="person-attested", known=known_for(2))
+
+    # --- shapes
+    def invalid(name, description, chain, action=None, n=2):
+        case(name, description, chain_envelope(n, chain, action=action), None, "", refusal="chain_invalid" if action else None, chain_error="chain_invalid", known=known_for(n))
+
+    invalid("shape_no_links", "an empty list of links", {"root": base["root"], "links": []})
+    invalid("shape_links_missing", "no `links` member", {"root": base["root"]})
+    invalid("shape_links_not_an_array", "`links` is not an array", {"root": base["root"], "links": "x"})
+    invalid("shape_extra_chain_member", "a member of the chain that is not `root` or `links`", dict(copy.deepcopy(base), extra=1))
+    invalid("shape_root_not_an_object", "a root that is a string", dict(copy.deepcopy(base), root="looks good"))
+    invalid("shape_root_withheld_without_hash", "a withheld root with no hash", dict(copy.deepcopy(base), root={"withheld": True}))
+    invalid("shape_root_withheld_false", "a root that says `withheld` is false and is not a quote either", dict(copy.deepcopy(base), root={"withheld": False, "quote_sha256": element_hash(base["root"])}))
+    invalid("shape_chain_is_a_list", "the chain is a list", [base["links"][0]])
+    invalid("shape_chain_with_action", "a malformed chain with an action is refused chain_invalid", {"links": []}, action="release")
+
+    def shape_link(name, description, **changes):
+        c = copy.deepcopy(base)
+        c["links"][1].update(changes)
+        invalid(name, description, c)
+
+    shape_link("shape_link_extra_member", "a link with a member of its own", extra="x")
+    shape_link("shape_link_type", "a link that is not a hop", type="skip")
+    shape_link("shape_link_at_string", "`at` as a string", at="1790")
+    shape_link("shape_link_at_negative", "`at` before 1970", at=-1)
+    shape_link("shape_link_seen_unknown", "a `seen` that is not one of the nine", seen="trusted")
+    shape_link("shape_link_d_short", "a digest of the wrong size", d="AAAA")
+    shape_link("shape_link_prev_short", "a `prev` of the wrong size", prev="AAAA")
+    shape_link("shape_link_k_short", "a key of the wrong size", k="AAAA")
+    shape_link("shape_link_sig_short", "a signature of the wrong size", sig="AAAA")
+    shape_link("shape_link_name_empty", "an empty agent name", agent="")
+    shape_link("shape_link_name_control", "an agent name with a control character", to="agent\u0007z")
+    shape_link("shape_link_name_129", "an agent name of 129 characters", **{"from": "a" * 129})
+    c = copy.deepcopy(base)
+    del c["links"][1]["seen"]
+    invalid("shape_link_member_missing", "a link with no `seen`", c)
+    c = copy.deepcopy(base)
+    c["links"][0] = make_hop(1, "")
+    c["links"][1] = make_hop(2, element_hash(c["links"][0]), to=FINAL_AGENT, msg=chain_msg(3))
+    broken("empty_prev_on_the_first_link_of_a_rooted_chain", "an empty `prev` is only for the first link of an unrooted chain", c)
+    c = copy.deepcopy(base)
+    c["links"][1] = make_hop(2, "", to=FINAL_AGENT, msg=chain_msg(3))
+    broken("empty_prev_after_the_first_link", "an empty `prev` on a later link", c)
+    c = copy.deepcopy(build_chain(2, rooted=False))
+    c["links"][0]["prev"] = "AAAAAAAAAAAAAAAAAAAAAA"
+    case("unrooted_first_link_with_prev", "the first link of an unrooted chain names a `prev` there is nothing to hash", chain_envelope(2, c), "broken", "", known=known_for(2))
+
+    # --- bounds
+    case("eight_links", "eight links are accepted", chain_envelope(8, build_chain(8)), "verified", path_text(PERSON, [(chain_agent(i), True) for i in range(0, 9)]), words="looks good", root_status="person-attested", known=known_for(8))
+    c9 = copy.deepcopy(build_chain(8))
+    c9["links"].append(c9["links"][0])
+    case("nine_links", "nine links are too many, whatever they say", chain_envelope(9, c9), None, "", chain_error="chain_too_long", known=[])
+    case("nine_links_with_action", "nine links with an action are refused chain_too_long", chain_envelope(9, c9, action="release"), None, "", refusal="chain_too_long", chain_error="chain_too_long", known=[])
+
+    def padded(t):
+        """A one-link chain whose root agent has a 128-character name and whose recipient has a name of t characters: the size of the link follows t."""
+        name = "p" * 128
+        root_q = make_root(agent=name)
+        to = "r" * t
+        return root_q, make_hop(1, element_hash(root_q), from_=name, to=to), to
+
+    t512 = [t for t in range(1, 129) if len(canon(padded(t)[1]).encode()) == 512]
+    assert len(t512) == 1, t512
+    exact_root, exact_link, exact_to = padded(t512[0])
+    over_root, over_link, over_to = padded(t512[0] + 1)
+    assert len(canon(exact_link).encode()) == 512 and len(canon(over_link).encode()) == 513
+    case("link_of_512_bytes", "a link of exactly 512 bytes is accepted (names over 32 characters are cut in the path)", chain_envelope(1, {"root": exact_root, "links": [exact_link]}, to=exact_to), "verified", path_text(PERSON, [("p" * 128, True), (chain_agent(1), True)]), words="looks good", root_status="person-attested", known=[])
+    case("link_of_513_bytes", "a link of 513 bytes is too long", chain_envelope(1, {"root": over_root, "links": [over_link]}, to=over_to), None, "", chain_error="chain_too_long", known=[])
+
+    def with_words(newlines, text_len=16384):
+        text = "\n" * newlines + "a" * (text_len - newlines)
+        root_q = make_root(text=text)
+        link = make_hop(1, element_hash(root_q), to=FINAL_AGENT)
+        return {"root": root_q, "links": [link]}
+
+    lo, hi = 0, 16384
+    while lo < hi:  # the largest number of newlines whose chain member stays within 24 KiB
+        mid = (lo + hi + 1) // 2
+        if len(canon(with_words(mid)).encode()) <= 24576:
+            lo = mid
+        else:
+            hi = mid - 1
+    edge = with_words(lo)
+    over = with_words(lo + 1)
+    assert len(canon(edge).encode()) == 24576 and len(canon(over).encode()) == 24577, (len(canon(edge).encode()), len(canon(over).encode()))
+    case("chain_of_24_kib", "a chain member of exactly 24 KiB in canonical form is accepted", chain_envelope(1, edge), "verified", verified(1), words=edge["root"]["text"], root_status="person-attested", known=[])
+    case("chain_over_24_kib", "one byte more is too long", chain_envelope(1, over), None, "", chain_error="chain_too_long", known=[])
+
+    # --- path text
+    path_cases = []
+
+    def pcase(name, description, person, names):
+        path_cases.append({"name": name, "description": description, "person": person, "agents": [{"name": n, "proven": ok} for n, ok in names], "expect": path_text(person, names)})
+
+    pcase("plain", "a person and three agents", "mira", [("agent-a", True), ("agent-b", True), ("agent-c", True)])
+    pcase("marked", "an agent that is not proven", "mira", [("agent-a", True), ("agent-b", False)])
+    pcase("no_person", "no person: an unrooted path", None, [("agent-a", True), ("agent-b", True)])
+    pcase("characters_outside_the_set_are_dropped", "only A-Za-z0-9._- are kept", "mi ra!", [("bób", True), ("a>b", True), ("x]y[z", False)])
+    pcase("empty_after_cleaning", "a name with nothing left is written _", "mira", [("你好", True), ("\U0001f600", False)])
+    pcase("cut_at_32_before_the_mark", "a long name is cut at 32 characters and then marked", "mira", [("n" * 40, False)])
+    pcase("long_path_is_cut", "a path over 160 characters is cut to 157 and ends with ...", "mira", [("n%d" % i + "x" * 20, True) for i in range(8)])
+    pcase("path_of_exactly_160", "a path of exactly 160 characters is not cut", "mira", [("a" * 32, True)] * 4 + [("b" * 22, True)])
+    pcase("path_of_161", "one character over is cut", "mira", [("a" * 32, True)] * 4 + [("b" * 23, True)])
+
+    # --- making a link and extending a chain
+    sign_cases = []
+    for name, description, i, kwargs in [
+        ("first_hop", "agent-b acts on the root's message", 1, {}),
+        ("unproven_seen", "a message that came from another person's agent", 1, {"seen": "person-verified"}),
+        ("unicode_text", "the digest is of the text's UTF-8 bytes", 2, {"text": "café \U0001f600"}),
+    ]:
+        text = kwargs.get("text", chain_text(i))
+        prev = element_hash(make_root())
+        link = make_hop(i, prev, to=None, **kwargs)
+        sign_cases.append(
+            {
+                "name": name,
+                "description": description,
+                "signing_key": "instance_" + CHAIN_LETTERS[i],
+                "source": {"agent": link["agent"], "from": link["from"], "on": link["on"], "text": text, "seen": link["seen"], "msg": link["msg"], "to": link["to"], "at": link["at"]},
+                "prev": prev,
+                "expect": {"signed_bytes_utf8": LINK_DOMAIN + "\n" + canon({x: y for x, y in link.items() if x != "sig"}), "link": link},
+            }
+        )
+    extend_cases = []
+
+    def source_of(link, text):
+        return {"agent": link["agent"], "from": link["from"], "on": link["on"], "text": text, "seen": link["seen"], "msg": link["msg"], "to": link["to"], "at": link["at"]}
+
+    root_q = make_root()
+    first = make_hop(1, element_hash(root_q))
+    extend_cases.append({"name": "after_a_plain_quote", "description": "the acted-on message carried a quote: it becomes the root", "signing_key": "instance_b", "prior": {"quote": root_q}, "source": source_of(first, chain_text(1)), "expect": {"chain": {"root": root_q, "links": [first]}}})
+    two = build_chain(2)
+    second = make_hop(3, element_hash(two["links"][1]), to=None)
+    third_chain = {"root": two["root"], "links": two["links"] + [second]}
+    extend_cases.append({"name": "after_a_chain", "description": "the acted-on message carried a chain: the link is added after its last", "signing_key": "instance_d", "prior": {"chain": two}, "source": source_of(second, chain_text(3)), "expect": {"chain": third_chain}})
+    nolink = build_chain(2, rooted=False)
+    nothird = make_hop(3, element_hash(nolink["links"][1]), to=None)
+    extend_cases.append({"name": "after_an_unrooted_chain", "description": "an unrooted chain stays unrooted", "signing_key": "instance_d", "prior": {"chain": nolink}, "source": source_of(nothird, chain_text(3)), "expect": {"chain": {"links": nolink["links"] + [nothird]}}})
+    plain = make_hop(1, "")
+    extend_cases.append({"name": "after_nothing", "description": "the acted-on message carried neither: an unrooted chain with an empty `prev`", "signing_key": "instance_b", "prior": {}, "source": source_of(plain, chain_text(1)), "expect": {"chain": {"links": [plain]}}})
+    eight = build_chain(8)
+    nine = make_hop(9, element_hash(eight["links"][7]), to=None)
+    extend_cases.append({"name": "a_ninth_link", "description": "a chain at the bound is not extended", "signing_key": "instance_j", "prior": {"chain": eight}, "source": source_of(nine, chain_text(9)), "expect": {"error": "chain_too_long"}})
+    extend_cases.append({"name": "a_chain_that_would_pass_24_kib", "description": "a chain whose root words leave no room for another link is not extended", "signing_key": "instance_c", "prior": {"chain": with_words(lo)}, "source": source_of(make_hop(2, "AAAAAAAAAAAAAAAAAAAAAA", to=None), chain_text(2)), "expect": {"error": "chain_too_long"}})
+    bad_shape = {"links": []}
+    extend_cases.append({"name": "a_prior_chain_with_no_links", "description": "a chain that is not well formed is not extended", "signing_key": "instance_b", "prior": {"chain": bad_shape}, "source": source_of(first, chain_text(1)), "expect": {"error": "chain_invalid"}})
+    extend_cases.append({"name": "an_empty_name", "description": "a source with an empty name is refused", "signing_key": "instance_b", "prior": {"quote": root_q}, "source": dict(source_of(first, chain_text(1)), agent=""), "expect": {"error": "bad_field"}})
+    extend_cases.append({"name": "an_unknown_trust_value", "description": "a trust value outside the nine is refused", "signing_key": "instance_b", "prior": {"quote": root_q}, "source": dict(source_of(first, chain_text(1)), seen="trusted"), "expect": {"error": "bad_field"}})
+    withhold_cases = [{"name": "withhold_the_root", "chain": two, "expect": {"root": {"withheld": True, "quote_sha256": element_hash(two["root"])}, "links": two["links"]}}, {"name": "nothing_to_withhold", "chain": nolink, "expect": None}]
+
+    keys = dict(KEYS)
+    for i, seed in enumerate(CHAIN_SEEDS):
+        k = chain_key(i)
+        keys["instance_" + CHAIN_LETTERS[i]] = {"seed_byte": seed, "public_key_b64url": b64url(public_bytes(k)), "key_id": key_id(k), "instance_id": instance_id(k)}
+    return {
+        "description": "The provenance chain (2.2). `cases`: a receiver (its clock `now`, the `skew_secs` of part 1, the instance ids it `known_instances` ties to someone it trusts, and `root_key`, the key of the instance that signed the root only if the receiver ties it to the person, else null) and an envelope (only the members a chain check reads: `id`, `from` with the instance id, `to`, and `chain`, `action` and `quote` where the envelope has them). The immediate sender's instance is always known, whatever `known_instances` says. `expect`: `chain_error` (chain_too_long or chain_invalid, the chain was not checked), `status` (null when there is no chain or it was not checked), `path` (the marker's path text), `root_status` (the root quote's status; null when the chain is broken or has no root quote), `words` (the root's words, to be shown; null when the chain is broken or has no root quote), `refusal` (what the receiver answers: null, or the code). `path_cases`: the path text. `sign_cases` and `extend_cases`: what a sender's machine makes from its record of the message it acts on (`prior` is the chain or quote that message carried; the `text` is that message's text, of which the link carries a digest); an `error` is a refusal to extend. `withhold_cases`: the withheld form (null when there is no root quote).",
+        "keys": keys,
+        "link_domain": LINK_DOMAIN,
+        "cases": cases,
+        "path_cases": path_cases,
+        "sign_cases": sign_cases,
+        "extend_cases": extend_cases,
+        "withhold_cases": withhold_cases,
+    }
+
+
 if __name__ == "__main__":
     write("canonical.json", canonical_cases())
     write("envelope.json", envelope_documents())
@@ -1529,4 +2006,5 @@ if __name__ == "__main__":
     write("service.json", service_document())
     write("reliable.json", reliable_document())
     write("ordering.json", ordering_document())
+    write("chain.json", chain_document())
     print("wrote", sorted(p.name for p in OUT.glob("*.json")))

@@ -16,7 +16,7 @@ use crate::keys;
 use crate::{domain_bytes, ENVELOPE_VERSION, MAX_EXPIRY_SECS, MAX_WIRE_BYTES, SIGN_DOMAIN};
 
 /// Fields this implementation understands: a name in `crit` that is not one of these is refused.
-pub const KNOWN_FIELDS: [&str; 22] = [
+pub const KNOWN_FIELDS: [&str; 24] = [
     "v",
     "id",
     "from",
@@ -38,6 +38,8 @@ pub const KNOWN_FIELDS: [&str; 22] = [
     "quote",
     "attempt",
     "seq",
+    "chain",
+    "action",
     "crit",
 ];
 
@@ -251,6 +253,13 @@ pub struct Envelope {
     /// The message's number in its conversation (2.1, section 5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seq: Option<u64>,
+    /// A provenance chain (2.2, section 3), kept as received: it is checked on its own ([`crate::chain::check`]) and a bad one
+    /// does not refuse the message unless it declares an `action`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<Value>,
+    /// A sensitive action the message asks for (2.2, section 6.1): one of [`crate::chain::Action`]'s codes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crit: Option<Vec<String>>,
 }
@@ -290,6 +299,8 @@ impl Envelope {
             quote: None,
             attempt: None,
             seq: None,
+            chain: None,
+            action: None,
             crit: None,
         }
     }
@@ -405,6 +416,13 @@ impl Envelope {
             || self
                 .seq
                 .is_some_and(|n| n == 0 || n > canonical::MAX_SAFE_INTEGER)
+        {
+            return Err(bad);
+        }
+        if self
+            .action
+            .as_deref()
+            .is_some_and(|a| crate::chain::Action::from_code(a).is_none())
         {
             return Err(bad);
         }
