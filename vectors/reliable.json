@@ -1,0 +1,2896 @@
+{
+  "description": "Reliable delivery (2.1 section 4). `schedule`: the delay after n attempts. `entries`: a sender's outbox entry at a time, with when the next attempt is due and what the sending agent is shown. `receipts`: a receipt a sender receives for a message sent three times (`attempt_hashes`), checked under the receiving instance's key; `expect` is the attempt it names and what it does to the entry (`accepted`, `delivered`, `delivered_probably`, `expired`, `refused:<code>`, `retry`). `receiver`: copies of one message arriving at a receiver that advertises `resend`, in order. A `copy` step is an unsigned envelope with its `env` (the hash a receipt names) and `digest` (the canonical envelope without `created` and `attempt`, hashed); `first_state` is what the receiver does with the first copy it takes (`delivered`, or `accepted` when it holds it); `expect` is `first` (no record: take it), `silent`, or the receipt answered. An `event` is `delivered` (a held message was injected) or `restart` (the receiver restarts with its records and says what it owes). `records_after` is each record's state, answers given and `kept_until` (its `expires` plus `window_secs`). Where `store_full` is true the dedup store has no room for a new record; `full_after_steps` makes it full once that many steps are done.",
+  "keys": {
+    "agent": {
+      "seed_byte": 1,
+      "public_key_b64url": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4"
+    },
+    "other_agent": {
+      "seed_byte": 2,
+      "public_key_b64url": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+      "key_id": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc"
+    },
+    "sender_instance": {
+      "seed_byte": 3,
+      "public_key_b64url": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+      "key_id": "ti6Gf6LzOv5i1daxZC4WIdVDMHhGsqV7iX5xCRm3Zwk",
+      "instance_id": "wyxim75c6m5p4ywv22ywilqwee"
+    },
+    "receiver_instance": {
+      "seed_byte": 4,
+      "public_key_b64url": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+      "key_id": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+      "instance_id": "yw4ub3j7mxbzdfs55auv7rosl4"
+    }
+  },
+  "window_secs": 2100,
+  "max_answers": 24,
+  "schedule": [
+    {
+      "name": "after_attempt_1",
+      "attempts_made": 1,
+      "jitter_per_mille": 0,
+      "expect": 5
+    },
+    {
+      "name": "after_attempt_2",
+      "attempts_made": 2,
+      "jitter_per_mille": 0,
+      "expect": 15
+    },
+    {
+      "name": "after_attempt_3",
+      "attempts_made": 3,
+      "jitter_per_mille": 0,
+      "expect": 60
+    },
+    {
+      "name": "after_attempt_4",
+      "attempts_made": 4,
+      "jitter_per_mille": 0,
+      "expect": 300
+    },
+    {
+      "name": "after_attempt_5",
+      "attempts_made": 5,
+      "jitter_per_mille": 0,
+      "expect": 900
+    },
+    {
+      "name": "after_attempt_6",
+      "attempts_made": 6,
+      "jitter_per_mille": 0,
+      "expect": 1800
+    },
+    {
+      "name": "after_attempt_7",
+      "attempts_made": 7,
+      "jitter_per_mille": 0,
+      "expect": 1800
+    },
+    {
+      "name": "after_attempt_8",
+      "attempts_made": 8,
+      "jitter_per_mille": 0,
+      "expect": 1800
+    },
+    {
+      "name": "jitter_0_on_15",
+      "attempts_made": 2,
+      "jitter_per_mille": 0,
+      "expect": 15
+    },
+    {
+      "name": "jitter_100_on_15",
+      "attempts_made": 2,
+      "jitter_per_mille": 100,
+      "expect": 16
+    },
+    {
+      "name": "jitter_200_on_15",
+      "attempts_made": 2,
+      "jitter_per_mille": 200,
+      "expect": 18
+    },
+    {
+      "name": "jitter_1000_on_15",
+      "attempts_made": 2,
+      "jitter_per_mille": 1000,
+      "expect": 18
+    },
+    {
+      "name": "jitter_-50_on_15",
+      "attempts_made": 2,
+      "jitter_per_mille": -50,
+      "expect": 15
+    },
+    {
+      "name": "jitter_200_on_5",
+      "attempts_made": 1,
+      "jitter_per_mille": 200,
+      "expect": 6
+    },
+    {
+      "name": "jitter_200_on_1800",
+      "attempts_made": 9,
+      "jitter_per_mille": 200,
+      "expect": 2160
+    }
+  ],
+  "entries": [
+    {
+      "name": "first_attempt_made",
+      "description": "one attempt made: `sent`, the next at the first delay",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790000001,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": 1790000005,
+        "phase": "sent"
+      }
+    },
+    {
+      "name": "second_attempt_made",
+      "description": "two attempts made: `resending`, the next after the second delay",
+      "entry": {
+        "attempts": 2,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790000002,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": 1790000015,
+        "phase": "resending",
+        "attempts": 2
+      }
+    },
+    {
+      "name": "third_attempt_with_chance",
+      "description": "the third delay lengthened by 20 per cent",
+      "entry": {
+        "attempts": 3,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790000002,
+      "jitter_per_mille": 200,
+      "expect": {
+        "next_attempt_at": 1790000072,
+        "phase": "resending",
+        "attempts": 3
+      }
+    },
+    {
+      "name": "hop_life_longer_than_the_delay",
+      "description": "the hop the last attempt took keeps a message for 30 minutes: no second copy in its queue before that",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 1800,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790000100,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": 1790001800,
+        "phase": "sent"
+      }
+    },
+    {
+      "name": "hop_life_shorter_than_the_delay",
+      "description": "a hop life under the delay changes nothing",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 3,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790000100,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": 1790000005,
+        "phase": "sent"
+      }
+    },
+    {
+      "name": "accepted_ends_resending",
+      "description": "the receiver took responsibility: nothing more is sent",
+      "entry": {
+        "attempts": 2,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": true,
+        "terminal": false
+      },
+      "now": 1790000100,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "accepted"
+      }
+    },
+    {
+      "name": "accepted_and_expires_comes",
+      "description": "accepted and no terminal receipt by `expires`: the sender ends it as expired",
+      "entry": {
+        "attempts": 2,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": true,
+        "terminal": false
+      },
+      "now": 1790086400,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "expired"
+      }
+    },
+    {
+      "name": "terminal_receipt",
+      "description": "a terminal receipt ended it",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": true
+      },
+      "now": 1790000100,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "done"
+      }
+    },
+    {
+      "name": "the_24th_attempt_made",
+      "description": "no 25th attempt; it waits one delay for an answer",
+      "entry": {
+        "attempts": 24,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790001799,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "sent"
+      }
+    },
+    {
+      "name": "gave_up_after_24",
+      "description": "24 attempts and no answer for the last delay",
+      "entry": {
+        "attempts": 24,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790001800,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "gave up"
+      }
+    },
+    {
+      "name": "seconds_left_is_not_resent",
+      "description": "`expires` is closer than the next attempt plus the shortest time a delivery could take",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790000008,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790000001,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "sent"
+      }
+    },
+    {
+      "name": "gave_up_at_expires",
+      "description": "no attempt possible and `expires` has come",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 24,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790000008,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790000008,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "gave up"
+      }
+    },
+    {
+      "name": "a_peer_that_takes_no_copies",
+      "description": "a peer that does not advertise `resend` is sent once: `sent` until `expires`",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 1,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790050000,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "sent"
+      }
+    },
+    {
+      "name": "a_peer_that_takes_no_copies_expires",
+      "description": "and `gave up` at `expires`",
+      "entry": {
+        "attempts": 1,
+        "max_attempts": 1,
+        "last_at": 1790000000,
+        "hop_life_secs": 0,
+        "expires": 1790086400,
+        "accepted": false,
+        "terminal": false
+      },
+      "now": 1790086400,
+      "jitter_per_mille": 0,
+      "expect": {
+        "next_attempt_at": null,
+        "phase": "gave up"
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "name": "names_the_first_attempt",
+      "description": "a `delivered` receipt for the first attempt",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "2KvlTS6aYlnW_U5KtpCWyhVQkx9EPZvZYIaDfKaCBnfeoo63x9dQZDjMOP0iTSDdnJBCXOCsCY7jgmThkwF2DQ"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 1,
+        "effect": "delivered"
+      }
+    },
+    {
+      "name": "names_the_third_attempt",
+      "description": "a `delivered` receipt for the third attempt",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "qz0GrjozQ2YXBYvEbWsAFkhNuQPMAcHhuau4MzAbJJfPu0s_rVpkMw2xNAM_lVHVlHayIAP3E3nsAYTKExO0BA"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 3,
+        "effect": "delivered"
+      }
+    },
+    {
+      "name": "names_a_hash_never_sent",
+      "description": "a receipt for a hash the sender did not send is dropped",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "isayixO7SiIy9Shktc9qPSWQwTk9yJSgnfJ1T_0_DIrE-jufju4AGtOAsK0TUCIxlKF-dMeeq-RG5H4uq8umCg"
+        }
+      },
+      "expect": {
+        "error": "wrong_message"
+      }
+    },
+    {
+      "name": "answers_another_message",
+      "description": "a receipt for the right hash under another id is dropped",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0002",
+          "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "qlzVLIYiCD8HYYngPmpct_pGuG10me3Ez2m8kqsoIfNXUBApWrl2uJIlRDGPuB7F9zO20qwZ19S8TZEDhvgUBA"
+        }
+      },
+      "expect": {
+        "error": "wrong_message"
+      }
+    },
+    {
+      "name": "signed_by_another_instance",
+      "description": "checked under another instance's key",
+      "verifying_key": "sender_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+          "state": "delivered",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "sXL4P9Krt3Eo21_crosJOv_xO77fZXHLAEpCiTTYcbLHhGDJYH4kKlcIzxUezqECkcXyBUhEA_GQ6bJ8afYsBw"
+        }
+      },
+      "expect": {
+        "error": "signature_invalid"
+      }
+    },
+    {
+      "name": "accepted_for_the_second",
+      "description": "`accepted` ends the resending",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+          "state": "accepted",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "eComJTMm-dgexHAKEWdXy5xqT79sh1nFI0bbv66ead8o26f97I26Rs3Kaa_DLwToLQSFIvn53gsrQujVsFE-Bg"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 2,
+        "effect": "accepted"
+      }
+    },
+    {
+      "name": "expired_by_the_receiver",
+      "description": "`expired` is terminal",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+          "state": "expired",
+          "reason": null,
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "EbHN434Z0HiRCS1WV96ZWA7oRfuhsOTYZjxJMyVEdu8ecM72FQl58vBVMADp8KtAOhkDjGhE-fcGMjDKrzYNCQ"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 2,
+        "effect": "expired"
+      }
+    },
+    {
+      "name": "refused_not_permitted",
+      "description": "a refusal ends the entry",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+          "state": "refused",
+          "reason": "not_permitted",
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "Upzx-qkut7hBmWrXhrjbEID6FnWtHT1yurAo5cI1GIihN_Af7j5qbcHajywcHjvZJdeElRlwqkaJz-rkMbPvDw"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 1,
+        "effect": "refused:not_permitted"
+      }
+    },
+    {
+      "name": "busy_keeps_the_entry",
+      "description": "`busy` is the receiver's state and not a verdict: the entry stays and the schedule goes on",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+          "state": "refused",
+          "reason": "busy",
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "uArH88KLHKVwJeefbzGBXxAR_Pz5iZIvKovHY7L3jLg54wfSQCxKzDyLKkJ1nKq-qS4aJBDnNhLTt26sm3kzAQ"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 1,
+        "effect": "retry"
+      }
+    },
+    {
+      "name": "replayed_for_the_first_attempt",
+      "description": "`replayed` for the first attempt is a plain refusal",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": false,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+          "state": "refused",
+          "reason": "replayed",
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "38rRwd4sz7mCD7KP7HHhcEOLaevdiANUP4jAli6Qbek7s_uaDuWkYDSwBF6d99EzStSjPh9SuCyiEcd5MTxRBg"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 1,
+        "effect": "refused:replayed"
+      }
+    },
+    {
+      "name": "replayed_for_a_later_attempt_by_a_2_0_peer",
+      "description": "a peer that does not take copies says `replayed` to attempt 2: an earlier copy was taken",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": false,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+          "state": "refused",
+          "reason": "replayed",
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "1GpMMTA0jEWtd8GBu-eDgMmQOLIf6iDYq8BrmH5un2KMOiL2OcGul4GJ3_EOVTf0_jCHJLu0B437YDt3mDgRCA"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 2,
+        "effect": "delivered_probably"
+      }
+    },
+    {
+      "name": "replayed_for_a_later_attempt_by_a_2_1_peer",
+      "description": "a peer that takes copies says `replayed` only for a different message: a plain refusal",
+      "verifying_key": "receiver_instance",
+      "sent_id": "msg-rel-0001",
+      "attempt_hashes": [
+        "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+        "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+        "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ"
+      ],
+      "peer_resend": true,
+      "wire": {
+        "receipt": {
+          "v": 2,
+          "msg": "msg-rel-0001",
+          "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+          "state": "refused",
+          "reason": "replayed",
+          "at": 1790000005,
+          "by": "yw4ub3j7mxbzdfs55auv7rosl4"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+          "sig": "1GpMMTA0jEWtd8GBu-eDgMmQOLIf6iDYq8BrmH5un2KMOiL2OcGul4GJ3_EOVTf0_jCHJLu0B437YDt3mDgRCA"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "attempt": 2,
+        "effect": "refused:replayed"
+      }
+    }
+  ],
+  "receiver": [
+    {
+      "name": "lost_copy",
+      "description": "attempt 1 never arrives; attempt 2 is a first copy: taken and delivered once",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000005,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 1,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "lost_receipt",
+      "description": "attempt 1 is delivered and its receipt is lost; attempt 2 is answered `delivered` for its own hash and not delivered again",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000040,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 2,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "the_same_attempt_twice",
+      "description": "two copies of one attempt together: one delivery, and the second copy of an attempt already answered gets nothing",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "silent"
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 1,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "held_then_resent",
+      "description": "attempt 1 is held for an agent that is not running; attempt 2 is answered `accepted`, not held again; once delivered, attempt 3 is answered `delivered`",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "accepted"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000040,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "accepted",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000050,
+          "event": "delivered",
+          "id": "msg-rel-0001"
+        },
+        {
+          "at": 1790000070,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000060,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 3
+            },
+            "env": "m6bLH6kLkWe19N2DTk7I82E4niBidd0hHhSUHgA4EzQ",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 3,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "not_a_copy",
+      "description": "the same id with any field other than `created` and `attempt` different is a different message: `replayed`, and nothing new is recorded",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000040,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "carol"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "DTSrOtxNNueJwcqUL9cm-V6vV-m1EtkvLMfv2j_vCXw",
+            "digest": "p5BIu366AklJjtdb-lWIiv8qfmGK5p1XNZp8P47vWuY",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "replayed"
+            }
+          }
+        },
+        {
+          "at": 1790000041,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086460,
+              "attempt": 2
+            },
+            "env": "2lDy9t_zHR04qMpGOsudi-y41rFNuwdhEscQPIKNLCI",
+            "digest": "x73mskBnPTUBy47HB79U_MNF52pqcHPIgViJAjAEYU4",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "replayed"
+            }
+          }
+        },
+        {
+          "at": 1790000042,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "a different request"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "u3WoVIFwkiR6jiEh3Qk5HYlWwi24hDQMq5AcutpE10A",
+            "digest": "3x35d76LZYylLX0ZDY9xkWFb9oy_-yAidA4weDN18JQ",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "replayed"
+            }
+          }
+        },
+        {
+          "at": 1790000043,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "seq": 5,
+              "attempt": 2
+            },
+            "env": "77RXMdJ_wFpihvsgcxMQBcEMj9XVMGm00mlcUqLSwJw",
+            "digest": "eb3VO113hWuWRPmwCOKqxx2T6oh4WK4y0Zz8_pNlUvQ",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "replayed"
+            }
+          }
+        },
+        {
+          "at": 1790000044,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "mallory",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "DT1N6FPS_WCuwZHdA3cjIGNG4hn66rpReWofURHlcOE",
+            "digest": "chpVOBxC-LuyOM-mWMfNQWZpKZVvjsEMRXMyvzZ9j0U",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "replayed"
+            }
+          }
+        },
+        {
+          "at": 1790000045,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "info",
+              "reply": "none",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "QCkhKy4TS6ANCGMZohphrVc_RIxZHyIR8SdY-M_VtwU",
+            "digest": "9oD0KyEF8IXxsq2AYK5QXY_m8sg2hKfPuemjKAd8sEQ",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "replayed"
+            }
+          }
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 1,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "after_expires",
+      "description": "a copy at or after `expires` is `expired` whatever the record says; the record is kept one window longer and then is gone (a copy then is a first copy for this function; the checks of part 1 refuse it as expired before it gets here)",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790086399,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790086399,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "AlGbof0UJIQf4K-y1C0CKrK7U9k5OIC087G2ZML5g_c",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790086400,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790086400,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 3
+            },
+            "env": "QAd0xVKWTSyGgGo4kH55g0XoQouwbpfrCjMeiY49XIs",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "expired"
+            }
+          }
+        },
+        {
+          "at": 1790088500,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790088500,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 4
+            },
+            "env": "xAvxADjyvwwgn13g9NO65OpT9axhMH0m2fmQp6mKgsw",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "expired"
+            }
+          }
+        },
+        {
+          "at": 1790088501,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790088501,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 5
+            },
+            "env": "cGbRSOj-G9WeuC-UT5_NTGY4Ms69-VvxSCYo0bLYRaQ",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 1,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "accepted_and_owed",
+      "description": "three messages were taken (two held, one delivered); the receiver restarts after the second one's `expires`: it delivers the first (once, now), ends the second as expired, owes nothing for the third; a copy of the first is then answered `delivered`",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-owed-001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790007200
+            },
+            "env": "_npEe7DYcjojzPCgJoob3epzMQDUAJJAZyMijIyzTuE",
+            "digest": "rDmb6z3jIaPgR8QohwDYwQj8YUQ_t7DzrnJ0D2aLsKY",
+            "first_state": "accepted"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-owed-002",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790000600
+            },
+            "env": "97ZrVoIihp1-LeWZC4XQGXVmaLPxpyfdEKK9Xxdxewo",
+            "digest": "3zQnCs7_7LU45VI1F-DNWfI4TViEAawVkZvS_rxPIXQ",
+            "first_state": "accepted"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-owed-003",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790007200
+            },
+            "env": "4E7RhkLORW5t9PJNqdJ9uQMk4jWkWkreevx2oocGR_4",
+            "digest": "IGQy-OGqvmnvU2_K9Lnl1S18vIRc_atcQoHcobH4-xY",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000900,
+          "event": "restart",
+          "owed": [
+            {
+              "id": "msg-owed-001",
+              "action": "deliver"
+            },
+            {
+              "id": "msg-owed-002",
+              "action": "expire"
+            }
+          ]
+        },
+        {
+          "at": 1790000910,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-owed-001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790007200,
+              "attempt": 2
+            },
+            "env": "oltwYNypK7ePwPSBVKqgMQn2VEEfTrToPDn-Qg0srJ0",
+            "digest": "rDmb6z3jIaPgR8QohwDYwQj8YUQ_t7DzrnJ0D2aLsKY",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        }
+      ],
+      "records_after": {
+        "msg-owed-001": {
+          "state": "delivered",
+          "answers": 2,
+          "kept_until": 1790009300
+        },
+        "msg-owed-002": {
+          "state": "expired",
+          "answers": 1,
+          "kept_until": 1790002700
+        },
+        "msg-owed-003": {
+          "state": "delivered",
+          "answers": 1,
+          "kept_until": 1790009300
+        }
+      }
+    },
+    {
+      "name": "at_most_24_answers",
+      "description": "a message is answered 24 times, the first copy included; the 25th copy gets nothing",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000002,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000102,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "r-X5IHh0uCe83_mbJqtrYiUMIYbT9Ln3PPyUY6gHj8w",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000003,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000103,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 3
+            },
+            "env": "LpW8xBvbm5gUQk5IxoNroWU0Wj67DbXVFEeajgMiZYg",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000004,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000104,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 4
+            },
+            "env": "w--FoOE48S39dyeXRE-hkXEnOEVgyRKX3vL2FU-FRHw",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000005,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000105,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 5
+            },
+            "env": "Hd49_hSC0yuHwfvuV8-7oW6p3GycCatVnQ6YdFAQ1iI",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000006,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000106,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 6
+            },
+            "env": "4EH0a4iwkHqKUHI7EeBV3fUBHED5ntGq5J5vEpnwobk",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000007,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000107,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 7
+            },
+            "env": "LeJg-J7zGVIx-4HI0IL50NiEhECav_5Ov1fsZR0lCcs",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000008,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000108,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 8
+            },
+            "env": "aXzOFh2Dkmser7I-H47RkOk8Rx839cPGPSXT2FxDWAI",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000009,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000109,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 9
+            },
+            "env": "TkON1W0EmA_zLTwo5-61feZvXjZRnCcSPtRfcgvFYwo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000010,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000110,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 10
+            },
+            "env": "j3JAZTio92ta3QDfX6GWrMZsFS4c1eYyOA4WgIb2l-c",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000011,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000111,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 11
+            },
+            "env": "88hBsK2Gh3rSb0jQQFfGOTn3gtQGu2F-JSxQueEIzBk",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000012,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000112,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 12
+            },
+            "env": "ABzcLTOt5PzL4Oin3_Mk5SQzYprc8_pKWAGb6dzib1A",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000013,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000113,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 13
+            },
+            "env": "rx3F38ARK1zanxzfXC1YRKYZp_qhxDNiIHfaV0y-fMM",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000014,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000114,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 14
+            },
+            "env": "Pf4dSQmWCpErCrynxbJasXp-N2FxUcNYC1kUhVT1r-U",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000015,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000115,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 15
+            },
+            "env": "Elfu0_SSlLlXMLxnfsSPALuqD9tY944xfyo-oAGppN8",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000016,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000116,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 16
+            },
+            "env": "OgVFLIR7N57iv8KJGAKmJmMAi5lnTOW4XKjsCQVOuW4",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000017,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000117,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 17
+            },
+            "env": "sYrQMo0iovQelzx252sMwjw33SmGqPdCSA5xZpmyPqY",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000018,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000118,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 18
+            },
+            "env": "a37OdVxoYyU7N5IOBnWvbn722L1RatSUDr0oGaWmv9M",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000019,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000119,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 19
+            },
+            "env": "g9LJSWhiIm7JbPY3kIBQ-ktqDgaKSF2WwSAd4mWP7OE",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000020,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000120,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 20
+            },
+            "env": "CkN9ZAAp1vakyBgOog3K15UR3cXPUTNtowlzFbI7Qy8",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000021,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000121,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 21
+            },
+            "env": "xBrdeH8Q8VffubZJQmFxnHU4uRRjl82VS8bvUiERekg",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000022,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000122,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 22
+            },
+            "env": "kV74hsOmoP1joVmIwp1FIMwJ8ra-Adk0UpdGv7p2-f0",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000023,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000123,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 23
+            },
+            "env": "f_vQKrZh_e2JWnRITkLScBzYJTPHb91AIu98FnNBvj8",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000024,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000124,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 24
+            },
+            "env": "95oBB55BQqSlaqv_PxGiRqsKP_hRe131v-A6_ngMJKQ",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        },
+        {
+          "at": 1790000025,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000125,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 25
+            },
+            "env": "kO2XLVPodWPCC6FomdTCH90wYxbkQ65m0W9VHGyZr9M",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": "silent"
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 24,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "a_full_store_says_busy",
+      "description": "the dedup store has no room for a new id: `refused` with `busy`, nothing recorded",
+      "store_full": true,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "refused",
+              "reason": "busy"
+            }
+          }
+        }
+      ],
+      "records_after": {}
+    },
+    {
+      "name": "a_full_store_still_answers_a_recorded_message",
+      "description": "a store that fills up never forgets a record: a copy of a recorded message is answered as usual",
+      "store_full": false,
+      "full_after_steps": 1,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "3t6vzfKy3e082H7YqJjoxuYm1PDyf8bqTf3fKaqowJo",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "accepted"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000040,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "text": "please review the draft"
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "E1Pjd9Gn-iHxDk0Az8P6sJUF3sj8UgCirdKl2LvPC3E",
+            "digest": "ikmfDEhgnGjfsJwawgXUhumJiyK2rTtU_75_pKD94q8",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "accepted",
+              "reason": null
+            }
+          }
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "accepted",
+          "answers": 2,
+          "kept_until": 1790088500
+        }
+      }
+    },
+    {
+      "name": "a_sealed_message_resent",
+      "description": "the same ciphertext in a new envelope is a copy: one delivery, the copy answered",
+      "store_full": false,
+      "full_after_steps": null,
+      "steps": [
+        {
+          "at": 1790000000,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob",
+                "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+              },
+              "created": 1790000000,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "sealed": {
+                  "alg": "hpke-x25519-chacha20poly1305",
+                  "to": "yw4ub3j7mxbzdfs55auv7rosl4",
+                  "enc": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+                  "ct": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJ"
+                }
+              },
+              "receipt": true,
+              "expires": 1790086400
+            },
+            "env": "tc0xMGsFGSA1Cpbv08LBNH6xcgnL8cxbMP6OyR9T4c4",
+            "digest": "vdPJwl0cOs94c_wNLLRgYt8LY0X6ZN8IHpSRBvgQGIA",
+            "first_state": "delivered"
+          },
+          "expect": "first"
+        },
+        {
+          "at": 1790000040,
+          "copy": {
+            "envelope": {
+              "v": 2,
+              "id": "msg-rel-0001",
+              "from": {
+                "agent": "alice",
+                "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+                "instance": "wyxim75c6m5p4ywv22ywilqwee"
+              },
+              "to": {
+                "agent": "bob",
+                "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+              },
+              "created": 1790000030,
+              "kind": "work",
+              "reply": "optional",
+              "priority": "normal",
+              "tier": "info",
+              "body": {
+                "sealed": {
+                  "alg": "hpke-x25519-chacha20poly1305",
+                  "to": "yw4ub3j7mxbzdfs55auv7rosl4",
+                  "enc": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+                  "ct": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJ"
+                }
+              },
+              "receipt": true,
+              "expires": 1790086400,
+              "attempt": 2
+            },
+            "env": "i2Udg2S5QAAmK1e8nD4V72evPK4N3s8jnPFshrAbCKw",
+            "digest": "vdPJwl0cOs94c_wNLLRgYt8LY0X6ZN8IHpSRBvgQGIA",
+            "first_state": "delivered"
+          },
+          "expect": {
+            "receipt": {
+              "state": "delivered",
+              "reason": null
+            }
+          }
+        }
+      ],
+      "records_after": {
+        "msg-rel-0001": {
+          "state": "delivered",
+          "answers": 2,
+          "kept_until": 1790088500
+        }
+      }
+    }
+  ]
+}

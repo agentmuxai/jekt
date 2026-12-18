@@ -54,7 +54,7 @@ func HashOf(signed []byte) string {
 	return B64(h[:])
 }
 
-var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "service", "body", "files", "quote", "crit"}
+var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "service", "body", "files", "quote", "attempt", "seq", "crit"}
 
 // Tiers are the values `tier` may take. The specification says only that a receiver
 // takes `sensitive` from the sender; the rest are v1's.
@@ -70,7 +70,7 @@ var (
 var RefusalCodes = map[string]bool{
 	"malformed": true, "unsupported_version": true, "signature_invalid": true, "not_certified": true,
 	"unsupported_critical": true, "too_old": true, "expired": true, "replayed": true,
-	"unknown_recipient": true, "not_permitted": true, "unsupported_body": true,
+	"unknown_recipient": true, "not_permitted": true, "unsupported_body": true, "busy": true,
 }
 
 func asObject(v Value) (*Object, bool) {
@@ -329,7 +329,7 @@ func checkShape(env *Object) error {
 	if _, ok := integer(env, "created"); !ok {
 		return fail("malformed")
 	}
-	for _, name := range []string{"expires", "reply_by"} {
+	for _, name := range []string{"expires", "reply_by", "attempt", "seq"} {
 		if x, has := env.M[name]; has {
 			if _, ok := x.(int64); !ok {
 				return fail("malformed")
@@ -437,6 +437,13 @@ func checkValues(env *Object) error {
 		return fail("malformed")
 	}
 	if rb, has := integer(env, "reply_by"); has && (reply != "required" || rb <= created) {
+		return fail("malformed")
+	}
+	// The 2.1 fields: `attempt` is 2 to 64 (a resend), `seq` is 1 or more.
+	if a, has := integer(env, "attempt"); has && (a < 2 || a > 64) {
+		return fail("malformed")
+	}
+	if n, has := integer(env, "seq"); has && n < 1 {
 		return fail("malformed")
 	}
 	if task, has := str(env, "task"); has && (task == "" || utf8.RuneCountInString(task) > 64 || hasControl(task)) {

@@ -217,6 +217,12 @@ def envelope_documents():
         ),
     )
 
+    sign_case(
+        "resend_fields",
+        "the 2.1 fields: a resend (`attempt`) of the seventh message of a conversation (`seq`), with `seq` named in `crit`",
+        base_envelope(receipt=True, expires=NOW + 3600, attempt=2, seq=7, crit=["seq"]),
+    )
+
     verify_cases = []
 
     def verify_case(name, description, wire_value, expect, key="agent", now=NOW):
@@ -282,6 +288,18 @@ def envelope_documents():
     refused("reply_by_without_required", "reply_by with a reply that is not required", wire(base_envelope(reply_by=NOW + 60)), "malformed")
     accepted("reply_by_with_required", "reply_by with a required reply", wire(base_envelope(kind="question", reply="required", reply_by=NOW + 60)))
     refused("reply_by_not_later", "reply_by not later than created", wire(base_envelope(kind="question", reply="required", reply_by=NOW)), "malformed")
+    accepted("attempt_2", "a resend: `attempt` 2 (2.1, section 3)", wire(base_envelope(attempt=2)))
+    accepted("attempt_64", "`attempt` at its largest", wire(base_envelope(attempt=64)))
+    refused("attempt_1", "`attempt` is 2 or more on a resend and left out on the first attempt", wire(base_envelope(attempt=1)), "malformed")
+    refused("attempt_65", "`attempt` above 64", wire(base_envelope(attempt=65)), "malformed")
+    refused("attempt_not_an_integer", "`attempt` as a string", wire(base_envelope(attempt="2")), "malformed")
+    refused("attempt_negative", "`attempt` below zero", wire(base_envelope(attempt=-2)), "malformed")
+    accepted("seq_1", "`seq` at its smallest", wire(base_envelope(seq=1)))
+    accepted("seq_largest", "`seq` at 2^53 - 1", wire(base_envelope(seq=MAX_SAFE)))
+    refused("seq_0", "`seq` starts at 1", wire(base_envelope(seq=0)), "malformed")
+    refused("seq_not_an_integer", "`seq` as a string", wire(base_envelope(seq="7")), "malformed")
+    accepted("crit_seq", "a message that names `seq` in `crit`: this build understands it", wire(base_envelope(seq=3, crit=["seq"])))
+    accepted("crit_attempt", "`attempt` named in `crit`", wire(base_envelope(attempt=2, crit=["attempt"])))
     refused("short_id", "an id shorter than eight characters", wire(base_envelope(id="short")), "malformed")
     refused("id_with_space", "an id with a character outside the set", wire(base_envelope(id="msg 0000001")), "malformed")
     refused("task_too_long", "a task longer than 64 characters", wire(base_envelope(task="t" * 65)), "malformed")
@@ -1235,6 +1253,268 @@ def service_document():
     }
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# reliable.json (2.1, section 4) and ordering.json (2.1, section 5)
+
+REL_ID = "msg-rel-0001"
+REL_EXPIRES = NOW + 86400
+WINDOW = 2100
+
+
+def digest_of(envelope) -> str:
+    rest = {k: v for k, v in envelope.items() if k not in ("created", "attempt")}
+    return b64url(hashlib.sha256(canon(rest).encode()).digest())
+
+
+def attempt_envelope(n, created=None, msg_id=REL_ID, **changes):
+    """Attempt `n` of a message: the same fields, a new `created`, `attempt` from the second."""
+    env = base_envelope(id=msg_id, receipt=True, expires=REL_EXPIRES, created=NOW + (n - 1) * 30 if created is None else created)
+    env.update(changes)
+    if n > 1:
+        env["attempt"] = n
+    return env
+
+
+def schedule_cases():
+    delays = [5, 15, 60, 300, 900, 1800]
+    cases = []
+    for n in range(1, 9):
+        cases.append({"name": f"after_attempt_{n}", "attempts_made": n, "jitter_per_mille": 0, "expect": delays[min(n - 1, 5)]})
+    for j in (0, 100, 200, 1000, -50):
+        used = max(0, min(j, 200))
+        cases.append({"name": f"jitter_{j}_on_15", "attempts_made": 2, "jitter_per_mille": j, "expect": 15 + 15 * used // 1000})
+    cases.append({"name": "jitter_200_on_5", "attempts_made": 1, "jitter_per_mille": 200, "expect": 6})
+    cases.append({"name": "jitter_200_on_1800", "attempts_made": 9, "jitter_per_mille": 200, "expect": 2160})
+    return cases
+
+
+def entry_cases():
+    entries = []
+
+    def case(name, description, now, expect, jitter=0, **fields):
+        entry = {"attempts": 1, "max_attempts": 24, "last_at": NOW, "hop_life_secs": 0, "expires": NOW + 86400, "accepted": False, "terminal": False}
+        entry.update(fields)
+        entries.append({"name": name, "description": description, "entry": entry, "now": now, "jitter_per_mille": jitter, "expect": expect})
+
+    case("first_attempt_made", "one attempt made: `sent`, the next at the first delay", NOW + 1, {"next_attempt_at": NOW + 5, "phase": "sent"})
+    case("second_attempt_made", "two attempts made: `resending`, the next after the second delay", NOW + 2, {"next_attempt_at": NOW + 15, "phase": "resending", "attempts": 2}, attempts=2)
+    case("third_attempt_with_chance", "the third delay lengthened by 20 per cent", NOW + 2, {"next_attempt_at": NOW + 72, "phase": "resending", "attempts": 3}, attempts=3, jitter=200)
+    case("hop_life_longer_than_the_delay", "the hop the last attempt took keeps a message for 30 minutes: no second copy in its queue before that", NOW + 100, {"next_attempt_at": NOW + 1800, "phase": "sent"}, hop_life_secs=1800)
+    case("hop_life_shorter_than_the_delay", "a hop life under the delay changes nothing", NOW + 100, {"next_attempt_at": NOW + 5, "phase": "sent"}, hop_life_secs=3)
+    case("accepted_ends_resending", "the receiver took responsibility: nothing more is sent", NOW + 100, {"next_attempt_at": None, "phase": "accepted"}, accepted=True, attempts=2)
+    case("accepted_and_expires_comes", "accepted and no terminal receipt by `expires`: the sender ends it as expired", NOW + 86400, {"next_attempt_at": None, "phase": "expired"}, accepted=True, attempts=2)
+    case("terminal_receipt", "a terminal receipt ended it", NOW + 100, {"next_attempt_at": None, "phase": "done"}, terminal=True)
+    case("the_24th_attempt_made", "no 25th attempt; it waits one delay for an answer", NOW + 1799, {"next_attempt_at": None, "phase": "sent"}, attempts=24)
+    case("gave_up_after_24", "24 attempts and no answer for the last delay", NOW + 1800, {"next_attempt_at": None, "phase": "gave up"}, attempts=24)
+    case("seconds_left_is_not_resent", "`expires` is closer than the next attempt plus the shortest time a delivery could take", NOW + 1, {"next_attempt_at": None, "phase": "sent"}, expires=NOW + 8)
+    case("gave_up_at_expires", "no attempt possible and `expires` has come", NOW + 8, {"next_attempt_at": None, "phase": "gave up"}, expires=NOW + 8)
+    case("a_peer_that_takes_no_copies", "a peer that does not advertise `resend` is sent once: `sent` until `expires`", NOW + 50000, {"next_attempt_at": None, "phase": "sent"}, max_attempts=1)
+    case("a_peer_that_takes_no_copies_expires", "and `gave up` at `expires`", NOW + 86400, {"next_attempt_at": None, "phase": "gave up"}, max_attempts=1)
+    return entries
+
+
+def receipt_cases():
+    """Receipts of a message sent three times."""
+    sent = [attempt_envelope(n) for n in (1, 2, 3)]
+    hashes = [envelope_hash(e) for e in sent]
+
+    def receipt_for(state, reason=None, env=None, msg=REL_ID, key=RECEIVER_INSTANCE, **changes):
+        r = {"v": 2, "msg": msg, "env": env or hashes[0], "state": state, "reason": reason, "at": NOW + 5, "by": instance_id(RECEIVER_INSTANCE)}
+        r.update(changes)
+        return {"receipt": r, "sig": {"alg": "ed25519", "key": key_id(key), "sig": sign_with(key, RECEIPT_DOMAIN, r)}}
+
+    cases = []
+
+    def case(name, description, wire_value, expect, key="receiver_instance", peer_resend=True):
+        cases.append({"name": name, "description": description, "verifying_key": key, "sent_id": REL_ID, "attempt_hashes": hashes, "peer_resend": peer_resend, "wire": wire_value, "expect": expect})
+
+    case("names_the_first_attempt", "a `delivered` receipt for the first attempt", receipt_for("delivered", env=hashes[0]), {"ok": True, "attempt": 1, "effect": "delivered"})
+    case("names_the_third_attempt", "a `delivered` receipt for the third attempt", receipt_for("delivered", env=hashes[2]), {"ok": True, "attempt": 3, "effect": "delivered"})
+    case("names_a_hash_never_sent", "a receipt for a hash the sender did not send is dropped", receipt_for("delivered", env=b64url(b"\x01" * 32)), {"error": "wrong_message"})
+    case("answers_another_message", "a receipt for the right hash under another id is dropped", receipt_for("delivered", env=hashes[1], msg="msg-rel-0002"), {"error": "wrong_message"})
+    case("signed_by_another_instance", "checked under another instance's key", receipt_for("delivered", env=hashes[1]), {"error": "signature_invalid"}, key="sender_instance")
+    case("accepted_for_the_second", "`accepted` ends the resending", receipt_for("accepted", env=hashes[1]), {"ok": True, "attempt": 2, "effect": "accepted"})
+    case("expired_by_the_receiver", "`expired` is terminal", receipt_for("expired", env=hashes[1]), {"ok": True, "attempt": 2, "effect": "expired"})
+    case("refused_not_permitted", "a refusal ends the entry", receipt_for("refused", "not_permitted", env=hashes[0]), {"ok": True, "attempt": 1, "effect": "refused:not_permitted"})
+    case("busy_keeps_the_entry", "`busy` is the receiver's state and not a verdict: the entry stays and the schedule goes on", receipt_for("refused", "busy", env=hashes[0]), {"ok": True, "attempt": 1, "effect": "retry"})
+    case("replayed_for_the_first_attempt", "`replayed` for the first attempt is a plain refusal", receipt_for("refused", "replayed", env=hashes[0]), {"ok": True, "attempt": 1, "effect": "refused:replayed"}, peer_resend=False)
+    case("replayed_for_a_later_attempt_by_a_2_0_peer", "a peer that does not take copies says `replayed` to attempt 2: an earlier copy was taken", receipt_for("refused", "replayed", env=hashes[1]), {"ok": True, "attempt": 2, "effect": "delivered_probably"}, peer_resend=False)
+    case("replayed_for_a_later_attempt_by_a_2_1_peer", "a peer that takes copies says `replayed` only for a different message: a plain refusal", receipt_for("refused", "replayed", env=hashes[1]), {"ok": True, "attempt": 2, "effect": "refused:replayed"}, peer_resend=True)
+    return hashes, cases
+
+
+def receiver_scenarios():
+    scenarios = []
+
+    def scenario(name, description, steps, records=None, store_full=False, full_after=None):
+        scenarios.append({"name": name, "description": description, "store_full": store_full, "full_after_steps": full_after, "steps": steps, "records_after": records or {}})
+
+    def copy_step(at, envelope, expect, first_state="delivered"):
+        return {"at": at, "copy": {"envelope": envelope, "env": envelope_hash(envelope), "digest": digest_of(envelope), "first_state": first_state}, "expect": expect}
+
+    def receipt(state, reason=None):
+        return {"receipt": {"state": state, "reason": reason}}
+
+    def rec(state, answers, expires=REL_EXPIRES):
+        return {"state": state, "answers": answers, "kept_until": expires + WINDOW}
+
+    FIRST, SILENT = "first", "silent"
+    a1, a2, a3 = (attempt_envelope(n) for n in (1, 2, 3))
+
+    scenario("lost_copy", "attempt 1 never arrives; attempt 2 is a first copy: taken and delivered once", [copy_step(NOW + 5, a2, FIRST)], {REL_ID: rec("delivered", 1)})
+    scenario("lost_receipt", "attempt 1 is delivered and its receipt is lost; attempt 2 is answered `delivered` for its own hash and not delivered again", [copy_step(NOW, a1, FIRST), copy_step(NOW + 40, a2, receipt("delivered"))], {REL_ID: rec("delivered", 2)})
+    scenario("the_same_attempt_twice", "two copies of one attempt together: one delivery, and the second copy of an attempt already answered gets nothing", [copy_step(NOW, a1, FIRST), copy_step(NOW, a1, SILENT)], {REL_ID: rec("delivered", 1)})
+    scenario(
+        "held_then_resent",
+        "attempt 1 is held for an agent that is not running; attempt 2 is answered `accepted`, not held again; once delivered, attempt 3 is answered `delivered`",
+        [
+            copy_step(NOW, a1, FIRST, first_state="accepted"),
+            copy_step(NOW + 40, a2, receipt("accepted")),
+            {"at": NOW + 50, "event": "delivered", "id": REL_ID},
+            copy_step(NOW + 70, a3, receipt("delivered")),
+        ],
+        {REL_ID: rec("delivered", 3)},
+    )
+    others = [
+        attempt_envelope(2, to={"agent": "carol"}),
+        attempt_envelope(2, expires=REL_EXPIRES + 60),
+        attempt_envelope(2, body={"text": "a different request"}),
+        attempt_envelope(2, seq=5),
+        attempt_envelope(2, **{"from": {"agent": "mallory", "key": key_id(AGENT), "instance": instance_id(SENDER_INSTANCE)}}),
+        attempt_envelope(2, kind="info", reply="none"),
+    ]
+    scenario(
+        "not_a_copy",
+        "the same id with any field other than `created` and `attempt` different is a different message: `replayed`, and nothing new is recorded",
+        [copy_step(NOW, a1, FIRST)] + [copy_step(NOW + 40 + i, e, receipt("refused", "replayed")) for i, e in enumerate(others)],
+        {REL_ID: rec("delivered", 1)},
+    )
+    scenario(
+        "after_expires",
+        "a copy at or after `expires` is `expired` whatever the record says; the record is kept one window longer and then is gone (a copy then is a first copy for this function; the checks of part 1 refuse it as expired before it gets here)",
+        [
+            copy_step(NOW, a1, FIRST),
+            copy_step(REL_EXPIRES - 1, attempt_envelope(2, created=REL_EXPIRES - 1), receipt("delivered")),
+            copy_step(REL_EXPIRES, attempt_envelope(3, created=REL_EXPIRES), receipt("refused", "expired")),
+            copy_step(REL_EXPIRES + WINDOW, attempt_envelope(4, created=REL_EXPIRES + WINDOW), receipt("refused", "expired")),
+            copy_step(REL_EXPIRES + WINDOW + 1, attempt_envelope(5, created=REL_EXPIRES + WINDOW + 1), FIRST),
+        ],
+        {REL_ID: rec("delivered", 1)},
+    )
+    owed = [attempt_envelope(1, msg_id=f"msg-owed-00{i}", expires=e) for i, e in ((1, NOW + 7200), (2, NOW + 600), (3, NOW + 7200))]
+    scenario(
+        "accepted_and_owed",
+        "three messages were taken (two held, one delivered); the receiver restarts after the second one's `expires`: it delivers the first (once, now), ends the second as expired, owes nothing for the third; a copy of the first is then answered `delivered`",
+        [
+            copy_step(NOW, owed[0], FIRST, first_state="accepted"),
+            copy_step(NOW, owed[1], FIRST, first_state="accepted"),
+            copy_step(NOW, owed[2], FIRST, first_state="delivered"),
+            {"at": NOW + 900, "event": "restart", "owed": [{"id": "msg-owed-001", "action": "deliver"}, {"id": "msg-owed-002", "action": "expire"}]},
+            copy_step(NOW + 910, attempt_envelope(2, msg_id="msg-owed-001", expires=NOW + 7200), receipt("delivered")),
+        ],
+        {
+            "msg-owed-001": rec("delivered", 2, NOW + 7200),
+            "msg-owed-002": rec("expired", 1, NOW + 600),
+            "msg-owed-003": rec("delivered", 1, NOW + 7200),
+        },
+    )
+    steps = [copy_step(NOW, attempt_envelope(1), FIRST)]
+    for n in range(2, 25):
+        steps.append(copy_step(NOW + n, attempt_envelope(n, created=NOW + 100 + n), receipt("delivered")))
+    steps.append(copy_step(NOW + 25, attempt_envelope(25, created=NOW + 125), SILENT))
+    scenario("at_most_24_answers", "a message is answered 24 times, the first copy included; the 25th copy gets nothing", steps, {REL_ID: rec("delivered", 24)})
+    scenario("a_full_store_says_busy", "the dedup store has no room for a new id: `refused` with `busy`, nothing recorded", [copy_step(NOW, a1, receipt("refused", "busy"))], {}, store_full=True)
+    scenario(
+        "a_full_store_still_answers_a_recorded_message",
+        "a store that fills up never forgets a record: a copy of a recorded message is answered as usual",
+        [copy_step(NOW, a1, FIRST, first_state="accepted"), copy_step(NOW + 40, a2, receipt("accepted"))],
+        {REL_ID: rec("accepted", 2)},
+        full_after=1,
+    )
+    inst = instance_id(RECEIVER_INSTANCE)
+    sealed = {"alg": "hpke-x25519-chacha20poly1305", "to": inst, "enc": b64url(b"\x07" * 32), "ct": b64url(b"\x09" * 48)}
+    s1 = attempt_envelope(1, to={"agent": "bob", "instance": inst}, body={"sealed": sealed})
+    s2 = attempt_envelope(2, to={"agent": "bob", "instance": inst}, body={"sealed": sealed})
+    scenario("a_sealed_message_resent", "the same ciphertext in a new envelope is a copy: one delivery, the copy answered", [copy_step(NOW, s1, FIRST), copy_step(NOW + 40, s2, receipt("delivered"))], {REL_ID: rec("delivered", 2)})
+    return scenarios
+
+
+def reliable_document():
+    hashes, receipts = receipt_cases()
+    return {
+        "description": "Reliable delivery (2.1 section 4). `schedule`: the delay after n attempts. `entries`: a sender's outbox entry at a time, with when the next attempt is due and what the sending agent is shown. `receipts`: a receipt a sender receives for a message sent three times (`attempt_hashes`), checked under the receiving instance's key; `expect` is the attempt it names and what it does to the entry (`accepted`, `delivered`, `delivered_probably`, `expired`, `refused:<code>`, `retry`). `receiver`: copies of one message arriving at a receiver that advertises `resend`, in order. A `copy` step is an unsigned envelope with its `env` (the hash a receipt names) and `digest` (the canonical envelope without `created` and `attempt`, hashed); `first_state` is what the receiver does with the first copy it takes (`delivered`, or `accepted` when it holds it); `expect` is `first` (no record: take it), `silent`, or the receipt answered. An `event` is `delivered` (a held message was injected) or `restart` (the receiver restarts with its records and says what it owes). `records_after` is each record's state, answers given and `kept_until` (its `expires` plus `window_secs`). Where `store_full` is true the dedup store has no room for a new record; `full_after_steps` makes it full once that many steps are done.",
+        "keys": KEYS,
+        "window_secs": WINDOW,
+        "max_answers": 24,
+        "schedule": schedule_cases(),
+        "entries": entry_cases(),
+        "receipts": receipts,
+        "receiver": receiver_scenarios(),
+    }
+
+
+def ordering_document():
+    scenarios = []
+
+    def arrive(at, conv, mid, seq, deliver, held=False, copy=False):
+        expect = {"copy": True} if copy else {"deliver": deliver, "held": held}
+        return {"at": at, "arrive": {"conv": conv, "id": mid, "seq": seq}, "expect": expect}
+
+    def tick(at, deliver):
+        return {"at": at, "tick": True, "expect": {"deliver": deliver}}
+
+    def d(mid, order):
+        return {"id": mid, "order": order}
+
+    def scenario(name, description, steps, orders=True, wait_secs=10):
+        scenarios.append({"name": name, "description": description, "orders": orders, "wait_secs": wait_secs, "steps": steps})
+
+    T = NOW
+    m1 = arrive(T, "a", "m1", 1, [d("m1", "in-order")])
+    scenario("in_order", "numbers 1, 2, 3 are delivered at once, in order", [arrive(T, "a", f"m{n}", n, [d(f"m{n}", "in-order")]) for n in (1, 2, 3)])
+    scenario("reordered", "3 arrives before 2: it waits, then both are delivered when 2 arrives, with no wait beyond that", [m1, arrive(T + 1, "a", "m3", 3, [], held=True), arrive(T + 2, "a", "m2", 2, [d("m2", "in-order"), d("m3", "in-order")])])
+    scenario(
+        "a_gap_that_does_not_close",
+        "1 and then 3 and nothing more: 3 waits the order wait and is delivered with one number missing; the missing one then comes late and the expected number stays",
+        [
+            m1,
+            arrive(T + 1, "a", "m3", 3, [], held=True),
+            tick(T + 10, []),
+            tick(T + 11, [d("m3", "after-gap:1")]),
+            arrive(T + 20, "a", "m2", 2, [d("m2", "late")]),
+            arrive(T + 21, "a", "m4", 4, [d("m4", "in-order")]),
+        ],
+    )
+    scenario("a_copy_of_a_delivered_number", "a copy of message 2 is answered by the dedup record and never reaches the tracker", [m1, arrive(T + 1, "a", "m2", 2, [d("m2", "in-order")]), arrive(T + 2, "a", "m2", 2, [], copy=True)])
+    scenario("a_message_without_seq", "a message with no number is delivered at once and the expected number is untouched", [m1, arrive(T + 1, "a", "x1", None, [d("x1", None)]), arrive(T + 2, "a", "m2", 2, [d("m2", "in-order")])])
+    scenario(
+        "conversations_are_independent",
+        "the same number on two threads and on no thread: three conversations; a gap in one holds nothing in the others",
+        [
+            arrive(T, "thread-a", "a1", 1, [d("a1", "in-order")]),
+            arrive(T, "thread-b", "b1", 1, [d("b1", "in-order")]),
+            arrive(T, "no-thread", "c1", 1, [d("c1", "in-order")]),
+            arrive(T + 1, "thread-a", "a3", 3, [], held=True),
+            arrive(T + 2, "thread-b", "b2", 2, [d("b2", "in-order")]),
+            arrive(T + 2, "no-thread", "c2", 2, [d("c2", "in-order")]),
+        ],
+    )
+    scenario("forgotten_after_an_hour", "an hour of nothing, and the next number (57) is taken as the first: delivered at once", [m1, arrive(T + 3601, "a", "m57", 57, [d("m57", "in-order")]), arrive(T + 3602, "a", "m58", 58, [d("m58", "in-order")])])
+    scenario("an_hour_exactly_is_not_idle", "after exactly an hour the conversation is still remembered: number 5 waits", [m1, arrive(T + 3600, "a", "m5", 5, [], held=True)])
+    scenario("forgotten_after_a_restart", "a restart forgets every conversation", [m1, {"at": T + 5, "restart": True}, arrive(T + 6, "a", "m57", 57, [d("m57", "in-order")])])
+    scenario("a_gap_release_carries_the_numbers_after_it", "3 and 4 wait for 2; at the end of 3's wait both are delivered, 4 in order", [m1, arrive(T + 1, "a", "m3", 3, [], held=True), arrive(T + 2, "a", "m4", 4, [], held=True), tick(T + 11, [d("m3", "after-gap:1"), d("m4", "in-order")])])
+    scenario("a_lower_number_does_not_stay_behind_a_higher_one", "5 waits, then 3 arrives; when 5's wait ends 3 goes first (1 missing before it), then 5 (1 missing before it)", [m1, arrive(T + 1, "a", "m5", 5, [], held=True), arrive(T + 10, "a", "m3", 3, [], held=True), tick(T + 11, [d("m3", "after-gap:1"), d("m5", "after-gap:1")])])
+    scenario("the_wait_is_capped_at_60_seconds", "a receiver set to wait 1000 seconds waits 60", [m1, arrive(T + 1, "a", "m3", 3, [], held=True), tick(T + 60, []), tick(T + 61, [d("m3", "after-gap:1")])], wait_secs=1000)
+    scenario("a_receiver_that_does_not_order", "a receiver that does not advertise `seq` delivers in arrival order and adds no order to the marker", [arrive(T, "a", "m2", 2, [d("m2", None)]), arrive(T + 1, "a", "m1", 1, [d("m1", None)]), arrive(T + 2, "a", "m3", 3, [d("m3", None)])], orders=False)
+
+    return {
+        "description": "Ordering (2.1 section 5). A scenario is the arrivals at a receiver, in order. `arrive`: the first copy of message `id` numbered `seq` (or none) in conversation `conv`; `copy` marks a message already taken, answered by the dedup record and not by the tracker. `tick`: time passes. `restart`: the receiver forgets every conversation. `expect.deliver` is what is handed to the agent now, in order, with the `ORDER` text (null: the marker has no `ORDER`); `held` is true when the message waits for a missing number. `orders` is whether the receiver advertises `seq`; `wait_secs` is its order wait setting.",
+        "forget_after_secs": 3600,
+        "max_wait_secs": 60,
+        "scenarios": scenarios,
+    }
+
+
 if __name__ == "__main__":
     write("canonical.json", canonical_cases())
     write("envelope.json", envelope_documents())
@@ -1247,4 +1527,6 @@ if __name__ == "__main__":
     write("carriage.json", carriage_document())
     write("seal.json", seal_document())
     write("service.json", service_document())
+    write("reliable.json", reliable_document())
+    write("ordering.json", ordering_document())
     print("wrote", sorted(p.name for p in OUT.glob("*.json")))

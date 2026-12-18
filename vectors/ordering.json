@@ -1,0 +1,818 @@
+{
+  "description": "Ordering (2.1 section 5). A scenario is the arrivals at a receiver, in order. `arrive`: the first copy of message `id` numbered `seq` (or none) in conversation `conv`; `copy` marks a message already taken, answered by the dedup record and not by the tracker. `tick`: time passes. `restart`: the receiver forgets every conversation. `expect.deliver` is what is handed to the agent now, in order, with the `ORDER` text (null: the marker has no `ORDER`); `held` is true when the message waits for a missing number. `orders` is whether the receiver advertises `seq`; `wait_secs` is its order wait setting.",
+  "forget_after_secs": 3600,
+  "max_wait_secs": 60,
+  "scenarios": [
+    {
+      "name": "in_order",
+      "description": "numbers 1, 2, 3 are delivered at once, in order",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m2",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m3",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "reordered",
+      "description": "3 arrives before 2: it waits, then both are delivered when 2 arrives, with no wait beyond that",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "m3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000002,
+          "arrive": {
+            "conv": "a",
+            "id": "m2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m2",
+                "order": "in-order"
+              },
+              {
+                "id": "m3",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a_gap_that_does_not_close",
+      "description": "1 and then 3 and nothing more: 3 waits the order wait and is delivered with one number missing; the missing one then comes late and the expected number stays",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "m3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000010,
+          "tick": true,
+          "expect": {
+            "deliver": []
+          }
+        },
+        {
+          "at": 1790000011,
+          "tick": true,
+          "expect": {
+            "deliver": [
+              {
+                "id": "m3",
+                "order": "after-gap:1"
+              }
+            ]
+          }
+        },
+        {
+          "at": 1790000020,
+          "arrive": {
+            "conv": "a",
+            "id": "m2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m2",
+                "order": "late"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000021,
+          "arrive": {
+            "conv": "a",
+            "id": "m4",
+            "seq": 4
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m4",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a_copy_of_a_delivered_number",
+      "description": "a copy of message 2 is answered by the dedup record and never reaches the tracker",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "m2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m2",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000002,
+          "arrive": {
+            "conv": "a",
+            "id": "m2",
+            "seq": 2
+          },
+          "expect": {
+            "copy": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a_message_without_seq",
+      "description": "a message with no number is delivered at once and the expected number is untouched",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "x1",
+            "seq": null
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "x1",
+                "order": null
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000002,
+          "arrive": {
+            "conv": "a",
+            "id": "m2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m2",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "conversations_are_independent",
+      "description": "the same number on two threads and on no thread: three conversations; a gap in one holds nothing in the others",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "thread-a",
+            "id": "a1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "a1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "thread-b",
+            "id": "b1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "b1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "no-thread",
+            "id": "c1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "c1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "thread-a",
+            "id": "a3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000002,
+          "arrive": {
+            "conv": "thread-b",
+            "id": "b2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "b2",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000002,
+          "arrive": {
+            "conv": "no-thread",
+            "id": "c2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "c2",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "forgotten_after_an_hour",
+      "description": "an hour of nothing, and the next number (57) is taken as the first: delivered at once",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790003601,
+          "arrive": {
+            "conv": "a",
+            "id": "m57",
+            "seq": 57
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m57",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790003602,
+          "arrive": {
+            "conv": "a",
+            "id": "m58",
+            "seq": 58
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m58",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "an_hour_exactly_is_not_idle",
+      "description": "after exactly an hour the conversation is still remembered: number 5 waits",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790003600,
+          "arrive": {
+            "conv": "a",
+            "id": "m5",
+            "seq": 5
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "forgotten_after_a_restart",
+      "description": "a restart forgets every conversation",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000005,
+          "restart": true
+        },
+        {
+          "at": 1790000006,
+          "arrive": {
+            "conv": "a",
+            "id": "m57",
+            "seq": 57
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m57",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a_gap_release_carries_the_numbers_after_it",
+      "description": "3 and 4 wait for 2; at the end of 3's wait both are delivered, 4 in order",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "m3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000002,
+          "arrive": {
+            "conv": "a",
+            "id": "m4",
+            "seq": 4
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000011,
+          "tick": true,
+          "expect": {
+            "deliver": [
+              {
+                "id": "m3",
+                "order": "after-gap:1"
+              },
+              {
+                "id": "m4",
+                "order": "in-order"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a_lower_number_does_not_stay_behind_a_higher_one",
+      "description": "5 waits, then 3 arrives; when 5's wait ends 3 goes first (1 missing before it), then 5 (1 missing before it)",
+      "orders": true,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "m5",
+            "seq": 5
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000010,
+          "arrive": {
+            "conv": "a",
+            "id": "m3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000011,
+          "tick": true,
+          "expect": {
+            "deliver": [
+              {
+                "id": "m3",
+                "order": "after-gap:1"
+              },
+              {
+                "id": "m5",
+                "order": "after-gap:1"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the_wait_is_capped_at_60_seconds",
+      "description": "a receiver set to wait 1000 seconds waits 60",
+      "orders": true,
+      "wait_secs": 1000,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": "in-order"
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "m3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [],
+            "held": true
+          }
+        },
+        {
+          "at": 1790000060,
+          "tick": true,
+          "expect": {
+            "deliver": []
+          }
+        },
+        {
+          "at": 1790000061,
+          "tick": true,
+          "expect": {
+            "deliver": [
+              {
+                "id": "m3",
+                "order": "after-gap:1"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a_receiver_that_does_not_order",
+      "description": "a receiver that does not advertise `seq` delivers in arrival order and adds no order to the marker",
+      "orders": false,
+      "wait_secs": 10,
+      "steps": [
+        {
+          "at": 1790000000,
+          "arrive": {
+            "conv": "a",
+            "id": "m2",
+            "seq": 2
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m2",
+                "order": null
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000001,
+          "arrive": {
+            "conv": "a",
+            "id": "m1",
+            "seq": 1
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m1",
+                "order": null
+              }
+            ],
+            "held": false
+          }
+        },
+        {
+          "at": 1790000002,
+          "arrive": {
+            "conv": "a",
+            "id": "m3",
+            "seq": 3
+          },
+          "expect": {
+            "deliver": [
+              {
+                "id": "m3",
+                "order": null
+              }
+            ],
+            "held": false
+          }
+        }
+      ]
+    }
+  ]
+}

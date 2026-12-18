@@ -152,6 +152,31 @@ pub fn verify(
     sent_id: &str,
     sent_hash: &str,
 ) -> Result<Receipt, ReceiptError> {
+    let receipt = verify_signed(wire, instance_key)?;
+    if receipt.msg != sent_id || receipt.env != sent_hash {
+        return Err(ReceiptError::WrongMessage);
+    }
+    Ok(receipt)
+}
+
+/// As [`verify`], for a message sent more than once (2.1, section 4.3): the receipt may name the hash of **any** attempt in
+/// `attempt_hashes` (in the order the attempts were made). Returns the receipt and the 1-based number of the attempt it names.
+pub fn verify_any_attempt(
+    wire: &Value,
+    instance_key: &VerifyingKey,
+    sent_id: &str,
+    attempt_hashes: &[String],
+) -> Result<(Receipt, usize), ReceiptError> {
+    let receipt = verify_signed(wire, instance_key)?;
+    let named = attempt_hashes.iter().position(|h| *h == receipt.env);
+    match named {
+        Some(index) if receipt.msg == sent_id => Ok((receipt, index + 1)),
+        _ => Err(ReceiptError::WrongMessage),
+    }
+}
+
+/// The shape and the signature of a receipt, without the question of which message it answers.
+fn verify_signed(wire: &Value, instance_key: &VerifyingKey) -> Result<Receipt, ReceiptError> {
     let signed: SignedReceipt =
         serde_json::from_value(wire.clone()).map_err(|_| ReceiptError::Malformed)?;
     if signed.sig.alg != "ed25519" || !signed.receipt.well_formed() {
@@ -169,9 +194,6 @@ pub fn verify(
     instance_key
         .verify_strict(&bytes, &Signature::from_bytes(&sig))
         .map_err(|_| ReceiptError::SignatureInvalid)?;
-    if signed.receipt.msg != sent_id || signed.receipt.env != sent_hash {
-        return Err(ReceiptError::WrongMessage);
-    }
     Ok(signed.receipt)
 }
 
