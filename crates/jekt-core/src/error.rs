@@ -16,11 +16,19 @@ pub enum Refusal {
     UnsupportedBody,
     /// A receiver's dedup store is full (2.1, section 4.8): a state of the receiver, not a verdict on the message.
     Busy,
+    /// A message that asks for a sensitive action carries no verified chain (2.2, section 6.3).
+    ChainRequired,
+    /// Its chain's root words are over 24 hours old.
+    ChainStale,
+    /// Its chain's shape is wrong, or a check of it failed.
+    ChainInvalid,
+    /// Its chain passes a bound.
+    ChainTooLong,
 }
 
 impl Refusal {
     /// Every refusal, in the order of the specification's list.
-    pub const ALL: [Refusal; 12] = [
+    pub const ALL: [Refusal; 16] = [
         Refusal::Malformed,
         Refusal::UnsupportedVersion,
         Refusal::SignatureInvalid,
@@ -33,6 +41,10 @@ impl Refusal {
         Refusal::NotPermitted,
         Refusal::UnsupportedBody,
         Refusal::Busy,
+        Refusal::ChainRequired,
+        Refusal::ChainStale,
+        Refusal::ChainInvalid,
+        Refusal::ChainTooLong,
     ];
 
     /// The code a `refused` receipt carries as its `reason`.
@@ -50,6 +62,10 @@ impl Refusal {
             Refusal::NotPermitted => "not_permitted",
             Refusal::UnsupportedBody => "unsupported_body",
             Refusal::Busy => "busy",
+            Refusal::ChainRequired => "chain_required",
+            Refusal::ChainStale => "chain_stale",
+            Refusal::ChainInvalid => "chain_invalid",
+            Refusal::ChainTooLong => "chain_too_long",
         }
     }
 
