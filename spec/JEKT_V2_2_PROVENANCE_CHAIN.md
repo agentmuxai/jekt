@@ -90,7 +90,7 @@ Because the machine makes the link from its own record, an agent cannot: act on 
 
 ### 4.3 What the acting machine records
 
-For each message it delivers to an agent, a machine that implements this part keeps: its id, the sender's name and instance id, the digest of its text, the `TRUST` value it computed, the chain or quote it carried and the status it gave that, and the time. The record holds nothing the marker did not already show the agent plus the digest, and is bounded as section 4.1 says.
+For each message it delivers to an agent, a machine that implements this part keeps: its id, the sender's name, the digest of its text, the `TRUST` value it computed, the chain or quote it carried and the status it gave that, and the time. The record holds nothing the marker did not already show the agent plus the digest, and is bounded as section 4.1 says.
 
 ### 4.4 Root without a chain, and chain without a root
 

@@ -444,8 +444,6 @@ impl Envelope {
             || self.reply != Reply::Never
             || self.receipt.is_some()
             || self.quote.is_some()
-            || self.chain.is_some()
-            || self.action.is_some()
         {
             return Err(Refusal::Malformed);
         }

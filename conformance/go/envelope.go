@@ -54,7 +54,7 @@ func HashOf(signed []byte) string {
 	return B64(h[:])
 }
 
-var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "service", "body", "files", "quote", "attempt", "seq", "crit"}
+var envelopeFields = []string{"v", "id", "from", "to", "created", "expires", "kind", "reply", "reply_by", "priority", "tier", "task", "thread", "in_reply_to", "receipt", "service", "body", "files", "quote", "attempt", "seq", "chain", "action", "crit"}
 
 // Tiers are the values `tier` may take. The specification says only that a receiver
 // takes `sensitive` from the sender; the rest are v1's.
@@ -71,6 +71,7 @@ var RefusalCodes = map[string]bool{
 	"malformed": true, "unsupported_version": true, "signature_invalid": true, "not_certified": true,
 	"unsupported_critical": true, "too_old": true, "expired": true, "replayed": true,
 	"unknown_recipient": true, "not_permitted": true, "unsupported_body": true, "busy": true,
+	"chain_required": true, "chain_stale": true, "chain_invalid": true, "chain_too_long": true,
 }
 
 func asObject(v Value) (*Object, bool) {
@@ -445,6 +446,12 @@ func checkValues(env *Object) error {
 	}
 	if n, has := integer(env, "seq"); has && n < 1 {
 		return fail("malformed")
+	}
+	// The 2.2 field `action` is one of the four of that part's section 6.1.
+	if v, has := env.M["action"]; has {
+		if a, isString := v.(string); !isString || !(a == "release" || a == "deploy" || a == "spend" || a == "delete_secret") {
+			return fail("malformed")
+		}
 	}
 	if task, has := str(env, "task"); has && (task == "" || utf8.RuneCountInString(task) > 64 || hasControl(task)) {
 		return fail("malformed")
