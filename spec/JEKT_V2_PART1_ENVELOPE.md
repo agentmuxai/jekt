@@ -251,7 +251,7 @@ An agent can therefore forward only what the machine heard, to the recipient it 
 ### 8.4 What the receiver does
 
 1. Verify `sig` against the sending **instance's** key, the one `from.instance` names and the chain of section 5.3 certified; check that the instance is the one the receiver's trust record ties to `person`, where the receiver has such a record (a person it is paired with, or its own person's other machines). A quote from an instance the receiver has no tie to that person for is **not attested**.
-2. Check that `text_sha256` is the hash of `text`, that `msg` equals the envelope's `id` and `to` its `to.agent`, and that `at` is not in the future beyond the skew allowance.
+2. Check that `text_sha256` is the hash of `text`, that `msg` equals the envelope's `id` and `to` its `to.agent` (an agent id, compared ignoring ASCII case), and that `at` is not in the future beyond the skew allowance.
 3. Compute the status: `person-attested` (all checks pass and the quote is at most 24 hours old), `person-attested-stale` (all pass, older), `unattested` (a check in step 1 could not be made), or `invalid` (any other check failed).
 4. Render the quote **outside the sender's body**, never inside it, so a body cannot imitate it (8.5). An `invalid` quote is not rendered; the marker says `QUOTE=invalid` and the body is delivered without it. An `unattested` quote is rendered with that word, as the sender's claim.
 
