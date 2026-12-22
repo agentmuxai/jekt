@@ -24,6 +24,27 @@ const (
 
 var quoteMembers = []string{"type", "person", "agent", "at", "text", "text_sha256", "nonce", "msg", "to", "key", "sig"}
 
+// sameAgent says whether two agent ids name one agent: they are compared
+// ignoring ASCII case (v1, "Agent id"), and no other folding.
+func sameAgent(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		x, y := a[i], b[i]
+		if 'A' <= x && x <= 'Z' {
+			x += 'a' - 'A'
+		}
+		if 'A' <= y && y <= 'Z' {
+			y += 'a' - 'A'
+		}
+		if x != y {
+			return false
+		}
+	}
+	return true
+}
+
 // CheckQuote computes the status of an attested quote (spec 8.4). pub is the
 // key of the sending instance where the receiver has a tie between that
 // instance and the quoted person, nil where it has none. msgID and toAgent are
@@ -63,7 +84,7 @@ func CheckQuote(quote []byte, pub ed25519.PublicKey, msgID, toAgent string, now,
 		return QuoteInvalid
 	}
 	h := sha256.Sum256([]byte(text))
-	if hash != B64(h[:]) || msg != msgID || to != toAgent || at > now+skew {
+	if hash != B64(h[:]) || msg != msgID || !sameAgent(to, toAgent) || at > now+skew {
 		return QuoteInvalid
 	}
 

@@ -297,7 +297,7 @@ func CheckChain(c *Chain, env ChainEnvelope, r ChainReceiver) ChainVerdict {
 			return broken
 		}
 		if havePrev {
-			if l.Agent != prevTo || l.From != prevAgent || l.On != prevMsg || prevAt-l.At > r.Skew {
+			if !sameAgent(l.Agent, prevTo) || !sameAgent(l.From, prevAgent) || l.On != prevMsg || prevAt-l.At > r.Skew {
 				return broken
 			}
 		}
@@ -311,7 +311,7 @@ func CheckChain(c *Chain, env ChainEnvelope, r ChainReceiver) ChainVerdict {
 		prevAgent, prevTo, prevMsg, prevAt, prevHash, havePrev = l.Agent, l.To, l.Msg, l.At, h, true
 	}
 	last := c.Links[len(c.Links)-1]
-	if last.Msg != env.ID || last.To != env.ToAgent || last.Agent != env.FromAgent || InstanceID(last.pub) != env.FromInstance {
+	if last.Msg != env.ID || !sameAgent(last.To, env.ToAgent) || !sameAgent(last.Agent, env.FromAgent) || InstanceID(last.pub) != env.FromInstance {
 		return broken
 	}
 

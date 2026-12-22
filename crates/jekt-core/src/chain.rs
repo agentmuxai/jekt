@@ -486,6 +486,11 @@ impl ChainCheck {
     }
 }
 
+/// Whether two agent ids name one agent: they are compared ignoring ASCII case (v1, "Agent id").
+pub(crate) fn same_agent(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
 fn clean_name(name: &str) -> String {
     let kept: String = name
         .chars()
@@ -590,8 +595,14 @@ fn evaluate(parsed: &Parsed, ctx: &ChainContext<'_>) -> Option<ChainCheck> {
     let mut last_key = [0u8; 32];
     for (link, value) in &parsed.links {
         let continuous = link.prev == prev.hash
-            && prev.to.as_ref().is_none_or(|to| *to == link.agent)
-            && prev.agent.as_ref().is_none_or(|a| *a == link.from)
+            && prev
+                .to
+                .as_ref()
+                .is_none_or(|to| same_agent(to, &link.agent))
+            && prev
+                .agent
+                .as_ref()
+                .is_none_or(|a| same_agent(a, &link.from))
             && prev.msg.as_ref().is_none_or(|m| *m == link.on)
             && prev
                 .at
@@ -620,8 +631,8 @@ fn evaluate(parsed: &Parsed, ctx: &ChainContext<'_>) -> Option<ChainCheck> {
     }
     let (last, _) = parsed.links.last()?;
     if last.msg != ctx.msg_id
-        || last.to != ctx.to_agent
-        || last.agent != ctx.from_agent
+        || !same_agent(&last.to, ctx.to_agent)
+        || !same_agent(&last.agent, ctx.from_agent)
         || keys::instance_id(&last_key) != ctx.from_instance
     {
         return None;
@@ -735,6 +746,38 @@ mod tests {
             root_key,
             knows_instance: known,
         }
+    }
+
+    #[test]
+    fn an_agent_id_written_in_another_case_does_not_break_the_chain() {
+        // The person's words went to "Agent-B", which acts as `agent-b`; every name after it is cased another way.
+        let src = quote::QuoteSource {
+            person: "mira",
+            agent: "agent-a",
+            at: NOW - 600,
+            text: "looks good",
+            nonce: &[3u8; quote::NONCE_BYTES],
+            msg: "msg-0000001",
+            to: "Agent-B",
+            now: NOW,
+        };
+        let root = serde_json::to_value(quote::sign(&src, &key(3)).unwrap()).unwrap();
+        let chain = extend(
+            Prior::Quote(&root),
+            &source("agent-b", "Agent-A", "msg-0000002", "Agent-R"),
+            &key(5),
+        )
+        .unwrap();
+        let vk = key(3).verifying_key();
+        let known = |_: &str| false;
+        let instance = instance();
+        let mut ctx = context(&instance, &known, Some(&vk));
+        ctx.from_agent = "AGENT-B";
+        let got = check(&chain, &ctx).unwrap();
+        assert_eq!(got.status, ChainStatus::Verified);
+        // Another agent is still another agent.
+        ctx.to_agent = "agent-s";
+        assert_eq!(check(&chain, &ctx).unwrap().status, ChainStatus::Broken);
     }
 
     #[test]

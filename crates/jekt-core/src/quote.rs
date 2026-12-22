@@ -222,7 +222,7 @@ pub fn check_quote(
         && q.text_sha256 == hash(&q.text)
         && keys::b64url_decode(&q.nonce).map(|n| n.len()) == Some(NONCE_BYTES)
         && q.msg == ctx.msg_id
-        && q.to == ctx.to_agent
+        && crate::chain::same_agent(&q.to, ctx.to_agent)
         && q.at >= 0
         && q.at <= ctx.now.saturating_add(ctx.skew_secs);
     if !sound {

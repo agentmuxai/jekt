@@ -119,6 +119,7 @@ A receiver that implements this part, meeting an envelope with `chain`:
 3. **Continuity and binding.** For each link, in order, the previous element being the previous link or, for the first link, the root:
    - `agent` is the previous element's `to`, and `from` is the previous element's acting agent (the previous link's `agent`, or the root quote's `agent`);
    - `on` is the previous element's `msg`;
+   - wherever these rules compare two agent ids, they are compared ignoring ASCII case, as agent ids are everywhere in the protocol;
    - `prev` is the hash of the previous element (section 3.2), and for the first link of an unrooted chain is the empty string (an empty `prev` anywhere else, or a hash on the first link of an unrooted chain, is a failure);
    - `at` is not earlier than the previous element's time (a link's `at`, or the root quote's `at`) by more than the skew of part 1, section 5.3 step 4, and not later than the receiver's clock by more than that skew (this one for every link, whatever the root);
    - for the **last** link, `msg` is this envelope's `id`, `to` is its `to.agent`, `agent` is its `from.agent`, and the instance `k` names is its `from.instance`.
