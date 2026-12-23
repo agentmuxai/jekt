@@ -1992,6 +1992,167 @@ def chain_document():
     }
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# contact.json (2.3, contact requests)
+
+STAMP_DOMAIN = "jekt-contact-stamp-v1"
+INVITE_KEY_DOMAIN = "jekt-contact-invite-key-v1"
+INVITE_DOMAIN = "jekt-contact-invite-v1"
+INVITE_SECRET = bytes([42]) * 16  # the live invitation of the receiver
+OTHER_SECRET = bytes([43]) * 16  # one the receiver does not hold
+STAMP_REQUIRED = 12  # small, so that the generator is quick; a receiver asks for more
+
+
+def stamp_zero_bits(receiver, from_key, msg_id, created, nonce) -> int:
+    data = "\0".join([STAMP_DOMAIN, receiver, from_key, msg_id, str(created // 3600), nonce]).encode()
+    value = int.from_bytes(hashlib.sha256(data).digest(), "big")
+    return 256 - value.bit_length()
+
+
+def find_nonce(env, wanted) -> str:
+    """The first nonce whose stamp has a number of zero bits `wanted` accepts."""
+    n = 0
+    while True:
+        nonce = b64url(n.to_bytes(8, "big"))
+        if wanted(stamp_zero_bits(env["to"]["instance"], env["from"]["key"], env["id"], env["created"], nonce)):
+            return nonce
+        n += 1
+
+
+def invite_key(secret: bytes) -> bytes:
+    return hmac.new(secret, INVITE_KEY_DOMAIN.encode(), hashlib.sha256).digest()
+
+
+def proof_input(envelope) -> bytes:
+    rest = copy.deepcopy(envelope)
+    rest["contact"].pop("invite", None)
+    digest = hashlib.sha256(canon(rest).encode()).digest()
+    parts = [INVITE_DOMAIN.encode(), rest["to"]["instance"].encode(), rest["from"]["key"].encode(), rest["id"].encode(), digest]
+    return b"".join(len(p).to_bytes(4, "big") + p for p in parts)
+
+
+def invite_proof(secret: bytes, envelope) -> str:
+    return b64url(hmac.new(invite_key(secret), proof_input(envelope), hashlib.sha256).digest())
+
+
+def contact_envelope(**changes):
+    """A contact request as 2.3 section 5.1 has a sender make it."""
+    env = base_envelope(
+        id="req-0000001",
+        kind="info",
+        reply="none",
+        to={"agent": "_contact", "instance": instance_id(RECEIVER_INSTANCE)},
+        body={"text": ""},
+        contact={"type": "request", "name": "Dana", "intro": "We met at the meetup.\nMay I write?"},
+        crit=["contact"],
+    )
+    env.update(changes)
+    return env
+
+
+def with_contact(env, **members):
+    env = copy.deepcopy(env)
+    env["contact"].update(members)
+    return env
+
+
+def stamped(env, wanted=lambda bits: bits >= STAMP_REQUIRED, bits=STAMP_REQUIRED):
+    return with_contact(env, stamp={"bits": bits, "nonce": find_nonce(env, wanted)})
+
+
+def proved(env, secret=INVITE_SECRET):
+    return with_contact(env, invite=invite_proof(secret, env))
+
+
+def contact_document():
+    receiver = instance_id(RECEIVER_INSTANCE)
+    elsewhere = instance_id(SENDER_INSTANCE)
+    cases = []
+
+    def filed(env, invited=False):
+        stamp = env["contact"].get("stamp")
+        bits = stamp_zero_bits(env["to"]["instance"], env["from"]["key"], env["id"], env["created"], stamp["nonce"]) if stamp else 0
+        return {"filed": {"name": env["contact"]["name"], "intro": env["contact"]["intro"], "invited": invited, "stamp_bits": bits}}
+
+    def case(name, description, env, expect, required=0, key=AGENT, at=receiver):
+        cases.append(
+            {
+                "name": name,
+                "description": description,
+                "receiver_instance": at,
+                "required_bits": required,
+                "verifying_key": "agent" if key is AGENT else "other_agent",
+                "wire": wire(env, key=key),
+                "expect": expect,
+            }
+        )
+
+    plain = contact_envelope()
+    case("plain", "a request to a receiver that asks for no stamp", plain, filed(plain))
+    good = stamped(plain)
+    case("stamped", "a stamp of at least the bits asked for", good, filed(good), required=STAMP_REQUIRED)
+    case("stamp_missing", "a stamp is asked for and there is none", plain, {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
+    short = stamped(plain, lambda bits: bits == STAMP_REQUIRED - 1)
+    case("stamp_one_bit_short", "one zero bit fewer than asked for, whatever `bits` claims", short, {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
+    another = contact_envelope()
+    another["from"] = dict(another["from"], key=key_id(OTHER_AGENT))
+    borrowed = with_contact(plain, stamp=stamped(another)["contact"]["stamp"])
+    assert filed(borrowed)["filed"]["stamp_bits"] < STAMP_REQUIRED
+    case("stamp_of_another_sender_key", "a stamp made for another key is worth nothing to this one", borrowed, {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
+
+    invited = proved(plain)
+    case("invited", "a proof of a live invitation, and no stamp", invited, filed(invited, True), required=STAMP_REQUIRED)
+    unknown = proved(plain, OTHER_SECRET)
+    case("proof_of_no_live_invitation", "a proof made with a secret the receiver does not hold (or one used, or expired)", unknown, {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
+    both = proved(good, OTHER_SECRET)
+    case("proof_of_no_live_invitation_with_a_stamp", "filed like any other request, and not as invited", both, filed(both), required=STAMP_REQUIRED)
+    proof = invited["contact"]["invite"]
+    case("proof_copied_to_another_message", "the proof of one message on another", with_contact(contact_envelope(id="req-0000002"), invite=proof), {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
+    other_key = contact_envelope()
+    other_key["from"] = dict(other_key["from"], key=key_id(OTHER_AGENT))
+    case("proof_copied_to_another_key", "the proof of one sender signed for by another", with_contact(other_key, invite=proof), {"refusal": "not_permitted"}, required=STAMP_REQUIRED, key=OTHER_AGENT)
+    moved = contact_envelope(to={"agent": "_contact", "instance": elsewhere})
+    case("proof_copied_to_another_receiver", "the proof made for one machine shown to another", with_contact(moved, invite=proof), {"refusal": "not_permitted"}, required=STAMP_REQUIRED, at=elsewhere)
+    renamed = with_contact(invited, name="Robin")
+    case("proof_on_an_altered_request", "the proof covers the whole request: a changed name does not keep it", renamed, {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
+
+    case("for_another_machine", "`to.instance` names another machine", plain, {"refusal": "unknown_recipient"}, at=elsewhere)
+
+    long_intro = with_contact(plain, intro="é" * 500)
+    case("intro_of_500_characters", "the longest introduction", long_intro, filed(long_intro))
+    bad = {"refusal": "malformed"}
+    case("intro_of_501_characters", "one character too many", with_contact(plain, intro="é" * 501), bad)
+    case("not_in_crit", "`contact` is not named in `crit`", contact_envelope(crit=[]), bad)
+    case("to_an_agent", "a request is for `_contact` and nothing else", contact_envelope(to={"agent": "bob", "instance": receiver}), bad)
+    case("no_instance", "`to.instance` is not set", contact_envelope(to={"agent": "_contact"}), bad)
+    case("body_with_text", "`body.text` is not empty", contact_envelope(body={"text": "hello"}), bad)
+    case("kind_work", "a request is `info`", contact_envelope(kind="work"), bad)
+    case("tier_coord", "a request is `info`", contact_envelope(tier="coord"), bad)
+    case("with_a_task", "a request carries no `task`", contact_envelope(task="read this"), bad)
+    case("with_a_quote", "a request carries no `quote`", contact_envelope(quote={"type": "person_message"}), bad)
+    case("name_reorders_text", "a bidirectional control in the name", with_contact(plain, name="Da\u202ena"), bad)
+    case("intro_hides_text", "an invisible character in the introduction", with_contact(plain, intro="hi\u200bthere"), bad)
+    case("unknown_member", "`contact` has no other member", with_contact(plain, link="https://example.com"), bad)
+
+    stamps = []
+    for msg_id, created, nonce in [("req-0000001", NOW, "AAAAAAAAAAA"), ("req-0000002", NOW + 3600, "AAAAAAAAAAE")]:
+        stamps.append({"receiver_instance": receiver, "from_key": key_id(AGENT), "id": msg_id, "created": created, "nonce": nonce, "expect_bits": stamp_zero_bits(receiver, key_id(AGENT), msg_id, created, nonce)})
+
+    return {
+        "description": "Contact requests (2.3). A case is one wire message at a receiver (`receiver_instance`, the stamp bits it asks for, and the one live invitation `invitation`): the message is verified with `verifying_key` at `now`, then checked as section 6 says. `expect` is what is filed, or the refusal. `invitation` also gives, for the case `invited`, the key and the bytes its proof is made over. `stamps`: the zero bits of a stamp hash.",
+        "keys": KEYS,
+        "now": NOW,
+        "invitation": {
+            "secret_b64url": b64url(INVITE_SECRET),
+            "key_b64url": b64url(invite_key(INVITE_SECRET)),
+            "invited_proof_input_hex": proof_input(invited).hex(),
+            "invited_proof": proof,
+        },
+        "cases": cases,
+        "stamps": stamps,
+    }
+
+
 if __name__ == "__main__":
     write("canonical.json", canonical_cases())
     write("envelope.json", envelope_documents())
@@ -2007,4 +2168,5 @@ if __name__ == "__main__":
     write("reliable.json", reliable_document())
     write("ordering.json", ordering_document())
     write("chain.json", chain_document())
+    write("contact.json", contact_document())
     print("wrote", sorted(p.name for p in OUT.glob("*.json")))

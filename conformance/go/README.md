@@ -21,6 +21,8 @@ Also covered, from `spec/JEKT_V2_2_PROVENANCE_CHAIN.md` and `vectors/chain.json`
 
 Left to the receiver's own state, so not in the vectors: certification chains (5.3 step 2, `not_certified`), replay (`replayed`, 10.2), and whether `to` names an agent on the machine (`unknown_recipient`, `not_permitted`).
 
+Not covered yet: contact requests (2.3, `vectors/contact.json`). This implementation does not know `contact`, so it refuses a request as `unsupported_critical`, as a receiver without that part does.
+
 ## Where the vectors and the specification meet
 
 - The order of refusal reasons is the one in the specification's "Which reason is reported" (5.3): the wire shape, version and signature object; then the key and the signature on the JSON as received; then the body form; then the field rules (including `expires` against `created`); then the clock. `envelope.json` has a pair of vectors for each step that could be mistaken for another.

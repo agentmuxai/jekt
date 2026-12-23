@@ -1,0 +1,1300 @@
+{
+  "description": "Contact requests (2.3). A case is one wire message at a receiver (`receiver_instance`, the stamp bits it asks for, and the one live invitation `invitation`): the message is verified with `verifying_key` at `now`, then checked as section 6 says. `expect` is what is filed, or the refusal. `invitation` also gives, for the case `invited`, the key and the bytes its proof is made over. `stamps`: the zero bits of a stamp hash.",
+  "keys": {
+    "agent": {
+      "seed_byte": 1,
+      "public_key_b64url": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+      "key_id": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4"
+    },
+    "other_agent": {
+      "seed_byte": 2,
+      "public_key_b64url": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+      "key_id": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc"
+    },
+    "sender_instance": {
+      "seed_byte": 3,
+      "public_key_b64url": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+      "key_id": "ti6Gf6LzOv5i1daxZC4WIdVDMHhGsqV7iX5xCRm3Zwk",
+      "instance_id": "wyxim75c6m5p4ywv22ywilqwee"
+    },
+    "receiver_instance": {
+      "seed_byte": 4,
+      "public_key_b64url": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+      "key_id": "xblA7T9lw5GWXegpX8XSX0dPpXtI026xCtNjuFOcG3k",
+      "instance_id": "yw4ub3j7mxbzdfs55auv7rosl4"
+    }
+  },
+  "now": 1790000000,
+  "invitation": {
+    "secret_b64url": "KioqKioqKioqKioqKioqKg",
+    "key_b64url": "IWqzd_nn5jftxlsd9Tinx8LYeM_-DxTN2meyM7XpYw8",
+    "invited_proof_input_hex": "000000166a656b742d636f6e746163742d696e766974652d76310000001a7977347562336a376d78627a646673353561757637726f736c340000002b4e4855506d4c315a5f50795562615261717236544f2d4655704c554a5468784b76304b475a51587a7958340000000b7265712d3030303030303100000020ff5fd8dfb7ba8158e99502f2f5192a8e64705994572e35580fdfbc7d2c30c840",
+    "invited_proof": "Y1t8YWTsFc3DBQ-IiGemvAxjzkTIlwH679fGAxuDuvY"
+  },
+  "cases": [
+    {
+      "name": "plain",
+      "description": "a request to a receiver that asks for no stamp",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "YsNrDuDI0HMm5e2jU8pgYDyQ8CC2EkgyGF9g2XkZHOGn6UtZNtMuA0m92UTs8937reGYbXO56ADFSnRUJGocDA"
+        }
+      },
+      "expect": {
+        "filed": {
+          "name": "Dana",
+          "intro": "We met at the meetup.\nMay I write?",
+          "invited": false,
+          "stamp_bits": 0
+        }
+      }
+    },
+    {
+      "name": "stamped",
+      "description": "a stamp of at least the bits asked for",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "stamp": {
+              "bits": 12,
+              "nonce": "AAAAAAAADDU"
+            }
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "B3wCjF7EP26KkjexVWf60qw5ozpas9_i358DBdL26jmU5fa6uq7FYElWGO88z4dxHpGOWiqxUOLYvhAyUoW4Ag"
+        }
+      },
+      "expect": {
+        "filed": {
+          "name": "Dana",
+          "intro": "We met at the meetup.\nMay I write?",
+          "invited": false,
+          "stamp_bits": 12
+        }
+      }
+    },
+    {
+      "name": "stamp_missing",
+      "description": "a stamp is asked for and there is none",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "YsNrDuDI0HMm5e2jU8pgYDyQ8CC2EkgyGF9g2XkZHOGn6UtZNtMuA0m92UTs8937reGYbXO56ADFSnRUJGocDA"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "stamp_one_bit_short",
+      "description": "one zero bit fewer than asked for, whatever `bits` claims",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "stamp": {
+              "bits": 12,
+              "nonce": "AAAAAAAACu0"
+            }
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "kBZ8pv_9v2QZunqF-qtjUfnEnjeJ-AfITtFBzVNyJ7MxmXeaNklETz6U40xT58BwAY3z6MHhca2S86_F4-2NCg"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "stamp_of_another_sender_key",
+      "description": "a stamp made for another key is worth nothing to this one",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "stamp": {
+              "bits": 12,
+              "nonce": "AAAAAAAANu8"
+            }
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "ZRwBUHmgYekOQx6yig7W5paV9qprUmzmg7hOv2a4fI9t4T56JnzGDXB_jJ74Syvb3zcQ9Z2xNv87umVdy5E5AA"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "invited",
+      "description": "a proof of a live invitation, and no stamp",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "invite": "Y1t8YWTsFc3DBQ-IiGemvAxjzkTIlwH679fGAxuDuvY"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "hUUbXrUlTFEKKwsQOkEoXRMSlF31ajW6ZxrlUBEqovg80gEHqzrMa0kFCxwPIvI9kdk-bNN8ZY1AMcvbXOuICQ"
+        }
+      },
+      "expect": {
+        "filed": {
+          "name": "Dana",
+          "intro": "We met at the meetup.\nMay I write?",
+          "invited": true,
+          "stamp_bits": 0
+        }
+      }
+    },
+    {
+      "name": "proof_of_no_live_invitation",
+      "description": "a proof made with a secret the receiver does not hold (or one used, or expired)",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "invite": "VGB5ACVwooJMCWCMvtGbt0TTjl6nvRM6pa_JwsBzuns"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "NQNVyeKqL_0XAX1bb3MJ1VwGcCoZcFZyE1HKmDPGTpRrW-qPvgWNNkZlSZhza4AG7wK8WxqQK8m2lfLd-1R8CA"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "proof_of_no_live_invitation_with_a_stamp",
+      "description": "filed like any other request, and not as invited",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "stamp": {
+              "bits": 12,
+              "nonce": "AAAAAAAADDU"
+            },
+            "invite": "JP0dOIPvl6N3dLEedIKoaGI27I-snJdbHrKEGEkSNgU"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "13W4B62ZBV55ZuDSpt4eO7h2OXUXCXA-g0xDnvlJrb6WqL7S6dBW6HthF2eAsU8UjFcC_Tu6USXVUaXjSkrOAA"
+        }
+      },
+      "expect": {
+        "filed": {
+          "name": "Dana",
+          "intro": "We met at the meetup.\nMay I write?",
+          "invited": false,
+          "stamp_bits": 12
+        }
+      }
+    },
+    {
+      "name": "proof_copied_to_another_message",
+      "description": "the proof of one message on another",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000002",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "invite": "Y1t8YWTsFc3DBQ-IiGemvAxjzkTIlwH679fGAxuDuvY"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "YFY60eRo1Jb4ix6sqJtgA_30SWxGSrBGsLX_SeiyeUu5ygfpEPL-0cNQRlTL-sCXRhnK_qwhio43cEj1znGlDA"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "proof_copied_to_another_key",
+      "description": "the proof of one sender signed for by another",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "other_agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "invite": "Y1t8YWTsFc3DBQ-IiGemvAxjzkTIlwH679fGAxuDuvY"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+          "sig": "ZhANEGLQMhrUF75jjeYpdg0FxOTG4b5Rg3t8qexwlkt0OlWvtKnMv1FM-dd4PxxGgIWYEW6xrJ4jXntXUzD2CQ"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "proof_copied_to_another_receiver",
+      "description": "the proof made for one machine shown to another",
+      "receiver_instance": "wyxim75c6m5p4ywv22ywilqwee",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "invite": "Y1t8YWTsFc3DBQ-IiGemvAxjzkTIlwH679fGAxuDuvY"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "bKPl-oLCtHVFUyEwdlzvlt-mMbgSnrHzc9SFKUZs6HzOXgRj-mn7vYq3PkO2zetSKzO7nyK52-tIpai-WMf1BQ"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "proof_on_an_altered_request",
+      "description": "the proof covers the whole request: a changed name does not keep it",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 12,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Robin",
+            "intro": "We met at the meetup.\nMay I write?",
+            "invite": "Y1t8YWTsFc3DBQ-IiGemvAxjzkTIlwH679fGAxuDuvY"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "GOJIesnkNgEHwQoc9Pt1BS2jExh8Enw3TEDF3EGPPoYV_ADhT--s4bOBtPSE_qT9kSoKGVHGJzxi-K8dgzfLBw"
+        }
+      },
+      "expect": {
+        "refusal": "not_permitted"
+      }
+    },
+    {
+      "name": "for_another_machine",
+      "description": "`to.instance` names another machine",
+      "receiver_instance": "wyxim75c6m5p4ywv22ywilqwee",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "YsNrDuDI0HMm5e2jU8pgYDyQ8CC2EkgyGF9g2XkZHOGn6UtZNtMuA0m92UTs8937reGYbXO56ADFSnRUJGocDA"
+        }
+      },
+      "expect": {
+        "refusal": "unknown_recipient"
+      }
+    },
+    {
+      "name": "intro_of_500_characters",
+      "description": "the longest introduction",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "7FI0tk4VUA9mmFrYPjwIwWluoA7mOm3Hrdmzs9vnVPyiruADprs0RqD5ugFMXPJAB8NQD2tKCCmQBcKMWjUBAQ"
+        }
+      },
+      "expect": {
+        "filed": {
+          "name": "Dana",
+          "intro": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "invited": false,
+          "stamp_bits": 0
+        }
+      }
+    },
+    {
+      "name": "intro_of_501_characters",
+      "description": "one character too many",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "JKT6VhtxIoFd17vtDBMUFpHGzqYoLlutJb_j1igk2EgnmcIwKk1WShIZvII5VZYEOEnHCmr1CBwOm1tDv4osDg"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "not_in_crit",
+      "description": "`contact` is not named in `crit`",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": []
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "lkfgjR2ZMU0h6fYYVKn5DBNo8fDpnbHnBtPBv_zyhRiDQsNZ45K-kdAYRQqUzxqxI4z9YbOxF0fXOV3KpcU3DA"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "to_an_agent",
+      "description": "a request is for `_contact` and nothing else",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "bob",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "MzamDX3e9v6F_oKgwDlcz5FtMZ88Axc6tjceqUeNmqJ0hwZg6mTgEPZ9d-h2uqjjc2V-vjWSEceD3NUkf7aKAQ"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "no_instance",
+      "description": "`to.instance` is not set",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "N3fy_Zvo1tiw2TNtSv4azwGG_YZu2ajnQ10C4xO93et2gRhyAIySSQ3318eHmbjOzKu0-w5-AazJP7r3DfwCBQ"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "body_with_text",
+      "description": "`body.text` is not empty",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": "hello"
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "TgJZ3wZSu_uc2UywTwDt2OzXGtYIsild_4yJmSTCa6-h_kZdekgT6-T3CbArpycxz0jDJtsZtjVtmqMzoQwzDw"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "kind_work",
+      "description": "a request is `info`",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "work",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "TBgFlVOPoBYxb_7qdAVEqLUHMyskCqtES6UR2jqqGLGDSCzoewyGAfvw002FewcnJOM3J6MWCX0Xpon1E9ItAQ"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "tier_coord",
+      "description": "a request is `info`",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "coord",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "ob7LmNi8FJY-17bp7iw2zBj2KRxB4WoFJtsDDClljapc_NnwbVYCu4lvGuwT0ryzBJOVKLe49I9LV_4b0W6UBA"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "with_a_task",
+      "description": "a request carries no `task`",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ],
+          "task": "read this"
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "32gAWgVpTPIHh7l4auvnP7wDqVIZet9KXhR-_Spbu9XVGN9j1B0jE9yCH_4E0SGH_hhpBAi21xkGH7nkmU40Aw"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "with_a_quote",
+      "description": "a request carries no `quote`",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ],
+          "quote": {
+            "type": "person_message"
+          }
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "Z3owBEJV42f92jGH9l3V4aZ6-3GXOYTDH2CDB4d1Z2pFKJtwJH716ZBmEwW3UMF631JGGp8NMN4eW3eUpahGCg"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "name_reorders_text",
+      "description": "a bidirectional control in the name",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Da‮na",
+            "intro": "We met at the meetup.\nMay I write?"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "IEHkRsmmByQ3ZoFSWm1gjl2OHY5HRL_SmuF3wSj6AVooSjYVUKq7RBi-oL3ZGqt5k1k0fyCiCRY9nlmfWMrQAw"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "intro_hides_text",
+      "description": "an invisible character in the introduction",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "hi​there"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "nats1MqQ3ayN6xcbR8osSvGFNGgUBD7nMPE43wNEHs0wKeI9O9zQopD-gfNRiw-jYBOpvT28cb1ym1ZgD0gJCQ"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "unknown_member",
+      "description": "`contact` has no other member",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "verifying_key": "agent",
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "text": ""
+          },
+          "contact": {
+            "type": "request",
+            "name": "Dana",
+            "intro": "We met at the meetup.\nMay I write?",
+            "link": "https://example.com"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "3QurpO6OM7CXMx3wv-8yKq9ndDvZbfbN_srPyyWeyCG_RzJZlxlsKmm7Ne8R_3SK2gbuJKushRfLoiZ9cg7cBA"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    }
+  ],
+  "stamps": [
+    {
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "id": "req-0000001",
+      "created": 1790000000,
+      "nonce": "AAAAAAAAAAA",
+      "expect_bits": 1
+    },
+    {
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "from_key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+      "id": "req-0000002",
+      "created": 1790003600,
+      "nonce": "AAAAAAAAAAE",
+      "expect_bits": 1
+    }
+  ]
+}

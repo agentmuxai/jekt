@@ -16,7 +16,7 @@ use crate::keys;
 use crate::{domain_bytes, ENVELOPE_VERSION, MAX_EXPIRY_SECS, MAX_WIRE_BYTES, SIGN_DOMAIN};
 
 /// Fields this implementation understands: a name in `crit` that is not one of these is refused.
-pub const KNOWN_FIELDS: [&str; 24] = [
+pub const KNOWN_FIELDS: [&str; 25] = [
     "v",
     "id",
     "from",
@@ -40,6 +40,7 @@ pub const KNOWN_FIELDS: [&str; 24] = [
     "seq",
     "chain",
     "action",
+    "contact",
     "crit",
 ];
 
@@ -260,6 +261,10 @@ pub struct Envelope {
     /// A sensitive action the message asks for (2.2, section 6.1): one of [`crate::chain::Action`]'s codes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<String>,
+    /// A contact request (2.3): a sender the receiving person does not know asks to be heard. A receiver files it and gives
+    /// none of it to an agent ([`crate::contact`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<crate::contact::Contact>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crit: Option<Vec<String>>,
 }
@@ -301,6 +306,7 @@ impl Envelope {
             seq: None,
             chain: None,
             action: None,
+            contact: None,
             crit: None,
         }
     }
@@ -431,6 +437,7 @@ impl Envelope {
                 return Err(Refusal::UnsupportedCritical);
             }
         }
+        crate::contact::validate(self)?;
         self.validate_service()
     }
 
