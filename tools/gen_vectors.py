@@ -2035,17 +2035,40 @@ def invite_proof(secret: bytes, envelope) -> str:
     return b64url(hmac.new(invite_key(secret), proof_input(envelope), hashlib.sha256).digest())
 
 
-def contact_envelope(**changes):
-    """A contact request as 2.3 section 5.1 has a sender make it."""
+def seal_to(env, seed_byte: int, text: str):
+    """`env` with `text` sealed as its body to the install whose seed is `seed_byte` (part 5). The ephemeral key comes from
+    what is sealed, so the vectors do not change between runs."""
+    env = dict(env)
+    bind = {"created": env["created"], "from_key": env["from"]["key"], "id": env["id"], "to_agent": env["to"]["agent"], "to_instance": env["to"]["instance"]}
+    plain, aad = seal_plaintext(text), seal_aad(bind)
+    ephemeral = hashlib.sha256(b"jekt-vectors" + aad + plain).digest()
+    enc, ct = hpke_seal(x25519_public(seal_secret_of(seed_byte)), SEAL_INFO, aad, plain, ephemeral)
+    env["body"] = {"sealed": {"alg": SEAL_ALG, "to": bind["to_instance"], "enc": b64url(enc), "ct": b64url(ct)}}
+    return env
+
+
+def compact(value) -> str:
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+INTRODUCTION = {"name": "Dana", "intro": "We met at the meetup.\nMay I write?"}
+RECEIVER_SEED, SENDER_SEED = 4, 3
+
+
+def contact_envelope(introduction=None, text=None, seed=RECEIVER_SEED, **changes):
+    """A contact request as 2.3 section 5.1 has a sender make it: its introduction sealed to the receiver."""
     env = base_envelope(
         id="req-0000001",
         kind="info",
         reply="none",
         to={"agent": "_contact", "instance": instance_id(RECEIVER_INSTANCE)},
-        body={"text": ""},
-        contact={"type": "request", "name": "Dana", "intro": "We met at the meetup.\nMay I write?", "instance_key": b64url(public_bytes(SENDER_INSTANCE))},
+        contact={"type": "request", "instance_key": b64url(public_bytes(SENDER_INSTANCE))},
         crit=["contact"],
     )
+    env.update({k: v for k, v in changes.items() if k in ("id", "to")})
+    sealed = text if text is not None else compact(dict(INTRODUCTION, **(introduction or {})))
+    if "instance" in env["to"]:
+        env = seal_to(env, seed, sealed)
     env.update(changes)
     return env
 
@@ -2069,10 +2092,11 @@ def contact_document():
     elsewhere = instance_id(SENDER_INSTANCE)
     cases = []
 
-    def filed(env, invited=False):
+    def filed(env, invited=False, introduction=None):
         stamp = env["contact"].get("stamp")
         bits = stamp_zero_bits(env["to"]["instance"], env["from"]["key"], env["id"], env["created"], stamp["nonce"]) if stamp else 0
-        return {"filed": {"name": env["contact"]["name"], "intro": env["contact"]["intro"], "invited": invited, "stamp_bits": bits}}
+        said = dict(INTRODUCTION, **(introduction or {}))
+        return {"filed": {"name": said["name"], "intro": said["intro"], "invited": invited, "stamp_bits": bits}}
 
     def certified(env, key=AGENT, signer=SENDER_INSTANCE, cert_key=None):
         """The message as sent: signed, with the certificate beside it."""
@@ -2116,8 +2140,8 @@ def contact_document():
     case("proof_copied_to_another_key", "the proof of one sender signed for by another", with_contact(other_key, invite=proof), {"refusal": "not_permitted"}, required=STAMP_REQUIRED, key=OTHER_AGENT)
     moved = contact_envelope(to={"agent": "_contact", "instance": elsewhere})
     case("proof_copied_to_another_receiver", "the proof made for one machine shown to another", with_contact(moved, invite=proof), {"refusal": "not_permitted"}, required=STAMP_REQUIRED, at=elsewhere)
-    renamed = with_contact(invited, name="Robin")
-    case("proof_on_an_altered_request", "the proof covers the whole request: a changed name does not keep it", renamed, {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
+    resealed = contact_envelope(introduction={"name": "Robin"})
+    case("proof_on_an_altered_request", "the proof covers the whole request: another introduction does not keep it", with_contact(resealed, invite=proof), {"refusal": "not_permitted"}, required=STAMP_REQUIRED)
 
     case("for_another_machine", "`to.instance` names another machine", plain, {"refusal": "unknown_recipient"}, at=elsewhere)
 
@@ -2127,24 +2151,31 @@ def contact_document():
     case("certificate_of_another_key", "a certificate for a key that did not sign", plain, refused, message=certified(plain, cert_key=OTHER_AGENT))
     case("instance_key_of_another_install", "`from.instance` is not the id of `contact.instance_key`", with_contact(plain, instance_key=b64url(public_bytes(RECEIVER_INSTANCE))), refused)
     altered = certified(plain)
-    altered["envelope"] = with_contact(plain, name="Robin")
-    case("altered_after_signing", "the name changed after signing", plain, {"refusal": "signature_invalid"}, message=altered)
+    altered["envelope"] = contact_envelope(introduction={"name": "Robin"})
+    case("altered_after_signing", "the introduction changed after signing", plain, {"refusal": "signature_invalid"}, message=altered)
 
-    long_intro = with_contact(plain, intro="é" * 500)
-    case("intro_of_500_characters", "the longest introduction", long_intro, filed(long_intro))
+    longest = {"intro": "é" * 500}
+    long_intro = contact_envelope(introduction=longest)
+    case("intro_of_500_characters", "the longest introduction", long_intro, filed(long_intro, introduction=longest))
     bad = {"refusal": "malformed"}
-    case("intro_of_501_characters", "one character too many", with_contact(plain, intro="é" * 501), bad)
+    case("intro_of_501_characters", "one character too many", contact_envelope(introduction={"intro": "é" * 501}), bad)
     case("not_in_crit", "`contact` is not named in `crit`", contact_envelope(crit=[]), bad)
     case("to_an_agent", "a request is for `_contact` and nothing else", contact_envelope(to={"agent": "bob", "instance": receiver}), bad)
-    case("no_instance", "`to.instance` is not set", contact_envelope(to={"agent": "_contact"}), bad)
-    case("body_with_text", "`body.text` is not empty", contact_envelope(body={"text": "hello"}), bad)
+    case("no_instance", "`to.instance` is not set", dict(plain, to={"agent": "_contact"}), bad)
+    case("plain_body", "the body is not sealed", contact_envelope(body={"text": compact(INTRODUCTION)}), bad)
+    case("sealed_to_another_key", "the introduction is sealed to a key that is not the receiver's", contact_envelope(seed=SENDER_SEED), bad)
+    case("introduction_that_is_not_an_object", "the sealed text is not the object of section 5.1", contact_envelope(text="May I write?"), bad)
+    case("introduction_with_another_member", "the sealed object has no other member", contact_envelope(introduction={"link": "https://example.com"}), bad)
+    case("name_in_the_open", "`contact` carries no name", with_contact(plain, name="Dana"), bad)
     case("kind_work", "a request is `info`", contact_envelope(kind="work"), bad)
     case("tier_coord", "a request is `info`", contact_envelope(tier="coord"), bad)
     case("with_a_task", "a request carries no `task`", contact_envelope(task="read this"), bad)
     case("with_a_quote", "a request carries no `quote`", contact_envelope(quote={"type": "person_message"}), bad)
-    case("name_reorders_text", "a bidirectional control in the name", with_contact(plain, name="Da\u202ena"), bad)
-    case("intro_hides_text", "an invisible character in the introduction", with_contact(plain, intro="hi\u200bthere"), bad)
+    case("name_reorders_text", "a bidirectional control in the name", contact_envelope(introduction={"name": "Da\u202ena"}), bad)
+    case("intro_hides_text", "an invisible character in the introduction", contact_envelope(introduction={"intro": "hi\u200bthere"}), bad)
     case("unknown_member", "`contact` has no other member", with_contact(plain, link="https://example.com"), bad)
+
+    answers, messages = answer_cases(), contact_message_cases()
 
     stamps = []
     for msg_id, created, nonce in [("req-0000001", NOW, "AAAAAAAAAAA"), ("req-0000002", NOW + 3600, "AAAAAAAAAAE")]:
@@ -2160,9 +2191,77 @@ def contact_document():
             "invited_proof_input_hex": proof_input(invited).hex(),
             "invited_proof": proof,
         },
+        "receiver": {"seed_byte": RECEIVER_SEED, "seal_secret_hex": seal_secret_of(RECEIVER_SEED).hex()},
+        "requester": {"seed_byte": SENDER_SEED, "seal_secret_hex": seal_secret_of(SENDER_SEED).hex()},
         "cases": cases,
+        "answers": answers,
+        "messages": messages,
         "stamps": stamps,
     }
+
+
+def from_receiver(env):
+    """Signed by an agent of the receiving machine, with the certificate that machine made."""
+    return dict(wire(env, key=OTHER_AGENT), cert=make_cert(agent=env["from"]["agent"], key=OTHER_AGENT, signer=RECEIVER_INSTANCE))
+
+
+ANSWER = {"name": "Robin", "agents": ["front"], "address": "addr-1"}
+
+
+def answer_cases():
+    """Answers to the request `req-0000001`, at the machine that sent it."""
+    requester, answerer = instance_id(SENDER_INSTANCE), instance_id(RECEIVER_INSTANCE)
+    waited = {"instance": answerer, "request": "req-0000001"}
+
+    def answer(payload=None, **contact):
+        env = base_envelope(
+            id="ans-0000001",
+            kind="info",
+            reply="none",
+            to={"agent": "_contact", "instance": requester},
+            contact=dict({"type": "answer", "request": "req-0000001", "instance_key": b64url(public_bytes(RECEIVER_INSTANCE))}, **contact),
+            crit=["contact"],
+        )
+        env["from"] = {"agent": "bob", "key": key_id(OTHER_AGENT), "instance": answerer}
+        env["contact"] = {k: v for k, v in env["contact"].items() if v is not None}
+        return seal_to(env, SENDER_SEED, compact(dict(ANSWER, **(payload or {}))))
+
+    cases = []
+
+    def case(name, description, env, expect, waits=waited):
+        cases.append({"name": name, "description": description, "receiver_instance": requester, "waited_for": waits, "wire": from_receiver(env), "expect": expect})
+
+    case("answer", "an answer from the instance the request was sent to", answer(), {"answer": ANSWER})
+    case("answer_nothing_waits_for", "no request outstanding and no contact: dropped", answer(), {"dropped": True}, waits=None)
+    case("answer_to_another_request", "a request this machine did not send: dropped", answer(request="req-0000009"), {"dropped": True})
+    case("answer_from_another_instance", "the request was sent to another instance: dropped", answer(), {"dropped": True}, waits=dict(waited, instance=requester))
+    bad = {"refusal": "malformed"}
+    case("answer_with_no_agent", "`agents` has at least one name", answer({"agents": []}), bad)
+    case("answer_address_with_a_space", "`address` has no white space", answer({"address": "two words"}), bad)
+    case("answer_with_a_stamp", "an answer carries no stamp", answer(stamp={"bits": 1, "nonce": "AAAA"}), bad)
+    case("answer_with_no_request", "`contact.request` is not set", answer(request=None), bad)
+    return cases
+
+
+def contact_message_cases():
+    """Messages from a contact whose pinned instance key is the sender instance's, at the receiver."""
+    env = base_envelope(to={"agent": "bob", "instance": instance_id(RECEIVER_INSTANCE)})
+    sealed = seal_to(env, RECEIVER_SEED, "please review the draft")
+    cert = make_cert(agent=env["from"]["agent"], key=AGENT, signer=SENDER_INSTANCE)
+    pinned, another = b64url(public_bytes(SENDER_INSTANCE)), b64url(public_bytes(RECEIVER_INSTANCE))
+    cases = []
+
+    def case(name, description, envelope, expect, key=pinned, certificate=cert):
+        message = wire(envelope)
+        if certificate:
+            message["cert"] = certificate
+        cases.append({"name": name, "description": description, "pinned_instance_key": key, "wire": message, "expect": expect})
+
+    case("sealed", "a sealed message of the pinned instance", sealed, {"text": "please review the draft"})
+    case("plain", "a contact's message is sealed", env, {"refusal": "not_permitted"})
+    case("another_instance", "not the instance that is pinned", sealed, {"refusal": "not_certified"}, key=another)
+    case("no_certificate", "nothing ties the agent key to the pinned instance", sealed, {"refusal": "not_certified"}, certificate=None)
+    return cases
 
 
 if __name__ == "__main__":
