@@ -347,6 +347,9 @@ mod tests {
     const NOW: i64 = 1_790_000_000;
     const HERE: &str = "abcdefghijklmnopqrstuvwxy2";
 
+    /// One way to make a request something else.
+    type Change = fn(&mut Envelope);
+
     fn request() -> Envelope {
         let mut env = test_support::envelope(NOW);
         env.to.agent = RECIPIENT.into();
@@ -400,7 +403,7 @@ mod tests {
 
     #[test]
     fn a_request_that_could_carry_anything_else_is_malformed() {
-        let changes: [(&str, fn(&mut Envelope)); 17] = [
+        let changes: [(&str, Change); 17] = [
             ("not in crit", |e| e.crit = None),
             ("another recipient", |e| e.to.agent = "bob".into()),
             ("no instance", |e| e.to.instance = None),
@@ -524,7 +527,7 @@ mod tests {
             "another invitation"
         );
         let proof = value["contact"]["invite"].clone();
-        let changes: [(&str, fn(&mut Envelope)); 5] = [
+        let changes: [(&str, Change); 5] = [
             ("another sender key", |e| {
                 e.from.key = keys::key_id(&[1; 32])
             }),
