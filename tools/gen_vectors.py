@@ -2043,7 +2043,7 @@ def contact_envelope(**changes):
         reply="none",
         to={"agent": "_contact", "instance": instance_id(RECEIVER_INSTANCE)},
         body={"text": ""},
-        contact={"type": "request", "name": "Dana", "intro": "We met at the meetup.\nMay I write?"},
+        contact={"type": "request", "name": "Dana", "intro": "We met at the meetup.\nMay I write?", "instance_key": b64url(public_bytes(SENDER_INSTANCE))},
         crit=["contact"],
     )
     env.update(changes)
@@ -2074,15 +2074,18 @@ def contact_document():
         bits = stamp_zero_bits(env["to"]["instance"], env["from"]["key"], env["id"], env["created"], stamp["nonce"]) if stamp else 0
         return {"filed": {"name": env["contact"]["name"], "intro": env["contact"]["intro"], "invited": invited, "stamp_bits": bits}}
 
-    def case(name, description, env, expect, required=0, key=AGENT, at=receiver):
+    def certified(env, key=AGENT, signer=SENDER_INSTANCE, cert_key=None):
+        """The message as sent: signed, with the certificate beside it."""
+        return dict(wire(env, key=key), cert=make_cert(agent=env["from"]["agent"], key=cert_key or key, signer=signer))
+
+    def case(name, description, env, expect, required=0, key=AGENT, at=receiver, message=None):
         cases.append(
             {
                 "name": name,
                 "description": description,
                 "receiver_instance": at,
                 "required_bits": required,
-                "verifying_key": "agent" if key is AGENT else "other_agent",
-                "wire": wire(env, key=key),
+                "wire": message or certified(env, key=key),
                 "expect": expect,
             }
         )
@@ -2118,6 +2121,15 @@ def contact_document():
 
     case("for_another_machine", "`to.instance` names another machine", plain, {"refusal": "unknown_recipient"}, at=elsewhere)
 
+    refused = {"refusal": "not_certified"}
+    case("no_certificate", "nothing ties the agent key to an instance", plain, refused, message=wire(plain))
+    case("certificate_of_another_install", "made by a key that is not `contact.instance_key`", plain, refused, message=certified(plain, signer=RECEIVER_INSTANCE))
+    case("certificate_of_another_key", "a certificate for a key that did not sign", plain, refused, message=certified(plain, cert_key=OTHER_AGENT))
+    case("instance_key_of_another_install", "`from.instance` is not the id of `contact.instance_key`", with_contact(plain, instance_key=b64url(public_bytes(RECEIVER_INSTANCE))), refused)
+    altered = certified(plain)
+    altered["envelope"] = with_contact(plain, name="Robin")
+    case("altered_after_signing", "the name changed after signing", plain, {"refusal": "signature_invalid"}, message=altered)
+
     long_intro = with_contact(plain, intro="é" * 500)
     case("intro_of_500_characters", "the longest introduction", long_intro, filed(long_intro))
     bad = {"refusal": "malformed"}
@@ -2139,7 +2151,7 @@ def contact_document():
         stamps.append({"receiver_instance": receiver, "from_key": key_id(AGENT), "id": msg_id, "created": created, "nonce": nonce, "expect_bits": stamp_zero_bits(receiver, key_id(AGENT), msg_id, created, nonce)})
 
     return {
-        "description": "Contact requests (2.3). A case is one wire message at a receiver (`receiver_instance`, the stamp bits it asks for, and the one live invitation `invitation`): the message is verified with `verifying_key` at `now`, then checked as section 6 says. `expect` is what is filed, or the refusal. `invitation` also gives, for the case `invited`, the key and the bytes its proof is made over. `stamps`: the zero bits of a stamp hash.",
+        "description": "Contact requests (2.3). A case is one wire message at a receiver (`receiver_instance`, the stamp bits it asks for, and the one live invitation `invitation`): the message is verified at `now` with the keys it carries, then checked as section 6 says. `expect` is what is filed, or the refusal. `invitation` also gives, for the case `invited`, the key and the bytes its proof is made over. `stamps`: the zero bits of a stamp hash.",
         "keys": KEYS,
         "now": NOW,
         "invitation": {

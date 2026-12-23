@@ -66,11 +66,14 @@ A request is an envelope of part 1 with one more member, `contact`, which the se
 { "type": "request",
   "name": "<the name the sender goes by>",
   "intro": "<plain text>",
+  "instance_key": "<base64url, 32 bytes>",
   "stamp": { "bits": 20, "nonce": "<base64url>" },
   "invite": "<a proof, section 5.4>" }
 ```
 
 `stamp` and `invite` are optional. `contact` has no other member.
+
+The receiver has never seen the sender's keys, so the request brings them. `instance_key` is the public key of the sending instance, and `from.instance` MUST be its instance id (part 1, section 5.2.1). Beside the envelope the message MUST carry `cert`, the certificate (part 2, section 2) that instance made for `from.agent` and `from.key`.
 
 The envelope that carries it MUST have:
 
@@ -119,14 +122,14 @@ invite = base64url( HMAC-SHA256(key, input) )
 
 `LP(x)` is the length of `x` in bytes as four bytes, most significant first, followed by `x`. Strings are their UTF-8 bytes and `digest` is its 32 bytes. So a proof holds for one request from one sender key to one receiver, and copied to any other it proves nothing.
 
-A receiver computes the proof over the envelope **as received**, with each live invitation's `key`, and MUST compare in constant time. It MUST limit the failed proofs it looks at from one sender key [5 an hour]; past the limit it treats a proof as wrong. **A wrong, used, expired or revoked proof has the same effect and the same answer**: the request is treated as one with no proof.
+A receiver computes the proof over the envelope **as received**, with each live invitation's `key`, and MUST compare in constant time. It MUST limit the failed proofs it looks at from one sender instance [5 an hour]; past the limit it treats a proof as wrong. **A wrong, used, expired or revoked proof has the same effect and the same answer**: the request is treated as one with no proof.
 
 ## 6. What the receiver checks
 
 In this order, stopping at the first failure:
 
 1. The size of the whole message, against a bound the receiver sets [8 KiB], before it is parsed further.
-2. The signature (part 1, section 5.3). The certificate chain it checks ties the agent key to the sender's instance key. It proves that the key belongs to that instance, and **does not make the instance trusted**: a request from an unknown instance is normal.
+2. The keys and the signature: `from.instance` is the id of `contact.instance_key`, `cert` was made by that key for `from.agent` and `from.key` (`not_certified` otherwise), and the signature verifies under the certified key (part 1, section 5.3). This shows that the keys belong together, and **does not make the instance trusted**: a request from an unknown instance is normal.
 3. The field rules (section 5.1), the clock, and the replay check. A copy of a request already taken is answered as 5.2 says and checked no further.
 4. That `to.instance` is this machine (`unknown_recipient` otherwise).
 5. A proof of a live invitation, or else the stamp the receiver asks for.
@@ -136,17 +139,17 @@ Only then is the request filed.
 
 ## 7. The Secure Lobby
 
-A receiver files a request as a record with the sender's key id and instance, `name`, `intro`, the time, whether it proved an invitation (and which), and the stamp's bits. The record is **inert data**.
+A receiver files a request as a record with the sender's instance key, instance id and agent key id, `name`, `intro`, the time, whether it proved an invitation (and which), and the stamp's bits. The record is **inert data**.
 
 A receiver MUST NOT give any field of a record, or the fact of one beyond a count, to an agent in any form (a marker, a tool answer, a prompt, a summary). It MUST NOT let an agent accept, reject or promote a request. It MUST show `name` and `intro` only as quoted text, to its person, and MUST NOT follow a link in them.
 
-A receiver SHOULD show its person the key's fingerprint (so that it can be compared by another route), the instance, the claimed name, the introduction, whether it came with an invitation and how many requests the key has sent. A claimed name that is already a contact's or an agent's SHOULD be shown with a warning that it is only a claim.
+A receiver SHOULD show its person the instance key's fingerprint (so that it can be compared by another route), the instance, the claimed name, the introduction, whether it came with an invitation and how many requests the instance has sent. A claimed name that is already a contact's or an agent's SHOULD be shown with a warning that it is only a claim.
 
 ## 8. Acceptance, and messages from a contact
 
 Only the receiver's person accepts a request. When they do, the receiver:
 
-1. pins the sender's key to the name the person chose. A later request or message under that name with another key is refused;
+1. pins the sender's instance key to the name the person chose. A later request or message under that name from another instance key is refused;
 2. records the contact's **scope**, the agents the contact may reach [one agent], and its **ceiling**, `info` or `coord`, never `sensitive`;
 3. records an expiry if the person set one [one year], after which the contact is gone.
 
@@ -160,9 +163,9 @@ The person MUST be able to revoke a contact in one step. Revoking removes the pi
 
 A receiver MUST bound what a sender it does not know can make it store and do:
 
-- requests waiting, in total [200]; per sender key [5]; new sender keys in an hour [20];
+- requests waiting, in total [200]; per sender instance [5]; new sender instances in an hour [20];
 - a request waits at most 14 days;
-- failed proofs, per sender key (section 5.4);
+- failed proofs, per sender instance (section 5.4);
 - per contact: messages an hour [30], and per contact and agent [10].
 
 When the Secure Lobby is full, the oldest request that proved no invitation is dropped first. A request that proved an invitation is not dropped to make room for one that did not.
@@ -180,6 +183,6 @@ A receiver SHOULD tell its person, once, when a limit is reached.
 
 ## 11. Conformance and vectors
 
-A receiving machine that claims this part MUST meet every MUST above. [`vectors/contact.json`](../vectors/contact.json) covers: a plain request, a stamp met, missing, one bit short and made for another key; a proof that holds, one of no live invitation with and without a stamp, and one copied to another message, key, receiver or altered request; a request for another machine; and each form rule of section 5.1.
+A receiving machine that claims this part MUST meet every MUST above. [`vectors/contact.json`](../vectors/contact.json) covers: a plain request; a request with no certificate, with one of another install or another key, with the wrong instance key and altered after signing; a stamp met, missing, one bit short and made for another key; a proof that holds, one of no live invitation with and without a stamp, and one copied to another message, key, receiver or altered request; a request for another machine; and each form rule of section 5.1.
 
 The reference implementation is `jekt-core`'s `contact` module.

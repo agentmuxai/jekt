@@ -1,8 +1,7 @@
 //! Runs the 2.3 test vectors (`vectors/contact.json`) against this crate.
 
-use ed25519_dalek::{SigningKey, VerifyingKey};
 use jekt_core::contact;
-use jekt_core::envelope::{self, VerifyOptions};
+use jekt_core::envelope::VerifyOptions;
 use jekt_core::keys;
 use serde_json::{json, Value};
 
@@ -10,11 +9,6 @@ fn load() -> Value {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vectors/contact.json");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     serde_json::from_str(&text).unwrap()
-}
-
-fn verifying_key(keys: &Value, name: &str) -> VerifyingKey {
-    let seed = keys[name]["seed_byte"].as_u64().unwrap() as u8;
-    SigningKey::from_bytes(&[seed; 32]).verifying_key()
 }
 
 #[test]
@@ -29,9 +23,8 @@ fn request_vectors() {
     let options = VerifyOptions::new(doc["now"].as_i64().unwrap());
     for case in doc["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        let sender = verifying_key(&doc["keys"], case["verifying_key"].as_str().unwrap());
         let wire = &case["wire"];
-        let got = envelope::verify(wire, &sender, &options).and_then(|env| {
+        let got = contact::verify(wire, &options).and_then(|env| {
             contact::check(
                 &env,
                 case["receiver_instance"].as_str().unwrap(),

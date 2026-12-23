@@ -3,12 +3,13 @@
 //! stamp, the proof of an invitation and the order of the receiver's checks; the Secure Lobby that keeps what was filed, the
 //! invitations and the limits are the machine's.
 
+use ed25519_dalek::VerifyingKey;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::envelope::{Envelope, Kind, Priority, Reply, Tier};
-use crate::{canonical, keys, Refusal};
+use crate::envelope::{self, Envelope, Kind, Priority, Reply, Tier, VerifyOptions};
+use crate::{canonical, cert, keys, Refusal};
 
 /// The recipient of every contact request. A name that begins with `_` is handled by the receiving machine and is no agent's.
 pub const RECIPIENT: &str = "_contact";
@@ -38,6 +39,9 @@ pub struct Contact {
     /// The name the sender goes by: its claim, and no more.
     pub name: String,
     pub intro: String,
+    /// The sender's instance public key, unpadded base64url. The receiver has no other way to it, and checks the certificate
+    /// beside the envelope against it; `from.instance` is its id.
+    pub instance_key: String,
     /// Proof that the sender holds the secret of an invitation the receiving person made ([`invitation_proof`]). The secret
     /// itself is never sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -81,6 +85,10 @@ fn hides(c: char) -> bool {
 }
 
 impl Contact {
+    fn instance_key_bytes(&self) -> Option<[u8; 32]> {
+        keys::b64url_decode(&self.instance_key)?.try_into().ok()
+    }
+
     /// The bounds on the member itself (the specification, section 5.1).
     pub fn well_formed(&self) -> bool {
         let name_ok = (1..=MAX_NAME_CHARS).contains(&self.name.chars().count())
@@ -102,7 +110,7 @@ impl Contact {
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
         });
-        name_ok && intro_ok && invite_ok && stamp_ok
+        name_ok && intro_ok && invite_ok && stamp_ok && self.instance_key_bytes().is_some()
     }
 }
 
@@ -131,7 +139,10 @@ pub(crate) fn validate(envelope: &Envelope) -> Result<(), Refusal> {
         && envelope.seq.is_none()
         && envelope.chain.is_none()
         && envelope.action.is_none();
-    if plain && contact.well_formed() {
+    let of_the_instance = contact
+        .instance_key_bytes()
+        .is_some_and(|key| keys::instance_id(&key) == envelope.from.instance);
+    if plain && of_the_instance && contact.well_formed() {
         Ok(())
     } else {
         Err(Refusal::Malformed)
@@ -262,8 +273,36 @@ pub fn proves(key: &[u8; 32], envelope: &Value) -> bool {
     }
 }
 
-/// The receiver's checks of section 6, after the envelope's signature, field rules and clock have verified
-/// ([`crate::envelope::verify`]): it is a request, it is for this machine, and it shows a live invitation or the stamp asked
+/// Verify a request from a sender this machine has no key for. The request brings what is needed: the instance key in
+/// `contact`, and beside the envelope the certificate that instance made for the agent key. This shows that the keys belong
+/// together and that the request is theirs, and nothing about who holds them.
+pub fn verify(wire: &Value, options: &VerifyOptions) -> Result<Envelope, Refusal> {
+    let envelope = wire.get("envelope").ok_or(Refusal::Malformed)?;
+    let text = |of: &str, name: &str| envelope.get(of)?.get(name)?.as_str();
+    let instance_key: [u8; 32] = text("contact", "instance_key")
+        .and_then(keys::b64url_decode)
+        .and_then(|k| k.try_into().ok())
+        .ok_or(Refusal::Malformed)?;
+    if text("from", "instance") != Some(keys::instance_id(&instance_key).as_str()) {
+        return Err(Refusal::NotCertified);
+    }
+    let instance_key =
+        VerifyingKey::from_bytes(&instance_key).map_err(|_| Refusal::NotCertified)?;
+    let (Some(agent), Some(key_id)) = (text("from", "agent"), text("from", "key")) else {
+        return Err(Refusal::Malformed);
+    };
+    let agent_key: [u8; 32] = wire
+        .get("cert")
+        .and_then(|c| cert::check_cert(c, &instance_key, agent, key_id))
+        .and_then(|c| keys::b64url_decode(&c.public))
+        .and_then(|k| k.try_into().ok())
+        .ok_or(Refusal::NotCertified)?;
+    let agent_key = VerifyingKey::from_bytes(&agent_key).map_err(|_| Refusal::NotCertified)?;
+    envelope::verify(wire, &agent_key, options)
+}
+
+/// The receiver's checks of section 6, after the keys, the signature, the field rules and the clock have verified
+/// ([`verify`]): it is a request, it is for this machine, and it shows a live invitation or the stamp asked
 /// for. `invitation` is called only for a request that carries a proof: it says whether a live invitation of this machine
 /// [`proves`] it. The caller uses that invitation up in the same step that files the request.
 pub fn check(
@@ -303,7 +342,7 @@ pub fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::envelope::{self, test_support};
+    use crate::envelope::test_support;
 
     const NOW: i64 = 1_790_000_000;
     const HERE: &str = "abcdefghijklmnopqrstuvwxy2";
@@ -319,11 +358,17 @@ mod tests {
             kind: ContactType::Request,
             name: "Dana".into(),
             intro: "We met at the meetup.\nMay I write?".into(),
+            instance_key: public_of(101),
             invite: None,
             stamp: None,
         });
         env.crit = Some(vec!["contact".into()]);
         env
+    }
+
+    /// `test_support::sender(1)` is of the instance whose key has seed 101.
+    fn public_of(seed: u8) -> String {
+        keys::b64url(&test_support::signing_key(seed).verifying_key().to_bytes())
     }
 
     fn contact_of(env: &mut Envelope) -> &mut Contact {
@@ -503,6 +548,44 @@ mod tests {
         assert_eq!(invitation_key(&[42; 15]), None, "a secret under 128 bits");
     }
 
+    /// The request as sent: signed, with the certificate the instance of seed `by` made beside it.
+    fn wire_of(env: &Envelope, by: u8) -> Value {
+        let agent = test_support::signing_key(1);
+        let mut wire = envelope::sign(env, &agent).unwrap().to_value();
+        let made = cert::make_cert(
+            &test_support::signing_key(by),
+            &env.from.agent,
+            &agent.verifying_key().to_bytes(),
+            NOW,
+        );
+        wire["cert"] = made.to_value();
+        wire
+    }
+
+    #[test]
+    fn a_stranger_is_verified_only_with_keys_that_belong_together() {
+        let options = VerifyOptions::new(NOW);
+        let env = request();
+        assert!(verify(&wire_of(&env, 101), &options).is_ok());
+        let mut bare = wire_of(&env, 101);
+        bare.as_object_mut().unwrap().remove("cert");
+        assert_eq!(verify(&bare, &options), Err(Refusal::NotCertified));
+        assert_eq!(
+            verify(&wire_of(&env, 102), &options),
+            Err(Refusal::NotCertified),
+            "another install's certificate"
+        );
+        let mut other = wire_of(&env, 101);
+        other["envelope"]["contact"]["instance_key"] = Value::String(public_of(102));
+        assert_eq!(verify(&other, &options), Err(Refusal::NotCertified));
+        let mut altered = wire_of(&env, 101);
+        altered["envelope"]["contact"]["name"] = Value::String("Robin".into());
+        assert_eq!(verify(&altered, &options), Err(Refusal::SignatureInvalid));
+        let mut mismatched = request();
+        contact_of(&mut mismatched).instance_key = public_of(102);
+        assert_eq!(mismatched.validate_syntax(), Err(Refusal::Malformed));
+    }
+
     #[test]
     fn the_secret_is_not_in_the_request() {
         let key = invitation_key(&SECRET).unwrap();
@@ -528,14 +611,9 @@ mod tests {
 
     #[test]
     fn a_request_verifies_and_an_unknown_member_in_it_is_refused() {
-        let key = test_support::signing_key(1);
         let env = request();
-        let wire = envelope::sign(&env, &key).unwrap().to_value();
-        let opts = envelope::VerifyOptions::new(NOW);
-        assert_eq!(
-            envelope::verify(&wire, &key.verifying_key(), &opts).unwrap(),
-            env
-        );
+        let wire = wire_of(&env, 101);
+        assert_eq!(verify(&wire, &VerifyOptions::new(NOW)).unwrap(), env);
         let mut value = env.to_value();
         value["contact"]["link"] = serde_json::json!("https://example.com");
         assert!(serde_json::from_value::<Envelope>(value).is_err());
