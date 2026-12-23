@@ -2175,7 +2175,11 @@ def contact_document():
     case("intro_hides_text", "an invisible character in the introduction", contact_envelope(introduction={"intro": "hi\u200bthere"}), bad)
     case("unknown_member", "`contact` has no other member", with_contact(plain, link="https://example.com"), bad)
 
-    answers, messages = answer_cases(), contact_message_cases()
+    answers, lifecycles, messages = answer_cases(), answer_lifecycles(), contact_message_cases()
+    handled = dict(plain["from"], agent="_alice")
+    case("agent_name_a_machine_handles", "`from.agent` begins with `_`", contact_envelope(**{"from": handled}), bad)
+    hidden = dict(plain["from"], agent="ali\u202ece")
+    case("agent_name_reorders_text", "a bidirectional control in `from.agent`", contact_envelope(**{"from": hidden}), bad)
 
     stamps = []
     for msg_id, created, nonce in [("req-0000001", NOW, "AAAAAAAAAAA"), ("req-0000002", NOW + 3600, "AAAAAAAAAAE")]:
@@ -2195,6 +2199,7 @@ def contact_document():
         "requester": {"seed_byte": SENDER_SEED, "seal_secret_hex": seal_secret_of(SENDER_SEED).hex()},
         "cases": cases,
         "answers": answers,
+        "lifecycles": lifecycles,
         "messages": messages,
         "stamps": stamps,
     }
@@ -2211,36 +2216,58 @@ ANSWER = {"name": "Robin", "agents": ["front"], "address": "addr-1"}
 def answer_cases():
     """Answers to the request `req-0000001`, at the machine that sent it."""
     requester, answerer = instance_id(SENDER_INSTANCE), instance_id(RECEIVER_INSTANCE)
-    waited = {"instance": answerer, "request": "req-0000001"}
-
-    def answer(payload=None, **contact):
-        env = base_envelope(
-            id="ans-0000001",
-            kind="info",
-            reply="none",
-            to={"agent": "_contact", "instance": requester},
-            contact=dict({"type": "answer", "request": "req-0000001", "instance_key": b64url(public_bytes(RECEIVER_INSTANCE))}, **contact),
-            crit=["contact"],
-        )
-        env["from"] = {"agent": "bob", "key": key_id(OTHER_AGENT), "instance": answerer}
-        env["contact"] = {k: v for k, v in env["contact"].items() if v is not None}
-        return seal_to(env, SENDER_SEED, compact(dict(ANSWER, **(payload or {}))))
-
+    waited = {"instance": answerer, "request": "req-0000001", "standing": "outstanding"}
     cases = []
+    answer = answer_envelope
 
     def case(name, description, env, expect, waits=waited):
         cases.append({"name": name, "description": description, "receiver_instance": requester, "waited_for": waits, "wire": from_receiver(env), "expect": expect})
 
-    case("answer", "an answer from the instance the request was sent to", answer(), {"answer": ANSWER})
+    case("answer", "an answer from the instance the request was sent to", answer(), {"answer": ANSWER, "standing": "outstanding"})
+    case("answer_from_a_contact", "a later answer of a contact made from that request", answer(), {"answer": ANSWER, "standing": "contact"}, waits=dict(waited, standing="contact"))
     case("answer_nothing_waits_for", "no request outstanding and no contact: dropped", answer(), {"dropped": True}, waits=None)
     case("answer_to_another_request", "a request this machine did not send: dropped", answer(request="req-0000009"), {"dropped": True})
     case("answer_from_another_instance", "the request was sent to another instance: dropped", answer(), {"dropped": True}, waits=dict(waited, instance=requester))
     bad = {"refusal": "malformed"}
     case("answer_with_no_agent", "`agents` has at least one name", answer({"agents": []}), bad)
+    case("answer_naming_the_machine", "no agent name begins with `_`", answer({"agents": ["_contact"]}), bad)
+    case("answer_agent_reorders_text", "a bidirectional control in an agent's name", answer({"agents": ["fr\u202eont"]}), bad)
     case("answer_address_with_a_space", "`address` has no white space", answer({"address": "two words"}), bad)
     case("answer_with_a_stamp", "an answer carries no stamp", answer(stamp={"bits": 1, "nonce": "AAAA"}), bad)
     case("answer_with_no_request", "`contact.request` is not set", answer(request=None), bad)
     return cases
+
+
+def answer_envelope(payload=None, msg_id="ans-0000001", **contact):
+    """An answer to `req-0000001`, from the machine that accepted it to the machine that sent it."""
+    env = base_envelope(
+        id=msg_id,
+        kind="info",
+        reply="none",
+        to={"agent": "_contact", "instance": instance_id(SENDER_INSTANCE)},
+        contact=dict({"type": "answer", "request": "req-0000001", "instance_key": b64url(public_bytes(RECEIVER_INSTANCE))}, **contact),
+        crit=["contact"],
+    )
+    env["from"] = {"agent": "bob", "key": key_id(OTHER_AGENT), "instance": instance_id(RECEIVER_INSTANCE)}
+    env["contact"] = {k: v for k, v in env["contact"].items() if v is not None}
+    return seal_to(env, SENDER_SEED, compact(dict(ANSWER, **(payload or {}))))
+
+
+def answer_lifecycles():
+    """What one request takes over time, at the machine that sent it (section 8.2)."""
+    first, second = from_receiver(answer_envelope()), from_receiver(answer_envelope(msg_id="ans-0000002"))
+
+    def take(message, expect):
+        return {"take": message, "expect": expect}
+
+    return [
+        {"name": "revoked_contact_does_not_come_back", "description": "the first answer makes the contact, a later one updates it, and after a revoke a further one is dropped",
+         "instance": instance_id(RECEIVER_INSTANCE), "request": "req-0000001",
+         "steps": [take(first, "makes"), take(second, "updates"), {"close": "revoked"}, take(second, "dropped"), take(first, "dropped")]},
+        {"name": "cancelled_request", "description": "a request its person cancelled takes no answer",
+         "instance": instance_id(RECEIVER_INSTANCE), "request": "req-0000001",
+         "steps": [{"close": "cancelled"}, take(first, "dropped")]},
+    ]
 
 
 def contact_message_cases():
@@ -2252,6 +2279,7 @@ def contact_message_cases():
     cases = []
 
     def case(name, description, envelope, expect, key=pinned, certificate=cert):
+        """`key` None: no live contact of the sending instance."""
         message = wire(envelope)
         if certificate:
             message["cert"] = certificate
@@ -2261,6 +2289,9 @@ def contact_message_cases():
     case("plain", "a contact's message is sealed", env, {"refusal": "not_permitted"})
     case("another_instance", "not the instance that is pinned", sealed, {"refusal": "not_certified"}, key=another)
     case("no_certificate", "nothing ties the agent key to the pinned instance", sealed, {"refusal": "not_certified"}, certificate=None)
+    stranger = {"refusal": "unknown_recipient"}
+    case("former_contact", "revoked, blocked or expired: answered as a stranger is", sealed, stranger, key=None)
+    case("former_contact_plain", "whatever the message holds", env, stranger, key=None, certificate=None)
     return cases
 
 

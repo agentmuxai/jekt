@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::contact_body::shown_agent_ok;
 pub use crate::contact_body::{Answer, Introduction, MAX_ADDRESS_CHARS, MAX_ANSWER_AGENTS};
 use crate::envelope::{self, valid_id, Envelope, Kind, Priority, Reply, Tier, VerifyOptions};
 use crate::{canonical, cert, keys, Refusal};
@@ -148,7 +149,7 @@ pub(crate) fn validate(envelope: &Envelope) -> Result<(), Refusal> {
     let of_the_instance = contact
         .instance_key_bytes()
         .is_some_and(|key| keys::instance_id(&key) == envelope.from.instance);
-    if plain && of_the_instance && contact.well_formed() {
+    if plain && of_the_instance && shown_agent_ok(&envelope.from.agent) && contact.well_formed() {
         Ok(())
     } else {
         Err(Refusal::Malformed)
@@ -312,15 +313,17 @@ pub fn verify(wire: &Value, options: &VerifyOptions) -> Result<Envelope, Refusal
     envelope::verify(wire, &certified_key(wire, &instance_key)?, options)
 }
 
-/// Verify a message from a contact (section 8.3): `instance_key` is the one pinned for it. Its body must be sealed; the
-/// caller opens it with [`Envelope::open_body`] and delivers it within the contact's scope and ceiling.
+/// Verify a message from a contact (section 8.3): `pinned` is the instance key of the live contact it is from, and `None`
+/// when there is none, never or no longer, which is answered as a stranger is. Its body must be sealed; the caller opens it
+/// with [`Envelope::open_body`] and delivers it within the contact's scope and ceiling.
 pub fn verify_message(
     wire: &Value,
-    instance_key: &[u8; 32],
+    pinned: Option<&[u8; 32]>,
     options: &VerifyOptions,
 ) -> Result<Envelope, Refusal> {
+    let instance_key = pinned.ok_or(Refusal::UnknownRecipient)?;
     let envelope = envelope::verify(wire, &certified_key(wire, instance_key)?, options)?;
-    if envelope.contact.is_some() {
+    if envelope.contact.is_some() || !shown_agent_ok(&envelope.from.agent) {
         return Err(Refusal::Malformed);
     }
     if envelope.body.sealed.is_none() {
@@ -385,21 +388,31 @@ pub fn check(
     })
 }
 
-/// The checks for an answer (sections 6 and 8.2), after [`verify`]. `waited_for` is given the sending instance's id and the
-/// id of the request answered, and says whether this machine waits for that: it sent that request to that instance, or it
-/// pinned that instance when it accepted that request. `None` is an answer nothing waits for, which is dropped.
+/// What a machine still waits for of one request, from one instance. A request that has closed has no standing: cancelled,
+/// or its contact revoked or blocked, or answered and no contact left of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    /// Sent and not yet answered: an answer makes the contact, and closes this.
+    Outstanding,
+    /// A contact made from that request: an answer updates where and whom to write, and nothing else.
+    Contact,
+}
+
+/// The checks for an answer (sections 6 and 8.2), after [`verify`]. `standing` is given the sending instance's id and the id
+/// of the request answered, and says what this machine waits for of them. `None` is an answer nothing waits for, which is
+/// dropped; otherwise the answer comes with what it may do.
 pub fn check_answer(
     envelope: &Envelope,
     receiver_instance: &str,
     secret: &[u8; 32],
-    waited_for: impl FnOnce(&str, &str) -> bool,
-) -> Result<Option<Answer>, Refusal> {
+    standing: impl FnOnce(&str, &str) -> Option<Standing>,
+) -> Result<Option<(Standing, Answer)>, Refusal> {
     let contact = member(envelope, receiver_instance, ContactType::Answer)?;
     let request = contact.request.as_deref().ok_or(Refusal::Malformed)?;
-    if !waited_for(&envelope.from.instance, request) {
+    let Some(standing) = standing(&envelope.from.instance, request) else {
         return Ok(None);
-    }
-    Answer::open(envelope, secret).map(Some)
+    };
+    Ok(Some((standing, Answer::open(envelope, secret)?)))
 }
 
 #[cfg(test)]
@@ -572,6 +585,15 @@ mod tests {
             ..introduction()
         };
         assert_eq!(joined.seal_into(&mut unsealed(), &receiver_key()), Some(()));
+    }
+
+    #[test]
+    fn a_sending_agent_s_name_is_one_a_person_can_be_shown() {
+        for agent in ["_dana", " _dana", "da\u{202E}na", "da\u{200B}na", "  "] {
+            let mut env = request();
+            env.from.agent = agent.into();
+            assert_eq!(env.validate_syntax(), Err(Refusal::Malformed), "{agent:?}");
+        }
     }
 
     #[test]
@@ -770,15 +792,19 @@ mod tests {
         assert_eq!(env.validate_syntax(), Ok(()));
         let secret = receiver_secret();
         let sender = env.from.instance.clone();
-        let got = check_answer(&env, HERE, &secret, |from, request| {
-            from == sender && request == "req-0000001"
-        });
-        assert_eq!(got, Ok(Some(answer())));
-        assert_eq!(check_answer(&env, HERE, &secret, |_, _| false), Ok(None));
+        for standing in [Standing::Outstanding, Standing::Contact] {
+            let got = check_answer(&env, HERE, &secret, |from, request| {
+                (from == sender && request == "req-0000001").then_some(standing)
+            });
+            assert_eq!(got, Ok(Some((standing, answer()))));
+        }
+        assert_eq!(check_answer(&env, HERE, &secret, |_, _| None), Ok(None));
         // An answer is not a request, and the other way round.
         assert_eq!(filed(&env, 0, false), Err(Refusal::Malformed));
         assert_eq!(
-            check_answer(&request(), HERE, &secret, |_, _| true),
+            check_answer(&request(), HERE, &secret, |_, _| Some(
+                Standing::Outstanding
+            )),
             Err(Refusal::Malformed)
         );
     }
@@ -796,6 +822,18 @@ mod tests {
             },
             Answer {
                 agents: vec![String::new()],
+                ..answer()
+            },
+            Answer {
+                agents: vec!["_contact".into()],
+                ..answer()
+            },
+            Answer {
+                agents: vec!["fr\u{202E}ont".into()],
+                ..answer()
+            },
+            Answer {
+                agents: vec!["fr\u{200B}ont".into()],
                 ..answer()
             },
             Answer {
@@ -819,7 +857,9 @@ mod tests {
             assert_eq!(bad.seal_into(&mut unsealed(), &receiver_key()), None);
             let env = answering(&serde_json::to_string(&bad).unwrap());
             assert_eq!(
-                check_answer(&env, HERE, &receiver_secret(), |_, _| true),
+                check_answer(&env, HERE, &receiver_secret(), |_, _| Some(
+                    Standing::Outstanding
+                )),
                 Err(Refusal::Malformed),
                 "{bad:?}"
             );
@@ -833,23 +873,28 @@ mod tests {
         let mut env = test_support::envelope(NOW);
         env.to.instance = Some(HERE.into());
         assert_eq!(
-            verify_message(&wire_of(&env, 101), &instance(101), &options),
+            verify_message(&wire_of(&env, 101), Some(&instance(101)), &options),
             Err(Refusal::NotPermitted),
             "a plain body"
         );
         env.seal_body(&receiver_key()).unwrap();
         let wire = wire_of(&env, 101);
-        let got = verify_message(&wire, &instance(101), &options).unwrap();
+        let got = verify_message(&wire, Some(&instance(101)), &options).unwrap();
         assert_eq!(got.open_body(&receiver_secret()).unwrap(), "hello");
         assert_eq!(
-            verify_message(&wire, &instance(102), &options),
+            verify_message(&wire, Some(&instance(102)), &options),
             Err(Refusal::NotCertified),
             "not the pinned instance"
         );
         assert_eq!(
-            verify_message(&wire_of(&request(), 101), &instance(101), &options),
+            verify_message(&wire_of(&request(), 101), Some(&instance(101)), &options),
             Err(Refusal::Malformed),
             "a request is not a message"
+        );
+        assert_eq!(
+            verify_message(&wire, None, &options),
+            Err(Refusal::UnknownRecipient),
+            "a former contact hears what a stranger does"
         );
     }
 

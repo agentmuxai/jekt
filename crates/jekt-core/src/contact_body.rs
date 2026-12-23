@@ -45,6 +45,14 @@ fn name_ok(name: &str) -> bool {
         && !name.chars().any(|c| c.is_control() || hides(c))
 }
 
+/// An agent's name as a person is shown it: the rule of a name for characters, and not one a machine handles itself.
+pub(crate) fn shown_agent_ok(agent: &str) -> bool {
+    valid_name(agent)
+        && !agent.trim().is_empty()
+        && !agent.trim_start().starts_with('_')
+        && !agent.chars().any(hides)
+}
+
 fn seal_key_ok(key: Option<&str>) -> bool {
     key.is_none_or(|k| keys::b64url_decode(k).is_some_and(|k| k.len() == 32))
 }
@@ -95,7 +103,7 @@ impl Payload for Answer {
     fn well_formed(&self) -> bool {
         name_ok(&self.name)
             && (1..=MAX_ANSWER_AGENTS).contains(&self.agents.len())
-            && self.agents.iter().all(|agent| valid_name(agent))
+            && self.agents.iter().all(|agent| shown_agent_ok(agent))
             && (1..=MAX_ADDRESS_CHARS).contains(&self.address.chars().count())
             && !self
                 .address

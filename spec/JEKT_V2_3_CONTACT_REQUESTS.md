@@ -94,9 +94,11 @@ The envelope that carries it MUST have:
   "seal_key": "<optional: an X25519 public key the sender is answered at>" }
 ```
 
-with no other member. `name` is 1 to 64 characters and not only white space. `intro` is at most 500 characters. Neither has a control character (a newline in `intro` excepted) or a character that hides or reorders text: U+00AD, U+061C, U+180E, U+200B, U+200E, U+200F, U+2028 to U+202E, U+2060 to U+2064, U+2066 to U+206F, U+FEFF, U+FFF9 to U+FFFB and U+E0000 to U+E007F. The joiners U+200C and U+200D are allowed. `seal_key` is 32 bytes of unpadded base64url.
+with no other member. `from.agent` of a request, an answer or a contact's message is shown to a person, so it keeps the rule of `name` for characters and does not begin with `_`.
 
-So whoever carries a request reads neither the name nor the introduction. A request with a plain body is `malformed`. A sender's machine MUST send a request only when its person asks it to, and MUST NOT let an agent make or send one.
+`name` is 1 to 64 characters and not only white space. `intro` is at most 500 characters. Neither has a control character (a newline in `intro` excepted) or a character that hides or reorders text: U+00AD, U+061C, U+180E, U+200B, U+200E, U+200F, U+2028 to U+202E, U+2060 to U+2064, U+2066 to U+206F, U+FEFF, U+FFF9 to U+FFFB and U+E0000 to U+E007F. The joiners U+200C and U+200D are allowed. `seal_key` is 32 bytes of unpadded base64url.
+
+So whoever carries a request reads neither the name nor the introduction. A request with a plain body is `malformed`. A sender's machine MUST send a request only when its person asks it to, and MUST NOT let an agent send one. An agent MAY prepare a draft that its person reads and sends.
 
 A message with a `contact` member whose envelope or introduction breaks any rule of this section is `malformed`. A receiver does not require `name` to match `from.agent`: both are the sender's claim.
 
@@ -190,17 +192,23 @@ and nothing else. Its body is sealed to the `seal_key` the other side gave, or e
   "seal_key": "<optional>" }
 ```
 
-with no other member. `name` and `seal_key` keep the rules of section 5.1. `agents` has 1 to 16 agent names (part 1, section 5.1). `address` is 1 to 256 characters, none of them white space, a control character or one section 5.1 excludes; what it means is the transport's.
+with no other member. `name` and `seal_key` keep the rules of section 5.1. `agents` has 1 to 16 agent names (part 1, section 5.1), each shown to a person: none has a character section 5.1 excludes from a name, and none begins with `_`. `address` is 1 to 256 characters, none of them white space, a control character or one section 5.1 excludes; what it means is the transport's.
 
-**Who waits for an answer.** A machine that sent a request keeps it outstanding, with the instance it was sent to, for at least 14 days. It takes an answer whose `request` is that id only from that instance: the instance it learned with the invitation or the offer, never one the answer names for itself. It then records the other side as a contact as in 8.1, under the name, scope and ceiling its person chose when they sent the request [the agent the request was sent from, `info`], pins it, and **sends its own answer**, once, with the same `request`.
+**Who waits for an answer.** A machine that sent a request keeps it outstanding, with the instance it was sent to, for at least 14 days, unless it closes it first. It takes an answer whose `request` is that id only from that instance: the instance it learned with the invitation or the offer, never one the answer names for itself. It then records the other side as a contact as in 8.1, under the name, scope and ceiling its person chose when they sent the request [the agent the request was sent from, `info`], pins it, and **sends its own answer**, once, with the same `request`.
+
+**When a request closes.** Taking an answer closes it: a later answer with that `request` only updates a contact that still exists, and never makes one. It closes too when the person cancels it, and when they revoke or block the contact it made. A closed request does not open again, so someone revoked cannot come back with a second answer.
+
+An answer can arrive before the receipt of the request it answers.
 
 A machine that accepted a request takes the answer to it from the pinned instance of that contact, records the `agents`, `address` and `seal_key`, and sends nothing back. A later answer from the same instance with the same `request` and a later `created` replaces those three, and changes nothing the receiving person chose.
+
+**Where it sends.** An `address` is the other side's text, and this machine will open it. A machine sends only to an address of a form its transport defines. It never sends to a loopback, link-local or private-network address, or to a local file or pipe, and never follows a redirect to one. An address a later answer brings keeps the same rules.
 
 Any other answer is dropped, with the receipt of section 5.2. An answer is sent only because a person accepted a request or sent one; an agent MUST NOT be able to cause or to read one.
 
 ### 8.3 Messages from a contact
 
-From then on a contact's message is an ordinary envelope to one of the `agents`, at the `address`. It MUST have a body sealed to the receiving machine (part 5) and MUST carry `cert` made by the pinned instance key. A receiver refuses one with a plain body as `not_permitted`, and one whose certificate does not hold as `not_certified`.
+From then on a contact's message is an ordinary envelope to one of the `agents`, at the `address`. It MUST have a body sealed to the receiving machine (part 5) and MUST carry `cert` made by the pinned instance key. From a live contact, a receiver refuses one with a plain body as `not_permitted`, and one whose certificate does not hold as `not_certified`. **Someone who is not a live contact**, never one or no longer (revoked, blocked or expired), is answered as a stranger is, `unknown_recipient`, whatever the message holds: a former contact cannot probe what became of them.
 
 The receiver MUST deliver it **as another person's agent**: the marker carries `TRUST=person-verified` and `PERSON=<handle>:<id>` (the receiver's own name for the contact), the tier is never above the contact's ceiling, `ESCALATE` follows the receiver's usual rule, and nothing in the marker says or implies the receiving person's words. A message from a contact to an agent outside its scope is `not_permitted`.
 
@@ -228,6 +236,7 @@ A receiver SHOULD tell its person, once, when a limit is reached.
 
 - **A key is not a name.** The Secure Lobby shows a fingerprint and the claim; acceptance pins the key.
 - **What a carrier sees.** The routing fields, the sender's instance key and certificate, and the size of what is sealed in 256-byte steps. Not the name, the introduction, the agents, or a contact's words. Sealing hides them; who wrote them is what the signature shows.
+- **What was stored on the way.** Sealing is to a long-lived key, so whoever later gets that key can read what was kept of a message in transit.
 - **Who is answering.** A request is sealed to, and an answer taken from, the key the sender was given. That key is as trustworthy as the way it reached the sender: an invitation a person handed over is better than an address anyone can rewrite.
 - **Prompt injection.** A stranger's text is in front of no model until a person has decided (section 7). After acceptance the contact is another person's agent: the ceiling, the scope and the usual scrutiny limit the harm and do not remove the risk.
 - **Flooding.** A sender can make as many keys as it likes, so the limits are the receiver's and cover the whole Secure Lobby, not only one key; the stamp gives sending many a cost.
@@ -237,6 +246,6 @@ A receiver SHOULD tell its person, once, when a limit is reached.
 
 ## 11. Conformance and vectors
 
-A receiving machine that claims this part MUST meet every MUST above. [`vectors/contact.json`](../vectors/contact.json) covers: a request and the introduction it opens to; one with a plain body, sealed to another key, or holding an introduction that breaks a rule; an answer that is waited for and one that is not; a contact's message, sealed and plain; a request with no certificate, with one of another install or another key, with the wrong instance key and altered after signing; a stamp met, missing, one bit short and made for another key; a proof that holds, one of no live invitation with and without a stamp, and one copied to another message, key, receiver or altered request; a request for another machine; and each form rule of section 5.1.
+A receiving machine that claims this part MUST meet every MUST above. [`vectors/contact.json`](../vectors/contact.json) covers: a request and the introduction it opens to; one with a plain body, sealed to another key, or holding an introduction that breaks a rule; an answer that is waited for and one that is not, and what a request takes after it has closed; a contact's message, sealed and plain, and a former contact's; a request with no certificate, with one of another install or another key, with the wrong instance key and altered after signing; a stamp met, missing, one bit short and made for another key; a proof that holds, one of no live invitation with and without a stamp, and one copied to another message, key, receiver or altered request; a request for another machine; and each form rule of section 5.1.
 
 The reference implementation is `jekt-core`'s `contact` module.
