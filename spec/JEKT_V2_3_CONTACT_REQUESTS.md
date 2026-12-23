@@ -86,6 +86,8 @@ The envelope that carries it MUST have:
 
 `name` is 1 to 64 characters and not only white space. `intro` is at most 500 characters. Neither has a control character (a newline in `intro` excepted) or a character that hides or reorders text: U+00AD, U+061C, U+180E, U+200B, U+200E, U+200F, U+2028 to U+202E, U+2060 to U+2064, U+2066 to U+206F, U+FEFF, U+FFF9 to U+FFFB and U+E0000 to U+E007F. The joiners U+200C and U+200D are allowed.
 
+`name` and `intro` are not sealed: whoever carries the request can read them, and the receiver is someone the sender does not know yet. A sender SHOULD put nothing private in either, and a sending machine SHOULD tell its person so before it sends.
+
 A message with a `contact` member that breaks any rule of this section is `malformed`. A receiver does not require `name` to match `from.agent`: both are the sender's claim.
 
 A message to `_contact` with no `contact` member is a message to a name that is no agent.
