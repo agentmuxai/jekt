@@ -11,7 +11,7 @@
 | [Part 5, sealed bodies](JEKT_V2_PART5_SEALED_BODIES.md) | Sealing a body to the receiving install, and the `require_sealed` policy. |
 | [2.1, reliable delivery and ordering](JEKT_V2_1_RELIABLE_DELIVERY_AND_ORDERING.md) | An outbox that sends a message again, one delivery however many copies arrive, and optional per-conversation ordering. |
 | [2.2, a signed provenance chain](JEKT_V2_2_PROVENANCE_CHAIN.md) | A chain of signed links from a person's words to a message, and a sensitive action that needs one. |
-| [2.3, contact requests](JEKT_V2_3_CONTACT_REQUESTS.md) | A signed introduction from someone the receiving person does not know, filed for the person and never given to an agent. |
+| [2.3, contact requests](JEKT_V2_3_CONTACT_REQUESTS.md) | A signed introduction from someone the receiving person does not know, filed for the person and never given to an agent; the answer that follows an acceptance. |
 
 **Version.** Fixes and additions that no receiver has to understand are numbered 2.1, 2.2 and so on; a change that makes a message valid under 2.0 invalid is a new major version.
 

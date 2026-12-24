@@ -9,6 +9,7 @@ pub mod canonical;
 pub mod cert;
 pub mod chain;
 pub mod contact;
+mod contact_body;
 pub mod envelope;
 pub mod error;
 pub mod keys;

@@ -479,11 +479,11 @@ fn has_control(text: &str) -> bool {
     text.chars().any(|c| (c as u32) < 0x20 || c as u32 == 0x7f)
 }
 
-fn valid_name(name: &str) -> bool {
+pub(crate) fn valid_name(name: &str) -> bool {
     (1..=MAX_NAME_CHARS).contains(&name.chars().count()) && !has_control(name)
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     (8..=64).contains(&id.len())
         && id
             .bytes()
