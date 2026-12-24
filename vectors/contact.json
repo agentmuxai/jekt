@@ -2186,6 +2186,63 @@
       "expect": {
         "refusal": "malformed"
       }
+    },
+    {
+      "name": "agent_name_with_a_control",
+      "description": "a C1 control character in `from.agent`",
+      "receiver_instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+      "required_bits": 0,
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "req-0000001",
+          "from": {
+            "agent": "alice",
+            "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "sealed": {
+              "alg": "hpke-x25519-chacha20poly1305-v1",
+              "to": "yw4ub3j7mxbzdfs55auv7rosl4",
+              "enc": "jxADvag07ebMoeG2qvgWyVZacorgngsd-Kq-gHqqSCI",
+              "ct": "mXUHTALta5eHvnnabBOwsZNqrXcrOheQ3kxEDbAUNrQDzHjzd9e6LAJ5CX2j98gB6V2waEnToczMV86dCHLz5QsDjYfpSOA9cpGiFMKzwvob8BfZLe94Ucd5FoilVs4VbvvdP69FIq_2KgjrhG_VZtLx5cviYUu2YKIDCq8CPBTaDf6NtJ3wn8vM3ohpjc9jGw3f_9wgj_M1LAwGwaifjzLi-U8ruwgQKlH4PK_tYWlgPGDtzXK6qVDn0EtpyUHhSJuCHxS7OasCBBBG-sxhgw0vBQso1kRdCmE5Sx0aKelKJtahR6Q5N0JYIxJnTRkhdKktWqA1eAtoxOe_VZMx7ImqceWaGvNkuGvupot7XH4"
+            }
+          },
+          "contact": {
+            "type": "request",
+            "instance_key": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "sig": "K-l6vAojCeWPmpevDw09DOwPgMvUo28xjrTsMRqkzn7XLcS3GooKfjwoEIShlq5rbUzTx91K115MOcYtFIx_Cw"
+        },
+        "cert": {
+          "instance": "wyxim75c6m5p4ywv22ywilqwee",
+          "agent": "alice",
+          "key": "NHUPmL1Z_PyUbaRaqr6TO-FUpLUJThxKv0KGZQXzyX4",
+          "public": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "issued": 1789996400,
+          "sig": "_pBiemnJEKpJ2vuNcFa35J2n7erdAW-9iDni6S-w407YIc69fXXInRwpJDTWSDu34bzR2DMeKezc_wazZCkdDg"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
     }
   ],
   "answers": [
@@ -2681,6 +2738,68 @@
           "alg": "ed25519",
           "key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
           "sig": "h-ZOkW4EqfquUZefKErWAx2NmC4i_zmPNjgEpmS3ePCx57eF_eSh9h1QdNkT2QFW8jKw95uiagV5XNJuq3ttBA"
+        },
+        "cert": {
+          "instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+          "agent": "bob",
+          "key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+          "public": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+          "issued": 1789996400,
+          "sig": "eK1iG51ZgPG-6vsr-GEPFj8FUHWDRc67jdxLjyzg3BXGEy9FOIqc4BXgiZNFyTyXg-WiyylkwhF8UYdKkNRBDQ"
+        }
+      },
+      "expect": {
+        "refusal": "malformed"
+      }
+    },
+    {
+      "name": "answer_agent_with_a_control",
+      "description": "a C1 control character in an agent's name",
+      "receiver_instance": "wyxim75c6m5p4ywv22ywilqwee",
+      "waited_for": {
+        "instance": "yw4ub3j7mxbzdfs55auv7rosl4",
+        "request": "req-0000001",
+        "standing": "outstanding"
+      },
+      "wire": {
+        "envelope": {
+          "v": 2,
+          "id": "ans-0000001",
+          "from": {
+            "agent": "bob",
+            "key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+            "instance": "yw4ub3j7mxbzdfs55auv7rosl4"
+          },
+          "to": {
+            "agent": "_contact",
+            "instance": "wyxim75c6m5p4ywv22ywilqwee"
+          },
+          "created": 1790000000,
+          "kind": "info",
+          "reply": "none",
+          "priority": "normal",
+          "tier": "info",
+          "body": {
+            "sealed": {
+              "alg": "hpke-x25519-chacha20poly1305-v1",
+              "to": "wyxim75c6m5p4ywv22ywilqwee",
+              "enc": "tw67LZ1kvnJFQbaPWWW82Jcdg_ai4KuviPEvQ2jv4V0",
+              "ct": "W0bo8m4KgkRsJl0-7dgTedDIMOlC0vtEKqA8SSYrIsBMFTuYHM0_H5sjOrfUUg-bIrruEjeGbA7id7dfiS1-cyFNIkWWpUn6MIphX8llOtExj_HIqpvr40y2PmBkNcNiuG9QCr1G-lWMW2BdzitgxWtEm5YVNn7Mn1FujjQi1K3crHzOptFnVx8Juj26fPeVlzfF2owFWWaov0hgkiM1IGIMAAWeIwNaI82Fm-0uFt2EszgsR9n2EwNsddo-Kuw3yNCYm_Wa4llvmg5SZAl9rgaPVEMFDod4TXgAoaLgaYa3NjQ_ORRHLFeC0Pn4gdI3xR6oQ_78iBWTJ2mUuEa6esDUeVLL3P2gHCZqh-G5NMI"
+            }
+          },
+          "contact": {
+            "type": "answer",
+            "request": "req-0000001",
+            "instance_key": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+          },
+          "crit": [
+            "contact"
+          ]
+        },
+        "sig": {
+          "alg": "ed25519",
+          "key": "ajgD1fBZkCocba-8m6RykhL3yqwIY0zDrnaydSnwOCc",
+          "sig": "ZmFVGEUBUFMWftFQjITU3Mae9Jncs6fzlvTUXXymecxFXsknl5Ub-R9sTGFQFY77c17TbviJoLXRMDb6eJ22Bg"
         },
         "cert": {
           "instance": "yw4ub3j7mxbzdfs55auv7rosl4",

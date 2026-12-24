@@ -589,7 +589,15 @@ mod tests {
 
     #[test]
     fn a_sending_agent_s_name_is_one_a_person_can_be_shown() {
-        for agent in ["_dana", " _dana", "da\u{202E}na", "da\u{200B}na", "  "] {
+        for agent in [
+            "_dana",
+            " _dana",
+            "da\u{202E}na",
+            "da\u{200B}na",
+            "da\u{85}na",
+            "da\u{9B}na",
+            "  ",
+        ] {
             let mut env = request();
             env.from.agent = agent.into();
             assert_eq!(env.validate_syntax(), Err(Refusal::Malformed), "{agent:?}");
@@ -834,6 +842,10 @@ mod tests {
             },
             Answer {
                 agents: vec!["fr\u{200B}ont".into()],
+                ..answer()
+            },
+            Answer {
+                agents: vec!["fr\u{9B}ont".into()],
                 ..answer()
             },
             Answer {

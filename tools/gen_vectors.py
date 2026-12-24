@@ -2180,6 +2180,8 @@ def contact_document():
     case("agent_name_a_machine_handles", "`from.agent` begins with `_`", contact_envelope(**{"from": handled}), bad)
     hidden = dict(plain["from"], agent="ali\u202ece")
     case("agent_name_reorders_text", "a bidirectional control in `from.agent`", contact_envelope(**{"from": hidden}), bad)
+    controlled = dict(plain["from"], agent="ali\u009bce")
+    case("agent_name_with_a_control", "a C1 control character in `from.agent`", contact_envelope(**{"from": controlled}), bad)
 
     stamps = []
     for msg_id, created, nonce in [("req-0000001", NOW, "AAAAAAAAAAA"), ("req-0000002", NOW + 3600, "AAAAAAAAAAE")]:
@@ -2232,6 +2234,7 @@ def answer_cases():
     case("answer_with_no_agent", "`agents` has at least one name", answer({"agents": []}), bad)
     case("answer_naming_the_machine", "no agent name begins with `_`", answer({"agents": ["_contact"]}), bad)
     case("answer_agent_reorders_text", "a bidirectional control in an agent's name", answer({"agents": ["fr\u202eont"]}), bad)
+    case("answer_agent_with_a_control", "a C1 control character in an agent's name", answer({"agents": ["fr\u0085ont"]}), bad)
     case("answer_address_with_a_space", "`address` has no white space", answer({"address": "two words"}), bad)
     case("answer_with_a_stamp", "an answer carries no stamp", answer(stamp={"bits": 1, "nonce": "AAAA"}), bad)
     case("answer_with_no_request", "`contact.request` is not set", answer(request=None), bad)

@@ -50,7 +50,7 @@ pub(crate) fn shown_agent_ok(agent: &str) -> bool {
     valid_name(agent)
         && !agent.trim().is_empty()
         && !agent.trim_start().starts_with('_')
-        && !agent.chars().any(hides)
+        && !agent.chars().any(|c| c.is_control() || hides(c))
 }
 
 fn seal_key_ok(key: Option<&str>) -> bool {
